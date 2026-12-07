@@ -34,20 +34,28 @@
       </ul>
     {% endif %}
     {% if groups %}
-      <h2>{{ event_heading }}</h2>
+      <h2>{{ "Example project" if example_sheet else "Events" }}</h2>
       <ul>
         {% for group in groups %}
           <li>
-            {{ group.title }} · {{ group.date }} · <a href="{{ group.scout_url }}">Scout</a>
+            {{ group.title }} · {{ group.date }}
+            {% if example_sheet %}
+              · <a href="/{{ example_sheet }}">Station B field sheet</a>
+            {% else %}
+              · <a href="{{ group.scout_url }}">Scout</a>
+            {% endif %}
             {% for label, url in group.plans %}
               · <a href="{{ url }}">{{ label }}</a>
             {% endfor %}
-            · <a href="{{ group.event_url }}" download>Event JSON</a>
+            {% if example_sheet %}
+              · <a href="/{{ example_project }}" download>Project JSON</a>
+            {% else %}
+              · <a href="{{ group.event_url }}" download>Event JSON</a>
+            {% endif %}
           </li>
         {% endfor %}
       </ul>
     {% endif %}
-    <p><a href="/2026-12-30_sao-138464_station-d_field-sheet.html">Example field sheet · Berlin, station D</a></p>
   </main>
 {% endblock %}
 {% block scripts %}

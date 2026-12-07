@@ -34,6 +34,8 @@ from .templating import render_page
 from .terrain import OutsideLunarWindow
 
 routes = Blueprint("planner", __name__)
+EXAMPLE_PROJECT = Path("events/berlin.project.json")
+EXAMPLE_SHEET = Path("docs/2026-12-30_sao-138464_station-b_field-sheet.html")
 PROJECT_ERRORS = (
     ValueError,
     KeyError,
@@ -60,10 +62,10 @@ class Workbench:
         self.desktop = desktop
         self.dialogs = dialogs
         self.events = {}
-        self.heading = "Events" if sources else "Example event"
-        sample = root / "docs/2026-12-30_sao-138464_station-d_field-sheet.html"
+        self.show_example = not sources
+        sample = root / EXAMPLE_SHEET
         self.exports = {sample.name: sample}
-        for path in sources or [root / "events/berlin.json"]:
+        for path in sources or [root / EXAMPLE_PROJECT]:
             if path.stem in self.events:
                 raise ValueError("campaign filenames must have distinct stems")
             document = load_campaign(path)
@@ -72,9 +74,8 @@ class Workbench:
             if "scouting" not in event and roads.is_file():
                 event["scouting"] = {"roads": roads.name}
             binding = None
-            if desktop and (sources or not dialogs):
-                target = path.resolve() if sources else desktop.directory / path.name
-                binding = desktop.source(target)
+            if desktop and sources:
+                binding = desktop.source(path.resolve())
             self.events[path.stem] = LoadedEvent(
                 event, document if "inputs" in document else None, binding
             )
@@ -235,7 +236,8 @@ def home():
         groups=list(bench.event_groups()),
         saved=saved,
         native=bool(bench.dialogs),
-        event_heading=bench.heading,
+        example_sheet=EXAMPLE_SHEET.name if bench.show_example else None,
+        example_project=EXAMPLE_PROJECT.name,
         missing_kernels=any(
             not (bench.session.data_directory / k).is_file() for k in KERNELS
         ),

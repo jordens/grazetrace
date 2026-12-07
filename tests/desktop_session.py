@@ -66,7 +66,7 @@ def test_session():
                         return None
                     return Path(json.load(response)["path"])
 
-            with urlopen(url + "events/berlin.json") as response:
+            with urlopen(url + "events/berlin.project.json") as response:
                 event = json.load(response)
             with TemporaryDirectory() as tmp:
                 seed = Path(tmp) / "Sternwárte.json"

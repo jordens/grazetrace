@@ -35,5 +35,5 @@ include-package-data = false
 mooncult = ["templates/*.html", "static/*.js", "static/*.css", "vendor/leaflet/*", "vendor/leaflet/images/*.png"]
 
 [tool.setuptools.data-files]
-"share/mooncult/events" = ["events/berlin.json"]
+"share/mooncult/events" = ["events/berlin.project.json"]
 "share/mooncult/docs" = ["docs/*_field-sheet.html"]

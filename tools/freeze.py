@@ -18,7 +18,7 @@ run(
         "--collect-all=rasterio",
         "--hidden-import=matplotlib.backends.backend_svg",
         "--recursive-copy-metadata=mooncult",
-        f"--add-data={root / 'events/berlin.json'}:events",
+        f"--add-data={root / 'events/berlin.project.json'}:events",
         f"--add-data={root / 'docs/*_field-sheet.html'}:docs",
         f"--add-data={root / 'NOTICE.md'}:.",
         f"--add-data={root / 'LICENSE'}:.",

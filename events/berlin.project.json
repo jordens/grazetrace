@@ -1,0 +1,144 @@
+{
+  "title": "SAO 138464 · 7.4 mag · Potsdam–Ludwigsfelde",
+  "epoch": "2026-12-30T02:15:00Z",
+  "reference": {
+    "latitude": 52.32,
+    "longitude": 13.16,
+    "height": 80
+  },
+  "instrument_offset_m": 1,
+  "pressure_scatter_hpa": 12,
+  "star": {
+    "source": "Gaia DR3 3599492076508072704",
+    "epoch_year": 2016,
+    "ra_deg": 178.46677126497,
+    "dec_deg": -3.7770604472,
+    "parallax_mas": 4.8413,
+    "pm_ra_cosdec_mas_yr": -24.258,
+    "pm_dec_mas_yr": -45.232,
+    "rv_km_s": 26.54,
+    "astrometry_errors": [
+      0.0222,
+      0.0136,
+      0.0223,
+      0.03,
+      0.016
+    ],
+    "astrometry_correlations": [
+      -0.0451,
+      -0.2098,
+      0.165,
+      0.2684,
+      -0.0382,
+      0.2899,
+      0.4909,
+      -0.0987,
+      -0.162,
+      -0.0782
+    ]
+  },
+  "references": {
+    "DWD Potsdam · December 02 UTC station pressure, 1996–2025": "https://opendata.dwd.de/climate_environment/CDC/observations_germany/climate/hourly/pressure/historical/stundenwerte_P0_03987_19750701_20251231_hist.zip",
+    "E. Riedel · VdS 2026 graze 9": "https://journal.sternfreunde.de/html/j99.html",
+    "SAO 138464 identification": "https://vizier.cfa.harvard.edu/viz-bin/asu-tsv?-source=I/131A/sao&SAO=138464",
+    "Gaia DR3 astrometry · VizieR": "https://vizier.cfa.harvard.edu/viz-bin/asu-tsv?-source=I/355/gaiadr3&Source=3599492076508072704"
+  },
+  "scouting": {
+    "roads": "1327_5225_1334_5230-roads.geojson"
+  },
+  "station_count": 6,
+  "array_reference": {
+    "latitude": 52.281441310478094,
+    "longitude": 13.317954565788796,
+    "height": 80
+  },
+  "terrain": "lola60-cut-234000_-264000_624000_444000.tif",
+  "track_half_seconds": 5,
+  "terrain_sha256": {
+    "lola60-cut-234000_-264000_624000_444000.tif": "27e874dbd0de6a5ef8af345eb5e5fde2ba8667695180c0dc8514c0efe3a8fc52"
+  },
+  "terrain_error_sha256": "f32563caf6f2ac5ea851d57d41671fd1424e32a9921386885a72c809ed4c3505",
+  "astronomy_sha256": {
+    "de440s.bsp": "c1c7feeab882263fc493a9d5a5b2ddd71b54826cdf65d8d17a76126b260a49f2",
+    "moon_pa_de440_200625.bpc": "60cd55aa401ea2ea97360636f567554bfe4e37bb829f901b4460a455dfaf783f",
+    "moon_de440_250416.tf": "a47c71e9c9f33796bdafb2c9d69a7ee447b6016ecad80f71cd6f3e479f9cf768",
+    "finals2000A.all": "9f01acb5a8b50465913ad423212d409f309e4a7b9401197a52fe258304417fb0",
+    "eopc04.1962-now": "f45e908aef2374bb2f121bb5bc799665af502ca3a56eab1f7f1a4c14393f39aa"
+  },
+  "iers_data_version": "0.2026.11.30.0.36.9",
+  "timeline_epoch": "2026-12-30T02:15:00.000000Z",
+  "sampling": {
+    "step": 0.25,
+    "station_step": 0.05,
+    "half_window": 150
+  },
+  "stations": [
+    {
+      "name": "A",
+      "latitude": 52.29590842150683,
+      "longitude": 13.332531452178955,
+      "height": 78,
+      "height_source": "Copernicus GLO-90 surface estimate (Copernicus_DSM_COG_30_N52_00_E013_00_DEM) with NGA EGM2008. Produced using Copernicus WorldDEM™-90 © DLR e.V. 2010-2014 and © Airbus Defence and Space GmbH 2014-2018 provided under COPERNICUS by the European Union and ESA; all rights reserved. The organisations in charge of the Copernicus programme by law or by delegation do not incur any liability for any use of the Copernicus WorldDEM™-90.",
+      "mapped_surface": {
+        "height": 77,
+        "source": "Copernicus GLO-90 surface estimate (Copernicus_DSM_COG_30_N52_00_E013_00_DEM) with NGA EGM2008. Produced using Copernicus WorldDEM™-90 © DLR e.V. 2010-2014 and © Airbus Defence and Space GmbH 2014-2018 provided under COPERNICUS by the European Union and ESA; all rights reserved. The organisations in charge of the Copernicus programme by law or by delegation do not incur any liability for any use of the Copernicus WorldDEM™-90."
+      }
+    },
+    {
+      "name": "B",
+      "latitude": 52.2789845158501,
+      "longitude": 13.314207941293716,
+      "height": 78.4,
+      "height_source": "GeoBasis-DE / LGB DGM1 (dl-de/by-2-0); BKG GCG2016 (CC BY 4.0)",
+      "mapped_surface": {
+        "height": 77.4,
+        "source": "GeoBasis-DE / LGB DGM1 (dl-de/by-2-0); BKG GCG2016 (CC BY 4.0)"
+      }
+    },
+    {
+      "name": "C",
+      "latitude": 52.27646875827274,
+      "longitude": 13.310360312461853,
+      "height": 78.8,
+      "height_source": "GeoBasis-DE / LGB DGM1 (dl-de/by-2-0); BKG GCG2016 (CC BY 4.0)",
+      "mapped_surface": {
+        "height": 77.8,
+        "source": "GeoBasis-DE / LGB DGM1 (dl-de/by-2-0); BKG GCG2016 (CC BY 4.0)"
+      }
+    },
+    {
+      "name": "D",
+      "latitude": 52.27276624865409,
+      "longitude": 13.30467402935028,
+      "height": 78.8,
+      "height_source": "GeoBasis-DE / LGB DGM1 (dl-de/by-2-0); BKG GCG2016 (CC BY 4.0)",
+      "mapped_surface": {
+        "height": 77.8,
+        "source": "GeoBasis-DE / LGB DGM1 (dl-de/by-2-0); BKG GCG2016 (CC BY 4.0)"
+      }
+    },
+    {
+      "name": "E",
+      "latitude": 52.265327060626845,
+      "longitude": 13.291910737752914,
+      "height": 77.1,
+      "height_source": "Copernicus GLO-90 surface estimate (Copernicus_DSM_COG_30_N52_00_E013_00_DEM) with NGA EGM2008. Produced using Copernicus WorldDEM™-90 © DLR e.V. 2010-2014 and © Airbus Defence and Space GmbH 2014-2018 provided under COPERNICUS by the European Union and ESA; all rights reserved. The organisations in charge of the Copernicus programme by law or by delegation do not incur any liability for any use of the Copernicus WorldDEM™-90.",
+      "mapped_surface": {
+        "height": 76.1,
+        "source": "Copernicus GLO-90 surface estimate (Copernicus_DSM_COG_30_N52_00_E013_00_DEM) with NGA EGM2008. Produced using Copernicus WorldDEM™-90 © DLR e.V. 2010-2014 and © Airbus Defence and Space GmbH 2014-2018 provided under COPERNICUS by the European Union and ESA; all rights reserved. The organisations in charge of the Copernicus programme by law or by delegation do not incur any liability for any use of the Copernicus WorldDEM™-90."
+      }
+    },
+    {
+      "name": "F",
+      "latitude": 52.26237426504283,
+      "longitude": 13.289935290813446,
+      "height": 77.4,
+      "height_source": "Copernicus GLO-90 surface estimate (Copernicus_DSM_COG_30_N52_00_E013_00_DEM) with NGA EGM2008. Produced using Copernicus WorldDEM™-90 © DLR e.V. 2010-2014 and © Airbus Defence and Space GmbH 2014-2018 provided under COPERNICUS by the European Union and ESA; all rights reserved. The organisations in charge of the Copernicus programme by law or by delegation do not incur any liability for any use of the Copernicus WorldDEM™-90.",
+      "mapped_surface": {
+        "height": 76.4,
+        "source": "Copernicus GLO-90 surface estimate (Copernicus_DSM_COG_30_N52_00_E013_00_DEM) with NGA EGM2008. Produced using Copernicus WorldDEM™-90 © DLR e.V. 2010-2014 and © Airbus Defence and Space GmbH 2014-2018 provided under COPERNICUS by the European Union and ESA; all rights reserved. The organisations in charge of the Copernicus programme by law or by delegation do not incur any liability for any use of the Copernicus WorldDEM™-90."
+      }
+    }
+  ],
+  "active_station": "B"
+}

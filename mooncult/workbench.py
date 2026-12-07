@@ -11,7 +11,7 @@ from wsgiref.simple_server import WSGIRequestHandler, make_server
 from .fetch import default_data_directory
 from .projects import DesktopProjects
 from .session import PlanningSession
-from .web import create_app
+from .web import EXAMPLE_PROJECT, create_app
 
 
 class DesktopRequestHandler(WSGIRequestHandler):
@@ -56,7 +56,7 @@ def main(argv=None):
         directory = args.project_dir or (Path.home() if dialogs else Path.cwd())
         desktop = DesktopProjects(directory, args.campaigns)
     root = Path(__file__).resolve().parents[1]
-    if not (root / "events/berlin.json").is_file():
+    if not (root / EXAMPLE_PROJECT).is_file():
         root = Path(sysconfig.get_path("data")) / "share/mooncult"
 
     with PlanningSession(args.data or default_data_directory()) as session:

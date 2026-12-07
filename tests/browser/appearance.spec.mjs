@@ -3,11 +3,11 @@ import { resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 
 test("the station sheet links contacts offline and prints in light", async ({ page }) => {
-  const file = resolve(process.env.MOONCULT_FIELD_SHEET || "docs/2026-12-30_sao-138464_station-d_field-sheet.html");
+  const file = resolve(process.env.MOONCULT_FIELD_SHEET || "docs/2026-12-30_sao-138464_station-b_field-sheet.html");
   await page.context().setOffline(true);
   await page.goto(pathToFileURL(file).href);
-  await expect(page).toHaveTitle(/Station D field sheet/);
   const mapData = JSON.parse(await page.locator("#map-data").textContent());
+  await expect(page).toHaveTitle(new RegExp(`Station ${mapData.active} field sheet`));
   await expect(page.locator("#map .station-pin")).toHaveCount(mapData.stations.length);
   await expect(page.locator("#coordinates tr")).toHaveCount(mapData.stations.length);
   await page.locator(".contact-time").first().click();

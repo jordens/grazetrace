@@ -1,6 +1,6 @@
 include docs/*.md
 include docs/*_field-sheet.html
 prune events
-include events/berlin.json
+include events/berlin.project.json
 prune benchmarks
 prune tests

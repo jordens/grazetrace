@@ -6,7 +6,7 @@ During a lunar graze, a star skims the Moon’s apparent edge (the limb). Lunar 
 
 **If you received a field sheet**, open the HTML named for your station. It works offline. The timeline shows the array on one UTC scale. Select a contact time to highlight the crossing on the limb, timeline and terrain map. [Report axes](docs/graze_geometry.md#reading-the-report-axes) · [Timing uncertainties](docs/graze_geometry.md#uncertainty-on-the-stellar-cut)
 
-[Download an example field sheet for station D near Berlin, 30 December 2026](docs/2026-12-30_sao-138464_station-d_field-sheet.html). Open the downloaded HTML in a browser. The five stations are suggested observing positions.
+[Download station B’s field sheet](docs/2026-12-30_sao-138464_station-b_field-sheet.html) for the 30 December 2026 graze near Berlin. Open it in your browser to see the six selected sites and their predicted contacts. To move the instruments, open the [Berlin station project](events/berlin.project.json) in Mooncult.
 
 **To organise an array on Windows**, download the installer artifact from a packaged [Planner tests run](https://github.com/jordens/mooncult/actions/workflows/test.yml), extract it, run the installer and open Mooncult from Start. The same run offers a Python wheel.
 
@@ -41,14 +41,14 @@ For a known graze, choose **New project**. Enter the approximate UTC and a posit
 
 Open a published RASC annual graze table to browse the events in that edition. Click a search centre on the map, set the travel radius and visibility cuts, then select an event. A single-event Occult text file opens at its published path. To scout either prediction, choose the target and component from a loaded event, enter its Gaia DR3 source ID, or load its Mooncult JSON. [IOTA prediction sources](https://occultations.org/observing/occultation-predictions/) · [Example annual table](https://occultations.org/publications/rasc/2026/nam26grz.htm) · [Single-event Spica path](https://occultations.org/publications/rasc/2024/20241127SpicaSlimit.txt) · [Spica catalogue solution](benchmarks/spica-2024.json)
 
-To supply an existing project, open its JSON. A project with stations opens in the editor; an event without stations opens in the scout. [Berlin input](events/berlin.json) · [16 Tauri in a bright lunar field](events/zc536-2026.md) · [ZC 3380 on a dark limb](events/zc3380-2027.md)
+To supply an existing project, open its JSON. A project with stations opens in the editor; an event without stations opens in the scout.
 
 ### Preparing lunar terrain offline
 
 While online, choose **Plan here**, or warm the cache for a particular event from the command line:
 
 ```sh
-python -m mooncult.fetch --event events/berlin.json
+python -m mooncult.fetch --event events/berlin.project.json
 ```
 
 Add `--height-errors` for the polar height-uncertainty grid. Copy the named raster and matching astronomy files when transferring a plan. The terminal workbench prints its data directory at startup. Set `MOONCULT_DATA` to share a specific cache with the benchmarks, or use `--data PATH` for one run. [Acquisition and recovery](docs/data-acquisition.md)

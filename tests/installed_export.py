@@ -65,12 +65,22 @@ def main(executable, output=None):
                 raise TimeoutError("The installed planner did not start")
             subprocess.run([*command, "--open"], cwd=directory, check=True, timeout=30)
             with urlopen(base) as response:
-                sample = re.search(
-                    r'href="([^"]+_field-sheet.html)"', response.read().decode()
-                )[1]
+                home = response.read().decode()
+                sample = re.search(r'href="([^"]+_field-sheet.html)"', home)[1]
+                project_url = re.search(r'href="([^"]+)" download>Project JSON', home)[
+                    1
+                ]
             with urlopen(base + sample) as response:
                 sheet = response.read().decode()
             display = map_data(sheet)
+            with urlopen(base + project_url) as response:
+                project = json.load(response)
+            assert project["active_station"] == display["active"]
+            for site, pin in zip(project["stations"], display["stations"], strict=True):
+                assert all(
+                    site[key] == pin[key]
+                    for key in ("name", "latitude", "longitude", "height")
+                )
             # Use geometry already distributed in the example as the offline map fixture.
             bounds = local_bounds(station_bounds(display["stations"]))
             prefix = "_".join(map(str, bounds))
@@ -83,7 +93,7 @@ def main(executable, output=None):
                 (cache / f"{prefix}-{kind}-landmarks.json").write_text(
                     json.dumps(layer), encoding="utf-8"
                 )
-            with urlopen(base + "/events/berlin.json") as response:
+            with urlopen(base + "/events/berlin.project.json") as response:
                 event = json.load(response)
             event.update(
                 terrain="ldem_16.lbl",
