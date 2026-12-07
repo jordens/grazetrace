@@ -1,5 +1,6 @@
 """Topocentric station timelines and contact-scale terrain and diffraction diagnostics."""
 
+from dataclasses import dataclass
 from functools import lru_cache
 from typing import NamedTuple
 
@@ -7,11 +8,19 @@ import numpy as np
 from astropy import units as u
 from astropy.coordinates import EarthLocation
 from astropy.time import Time
+from rasterio.errors import RasterioIOError
 
 from .corridor import closest_approach
 from .geometry import fresnel_length, shadow_track, visible_pointing
-from .shadow import clearance, dark_intervals, depth_meridians, terrain_timing_scale
-from .terrain import OutsideLunarWindow
+from .shadow import (
+    clearance,
+    contact_height_response,
+    dark_intervals,
+    depth_meridians,
+    interval_extrema,
+    terrain_timing_scale,
+)
+from .terrain import LolaTerrain, OutsideLunarWindow
 
 
 class StationTimeline(NamedTuple):
@@ -21,6 +30,84 @@ class StationTimeline(NamedTuple):
     depth_m: np.ndarray
     seconds: np.ndarray
     sampling_comparison: dict
+
+    def visibility(self, shift):
+        """Dark intervals and window boundaries on the campaign time axis."""
+        return {
+            "window": [self.seconds[0] + shift, self.seconds[-1] + shift],
+            "sampling_sensitive": self.sampling_sensitive,
+            "sampling_comparison": self.sampling_comparison,
+            "dark": [[a + shift, b + shift] for a, b in self.dark],
+            "clipped": [bool(self.clearance_m[0] < 0), bool(self.clearance_m[-1] < 0)],
+        }
+
+
+@dataclass(frozen=True)
+class ContactScan:
+    """Physical model and time sampling shared by the reference cut and station rays."""
+
+    terrain: LolaTerrain
+    star: np.ndarray
+    half_window: float
+    intervals: int
+    subdivisions: int
+    pressure_scale: float
+
+    def timeline(self, coords, epoch):
+        return station_solution(
+            self.terrain,
+            coords,
+            tuple(self.star),
+            epoch,
+            self.half_window,
+            self.intervals,
+            self.subdivisions,
+            pressure_scale=self.pressure_scale,
+        )
+
+    def diagnostics(
+        self, site, epoch, timeline, shift, *, fresnel, height_errors, error_warning
+    ):
+        """Contact slopes and uncertainties, plus indices of the bright-interval extrema."""
+        seconds, distance, dark = timeline.seconds, timeline.clearance_m, timeline.dark
+        responses = contact_height_response(seconds, distance, dark)
+        peaks, gaps = interval_extrema(seconds, distance, dark)
+        result = {
+            "limb_response_s_per_m": responses,
+            "penetration_m": (-distance[peaks]).tolist(),
+            "penetration_time": (seconds[peaks] + shift).tolist(),
+            "clearance_m": distance[gaps].tolist(),
+            "clearance_time": (seconds[gaps] + shift).tolist(),
+        }
+        if fresnel:
+            result["fresnel_s"] = fresnel_times(
+                self.terrain,
+                site,
+                epoch,
+                self.star,
+                seconds,
+                distance,
+                dark,
+                responses,
+                pressure_scale=self.pressure_scale,
+            )
+        if error_warning:
+            result["terrain_error_warning"] = error_warning
+        elif height_errors:
+            try:
+                result["terrain_contact_errors"] = terrain_contact_errors(
+                    self.terrain,
+                    site,
+                    epoch,
+                    self.star,
+                    seconds,
+                    distance,
+                    dark,
+                    pressure_scale=self.pressure_scale,
+                )
+            except (RasterioIOError, ValueError) as exc:
+                result["terrain_error_warning"] = str(exc)
+        return result, gaps
 
 
 @lru_cache(maxsize=128)

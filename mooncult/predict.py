@@ -6,13 +6,12 @@ from importlib.metadata import version
 from pathlib import Path
 
 import numpy as np
-import rasterio
 import spiceypy as spice
 from astropy import units as u
 from astropy.time import Time
 from astropy.utils import iers
 
-from .astrometry import contact_modes, cut_errors
+from .astrometry import contact_modes, cut_errors, stellar_cut
 from .campaign import event_definition, load_campaign, sampling_settings
 from .comparison import observed_profiles
 from .corridor import closest_approach, ground_point, mean_limit, planning_corridor
@@ -47,17 +46,13 @@ from .lunar_map import lunar_map
 from .preparation import resolve_terrain
 from .shadow import (
     clearance,
-    contact_height_response,
     depth_meridians,
-    interval_extrema,
 )
 from .sightline import sightline
 from .station_prediction import (
-    fresnel_times,
+    ContactScan,
     station_contacts,  # noqa: F401 - existing batch-script import
     station_epoch,
-    station_solution,
-    terrain_contact_errors,
 )
 from .stations import array_sites, station_grid, transect_geometry
 from .terrain import load_terrain
@@ -86,6 +81,53 @@ def scan_tangent(radial, starward):
     if (radial[2] - radial[0]) @ tangent < 0:
         tangent = -tangent
     return tangent
+
+
+def campaign_axes(origin, origin_time, star, pressure_scale, *, include_axes):
+    # Both coordinate systems use closest approach at the campaign's WGS84 origin.
+    ref_track = shadow_track(
+        origin,
+        origin_time + np.arange(-1, 2) * u.s,
+        star,
+        pressure_scale=pressure_scale,
+    )
+    ref_radial, ref_ray = depth_meridians(*ref_track)
+    receive = (origin_time.tdb - Time("J2000", scale="tdb")).to_value(u.s)
+    earth, _ = spice.spkpos("EARTH", receive, "J2000", "NONE", "SSB")
+    site_offset, _ = origin.get_gcrs_posvel(origin_time)
+    _, ra, dec = spice.recrad(star - earth - site_offset.xyz.to_value(u.km))
+    sky = target_pointing(origin, origin_time, star)
+    cut = {
+        "reference_closest_approach": origin_time.utc.isot + "Z",
+        "star_radec_deg": np.degrees([ra, dec]).tolist(),
+        "star_altaz_deg": [sky.alt.deg, sky.az.deg],
+        "lunar_origin_deg": [
+            float(np.degrees(np.arcsin(ref_radial[1, 2]))),
+            float(np.degrees(np.arctan2(ref_radial[1, 1], ref_radial[1, 0]))),
+        ],
+    }
+    if include_axes:
+        # Set the sky and lunar axes at the campaign reference's closest approach.
+        p, direction, _ = ref_track
+        tangent = scan_tangent(p, direction)
+        across = scan_tangent(ref_radial, ref_ray)
+        lunar_basis = np.stack((ref_radial[1], across, ref_ray[1]))
+        return cut, tangent, lunar_basis
+    return cut, None, None
+
+
+def placement_profile(scan, seconds, track, cross_track_scale, reference, centre):
+    """Project the reference skyline into offsets along the station transect."""
+    if reference is None:
+        depth = np.empty_like(seconds)
+        relief = -clearance(scan.terrain, *track, depth_m=depth)
+        return seconds, relief, depth, relief / cross_track_scale
+
+    coords = tuple(reference[key] for key in ("longitude", "latitude", "height"))
+    timeline = scan.timeline(coords, centre.utc.isot)
+    relief = -timeline.clearance_m
+    scale = np.interp(timeline.seconds, seconds, cross_track_scale)
+    return timeline.seconds, relief, timeline.depth_m, relief / scale
 
 
 def predict(
@@ -181,57 +223,18 @@ def predict(
         site, axis, centre, seconds, star, pressure_scale
     )
     subdivisions = max(1, int(np.ceil(step / station_step)))
-    profile_seconds = seconds
-    if reference is None:
-        depth = np.empty_like(seconds)
-        relief = -clearance(terrain, projected, ray, lunar_epochs, depth_m=depth)
-        profile = relief / scale
-    else:
-        coords = tuple(reference[k] for k in ("longitude", "latitude", "height"))
-        timeline = station_solution(
-            terrain,
-            coords,
-            tuple(star),
-            centre.utc.isot,
-            half_window,
-            intervals,
-            subdivisions,
-            pressure_scale=pressure_scale,
-        )
-        depth = timeline.depth_m
-        profile_seconds = timeline.seconds
-        relief = -timeline.clearance_m
-        profile = relief / np.interp(profile_seconds, seconds, scale)
+    scan = ContactScan(
+        terrain, star, half_window, intervals, subdivisions, pressure_scale
+    )
+    profile_seconds, relief, depth, profile = placement_profile(
+        scan, seconds, (projected, ray, lunar_epochs), scale, reference, centre
+    )
     stations = []
     stride = subdivisions if reference is not None else 1
-    # Both coordinate systems use closest approach at the campaign's WGS84 origin.
-    ref_track = shadow_track(
-        origin,
-        origin_time + np.arange(-1, 2) * u.s,
-        star,
-        pressure_scale=pressure_scale,
+    cut, tangent, lunar_basis = campaign_axes(
+        origin, origin_time, star, pressure_scale, include_axes=draw_crests
     )
-    ref_radial, ref_ray = depth_meridians(*ref_track)
-    receive = (origin_time.tdb - Time("J2000", scale="tdb")).to_value(u.s)
-    earth, _ = spice.spkpos("EARTH", receive, "J2000", "NONE", "SSB")
-    site_offset, _ = origin.get_gcrs_posvel(origin_time)
-    _, ra, dec = spice.recrad(star - earth - site_offset.xyz.to_value(u.km))
-    sky = target_pointing(origin, origin_time, star)
-    cut = {
-        "reference_closest_approach": origin_time.utc.isot + "Z",
-        "star_radec_deg": np.degrees([ra, dec]).tolist(),
-        "star_altaz_deg": [sky.alt.deg, sky.az.deg],
-        "lunar_origin_deg": [
-            float(np.degrees(np.arcsin(ref_radial[1, 2]))),
-            float(np.degrees(np.arctan2(ref_radial[1, 1], ref_radial[1, 0]))),
-        ],
-    }
     if draw_crests:
-        # Set the sky and lunar axes at the campaign reference's closest approach.
-        p, direction, _ = ref_track
-        tangent = scan_tangent(p, direction)
-        across = scan_tangent(ref_radial, ref_ray)
-        lunar_basis = np.stack((ref_radial[1], across, ref_ray[1]))
         receive = (times.tdb - Time("J2000", scale="tdb")).to_value(u.s)
         distance_km = spice.clight() * (receive - lunar_epochs)
         plane_km = np.sqrt(distance_km**2 - np.sum(projected**2, axis=1))
@@ -273,13 +276,8 @@ def predict(
         -half_window, half_window, max(3, int(np.ceil(2 * half_window / 10)) + 1)
     )
 
-    def astrometry(point, instant, show_cut):
-        if (
-            "astrometry_errors" not in event["star"]
-            and "astrometry_correlations" not in event["star"]
-        ):
-            return None
-        modes = cut_errors(
+    def stellar_modes(point, instant):
+        return cut_errors(
             event["star"],
             epoch,
             point,
@@ -287,16 +285,13 @@ def predict(
             star,
             pressure_scale=pressure_scale,
         )
-        if show_cut and modes is not None:
-            cut["stellar_cut"] = {
-                "time": (error_grid + (instant - anchor).to_value(u.s)).tolist(),
-                "sigma_m": np.linalg.norm(modes[1], axis=1).tolist(),
-                "max_along_seconds": float(np.linalg.norm(modes[0], axis=1).max()),
-            }
-        return modes
 
     if reference is None:
-        astrometry(site, centre, True)
+        modes = stellar_modes(site, centre)
+        if modes is not None:
+            cut["stellar_cut"] = stellar_cut(
+                error_grid, (centre - anchor).to_value(u.s), modes
+            )
     if sites is None:
         count = event.get("station_count", 5) if count is None else count
         offsets, placement = station_grid(profile, count, grid_centre, spacing, minimum)
@@ -324,26 +319,8 @@ def predict(
             coords, tuple(star), event["epoch"], pressure_scale=pressure_scale
         )
         shift = (Time(local_epoch) - anchor).to_value(u.s)
-        record["window"] = [shift - half_window, shift + half_window]
-        timeline = station_solution(
-            terrain,
-            coords,
-            tuple(star),
-            local_epoch,
-            half_window,
-            intervals,
-            subdivisions,
-            pressure_scale=pressure_scale,
-        )
-        distance, dark, local_seconds = (
-            timeline.clearance_m,
-            timeline.dark,
-            timeline.seconds,
-        )
-        record["sampling_sensitive"] = timeline.sampling_sensitive
-        record["sampling_comparison"] = timeline.sampling_comparison
-        record["dark"] = [[a + shift, b + shift] for a, b in dark]
-        record["clipped"] = [bool(distance[0] < 0), bool(distance[-1] < 0)]
+        timeline = scan.timeline(coords, local_epoch)
+        record.update(timeline.visibility(shift))
         if reference and reference["name"] != record["name"]:
             stations.append(record)
             continue
@@ -354,67 +331,43 @@ def predict(
             tuple(star),
             tuple(surfaces) if record["height_source"] != "reference" else (),
         )
-        record["limb_response_s_per_m"] = contact_height_response(
-            local_seconds, distance, dark
+        diagnostics, gaps = scan.diagnostics(
+            actual,
+            Time(local_epoch),
+            timeline,
+            shift,
+            fresnel=bool(reference and draw_crests),
+            height_errors=error_hash,
+            error_warning=error_warning,
         )
-        if reference and draw_crests:
-            record["fresnel_s"] = fresnel_times(
-                terrain,
-                actual,
-                Time(local_epoch),
-                star,
-                local_seconds,
-                distance,
-                dark,
-                record["limb_response_s_per_m"],
-                pressure_scale=pressure_scale,
-            )
-        if error_warning:
-            record["terrain_error_warning"] = error_warning
-        elif error_hash:
-            try:
-                record["terrain_contact_errors"] = terrain_contact_errors(
-                    terrain,
-                    actual,
-                    Time(local_epoch),
-                    star,
-                    local_seconds,
-                    distance,
-                    dark,
-                    pressure_scale=pressure_scale,
-                )
-            except (rasterio.errors.RasterioIOError, ValueError) as exc:
-                record["terrain_error_warning"] = str(exc)
-        peaks, gaps = interval_extrema(local_seconds, distance, dark)
-        record["penetration_m"] = (-distance[peaks]).tolist()
-        record["penetration_time"] = (local_seconds[peaks] + shift).tolist()
-        record["clearance_m"] = distance[gaps].tolist()
-        record["clearance_time"] = (local_seconds[gaps] + shift).tolist()
-        if draw_crests and reference and record["name"] == reference["name"]:
+        record.update(diagnostics)
+        if draw_crests and reference:
             cut.update(
                 lunar_map(
                     terrain,
                     site,
                     centre,
                     star,
-                    dark,
+                    timeline.dark,
                     half_window,
                     shift + anchor.utc.ymdhms.second % 1,
-                    skyline=np.column_stack((local_seconds, relief, depth)),
+                    skyline=np.column_stack((timeline.seconds, relief, depth)),
                     stride=stride,
                     gaps=gaps,
                     basis=lunar_basis,
                     pressure_scale=pressure_scale,
                 )
             )
-        modes = astrometry(
-            actual,
-            Time(local_epoch),
-            reference is not None and record["name"] == reference.get("name"),
-        )
+        modes = stellar_modes(actual, Time(local_epoch))
         if modes is not None:
+            if reference:
+                cut["stellar_cut"] = stellar_cut(error_grid, shift, modes)
             record["stellar_contact_modes_s"] = contact_modes(
-                local_seconds, distance, dark, error_grid, *modes
+                timeline.seconds,
+                timeline.clearance_m,
+                timeline.dark,
+                error_grid,
+                *modes,
             )
         stations.append(record)
     return {

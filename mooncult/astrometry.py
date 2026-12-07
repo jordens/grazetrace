@@ -8,12 +8,26 @@ from astropy.time import Time
 from .geometry import shadow_track, unit
 
 
+def stellar_cut(seconds, epoch_offset, modes):
+    """Uncertainty band at campaign times from the correlated catalogue modes."""
+    return {
+        "time": (seconds + epoch_offset).tolist(),
+        "sigma_m": np.linalg.norm(modes[1], axis=1).tolist(),
+        "max_along_seconds": float(np.linalg.norm(modes[0], axis=1).max()),
+    }
+
+
 def cut_errors(catalogue, epoch, site, times, star, pressure_scale=1.0):
     """Return shared catalogue-error modes (time in seconds, height in metres).
 
     The same five unit-variance modes drive all epochs and stations. The local
     chart assumes a translating profile over the equivalent small time shift.
     """
+    if (
+        "astrometry_errors" not in catalogue
+        and "astrometry_correlations" not in catalogue
+    ):
+        return None
     errors = np.asarray(catalogue["astrometry_errors"], dtype=float)
     correlations = np.asarray(catalogue["astrometry_correlations"], dtype=float)
     if (
