@@ -98,3 +98,21 @@ jobs:
           name: browser-diagnostics
           path: test-results/
           if-no-files-found: ignore
+  release:
+    if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')
+    needs: [installed-desktop, planner]
+    runs-on: ubuntu-latest
+    permissions:
+      actions: read
+      contents: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+    steps:
+      - name: Publish the tested installer and wheel
+        run: |
+          gh run download "$GITHUB_RUN_ID" --name windows-desktop-pilot --name mooncult-wheel
+          version="${GITHUB_REF_NAME#v}"
+          mv "windows-desktop-pilot/Mooncult-$version-windows-x64.exe" Mooncult-windows-x64.exe
+          gh release create "$GITHUB_REF_NAME" --verify-tag --generate-notes \
+            Mooncult-windows-x64.exe "mooncult-wheel/mooncult-$version-py3-none-any.whl"

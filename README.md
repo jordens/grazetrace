@@ -8,7 +8,7 @@ During a lunar graze, a star skims the Moon’s apparent edge (the limb). Lunar 
 
 [Download station B’s field sheet](docs/2026-12-30_sao-138464_station-b_field-sheet.html) for the 30 December 2026 graze near Berlin. Open it in your browser to see the six selected sites and their predicted contacts. To move the instruments, open the [Berlin station project](events/berlin.project.json) in Mooncult.
 
-**To organise an array on Windows**, download the installer artifact from a packaged [Planner tests run](https://github.com/jordens/mooncult/actions/workflows/test.yml), extract it, run the installer and open Mooncult from Start. The same run offers a Python wheel.
+**To organise an array on Windows**, use the [Windows x64 installer](https://github.com/jordens/mooncult/releases/latest/download/Mooncult-windows-x64.exe) from the latest release, then open Mooncult from Start. The installer and [Python wheel](https://github.com/jordens/mooncult/releases/latest) become available with the first release.
 
 To run from a checkout with Python 3.11 or later, use PowerShell on Windows:
 
