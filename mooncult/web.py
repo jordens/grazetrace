@@ -98,7 +98,9 @@ class Workbench:
             "binding": binding,
             "native": bool(self.dialogs),
             "name": target.name if target else "",
-            "edited": request.method == "POST" and "selected" in request.args,
+            "destination": str(target or self.desktop.directory),
+            "edited": request.method == "POST"
+            and ("selected" in request.args or "edited" in request.form),
         }
 
     def event_groups(self):
@@ -228,13 +230,14 @@ def home():
     saved = []
     if bench.desktop:
         saved = [
-            (path.name, url_for(".project", key=key))
+            (path, url_for(".project", key=key))
             for key, path in bench.desktop.list().items()
         ]
     return page(
         "events.html",
         groups=list(bench.event_groups()),
         saved=saved,
+        cache=bench.session.data_directory.resolve() if bench.desktop else None,
         native=bool(bench.dialogs),
         example_sheet=EXAMPLE_SHEET.name if bench.show_example else None,
         example_project=EXAMPLE_PROJECT.name,

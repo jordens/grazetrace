@@ -1,4 +1,5 @@
 import { defineConfig } from "@playwright/test";
+import { resolve } from "node:path";
 
 const baseURL = "http://127.0.0.1:18765";
 const storage = process.env.MOONCULT_DOWNLOAD_ONLY ? "--download-only" : "--project-dir test-results/projects";
@@ -8,6 +9,7 @@ export default defineConfig({
   timeout: 120_000,
   forbidOnly: Boolean(process.env.CI),
   webServer: {
+    env: { HOME: resolve("test-results/home"), USERPROFILE: resolve("test-results/home") },
     command: `python -m mooncult.workbench events/berlin.json ${storage} --port 18765`,
     url: baseURL,
   },

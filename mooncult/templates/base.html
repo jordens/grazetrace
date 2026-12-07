@@ -7,7 +7,9 @@
     <meta name="referrer" content="strict-origin-when-cross-origin">
     {% if desktop is not none %}
       <meta name="desktop-project"
-            {% if desktop.native %}data-native data-name="{{ desktop.name }}"{% endif %}
+            {% if desktop.native %}data-native{% endif %}
+            data-name="{{ desktop.name }}"
+            data-destination="{{ desktop.destination }}"
             {% if desktop.edited %}data-edited{% endif %}
             content="{{ desktop.binding | tojson | forceescape }}">
     {% endif %}

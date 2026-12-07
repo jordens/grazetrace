@@ -1,5 +1,6 @@
 """Editable desktop projects. The browser refers only to registered save targets."""
 
+import errno
 import hashlib
 import json
 import os
@@ -24,11 +25,64 @@ def project_stem(event):
     return f"{date}_{slug or 'graze'}"
 
 
+def publish_new(pending, path):
+    """Publish a complete first save while preserving any existing project."""
+    # Windows rename is exclusive and also works on exFAT.
+    if os.name == "nt":
+        pending.rename(path)
+        return
+    try:
+        os.link(pending, path)
+        return
+    except OSError as error:
+        if error.errno not in (errno.EPERM, errno.EOPNOTSUPP, errno.ENOSYS):
+            raise
+    # Reserve the name on filesystems such as FAT and exFAT, then install the data.
+    path.touch(mode=0o600, exist_ok=False)
+    try:
+        pending.replace(path)
+    except OSError:
+        path.unlink()
+        raise
+
+
 class DesktopProjects:
-    def __init__(self, directory, sources):
+    def __init__(self, directory, sources, *, history=None):
         self.directory = directory.resolve()
         self.directories = {self.directory, *(p.resolve().parent for p in sources)}
         self.paths = {}
+        self.history = history
+
+    def recent(self):
+        if self.history is None:
+            return []
+        try:
+            paths = json.loads(self.history.read_text(encoding="utf-8"))
+            if isinstance(paths, list):
+                return [
+                    Path(p)
+                    for p in paths
+                    if isinstance(p, str)
+                    and Path(p).is_absolute()
+                    and is_project(Path(p))
+                ]
+        except (OSError, ValueError):
+            pass
+        return []
+
+    def remember(self, path):
+        if self.history is None:
+            return
+        paths = [path, *(p for p in self.recent() if p != path)][:10]
+        try:
+            self.history.parent.mkdir(parents=True, exist_ok=True)
+            with TemporaryDirectory(dir=self.history.parent) as tmp:
+                pending = Path(tmp) / "recent.json"
+                pending.touch(mode=0o600)
+                pending.write_text(json.dumps(list(map(str, paths))), encoding="utf-8")
+                pending.replace(self.history)
+        except OSError:
+            pass  # The project itself has already been opened or saved.
 
     def register(self, path):
         key = hashlib.sha256(os.fsencode(path)).hexdigest()
@@ -41,10 +95,15 @@ class DesktopProjects:
         return {"key": self.register(target), "version": None}
 
     def list(self):
+        local = (
+            p
+            for directory in sorted(self.directories)
+            for p in sorted(directory.glob("*"))
+            if is_project(p)
+        )
         return {
             self.register(path): path
-            for directory in sorted(self.directories)
-            for path in sorted(p for p in directory.glob("*") if is_project(p))
+            for path in [*self.recent(), *local]
             if not path.is_symlink() and path.is_file()
         }
 
@@ -53,7 +112,9 @@ class DesktopProjects:
         if path.is_symlink():
             raise ValueError("Choose a regular project file.")
         data = path.read_bytes()
-        return json.loads(data), {
+        event = json.loads(data)
+        self.remember(path)
+        return event, {
             "key": key,
             "version": hashlib.sha256(data).hexdigest(),
         }
@@ -89,11 +150,7 @@ class DesktopProjects:
             pending.write_bytes(data)
             if version is None:
                 try:
-                    # Windows rename is exclusive and also works on exFAT.
-                    if os.name == "nt":
-                        pending.rename(path)
-                    else:
-                        os.link(pending, path)
+                    publish_new(pending, path)
                 except FileExistsError as error:
                     raise ProjectChanged(
                         f"{path.name} already exists. Open it from Saved projects to edit it."
@@ -109,6 +166,7 @@ class DesktopProjects:
                     )
                 pending.replace(path)
         self.directories.add(path.parent)
+        self.remember(path)
         return {
             "key": self.register(path),
             "version": hashlib.sha256(data).hexdigest(),

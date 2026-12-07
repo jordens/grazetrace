@@ -6,14 +6,26 @@ const saveControl = document.querySelector(
 const projectLabel = document.createElement("small");
 let editRevision = 0;
 let recoveryButton;
+let unsaved = false;
+function warnBeforeLeaving(e) {
+  e.preventDefault();
+  e.returnValue = true;
+}
 function projectStatus(edited) {
   if (edited) {
     editRevision++;
     recoveryButton?.remove();
   }
-  if (!storageMeta?.hasAttribute("data-native") || !saveControl) return;
+  if (!storageMeta || !saveControl) return;
+  unsaved = Boolean(edited);
+  if (unsaved) window.addEventListener("beforeunload", warnBeforeLeaving);
+  else window.removeEventListener("beforeunload", warnBeforeLeaving);
   const name = storageMeta.dataset.name || "New project";
   projectLabel.textContent = " " + name + (edited ? " · Unsaved changes" : "");
+  projectLabel.title =
+    storageMeta.dataset.name || !storageMeta.hasAttribute("data-native")
+      ? storageMeta.dataset.destination
+      : "Choose a location on first save";
   saveControl.after(projectLabel);
 }
 projectStatus(storageMeta?.hasAttribute("data-edited"));
@@ -21,8 +33,17 @@ document.addEventListener("input", (e) => {
   if (e.target.closest("form, #sites-table")) projectStatus(true);
 });
 document.addEventListener("formdata", (e) => {
-  if (projectBinding?.key && e.target.elements.plan)
+  if (!e.target.elements.plan) return;
+  if (projectBinding?.key)
     e.formData.set("desktop", JSON.stringify(projectBinding));
+  if (unsaved) {
+    // The next planner page receives the edited project in this form.
+    e.formData.set("edited", "1");
+    window.removeEventListener("beforeunload", warnBeforeLeaving);
+  }
+});
+window.addEventListener("pageshow", () => {
+  if (unsaved) window.addEventListener("beforeunload", warnBeforeLeaving);
 });
 
 async function saveProject(project, status, button, saveAs = false) {
@@ -52,6 +73,7 @@ async function saveProject(project, status, button, saveAs = false) {
     const { key, version, path } = await response.json();
     projectBinding = { key, version };
     storageMeta.dataset.name = path.split(/[\\/]/).pop();
+    storageMeta.dataset.destination = path;
     if (editRevision === revision) projectStatus(false);
     history.replaceState(null, "", "/projects/" + key);
     status.textContent = "Saved " + path;

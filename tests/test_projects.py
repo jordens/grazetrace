@@ -1,7 +1,10 @@
+import errno
 import json
+import os
 import unittest
 from pathlib import Path
 from tempfile import TemporaryDirectory
+from unittest.mock import patch
 
 from mooncult.campaign import editable_project
 from mooncult.projects import DesktopProjects, ProjectChanged
@@ -26,14 +29,15 @@ class ProjectFiles(unittest.TestCase):
             seed = Path(tmp) / "event.json"
             seed.write_text(json.dumps(event))
             directory = Path(tmp) / "workspace"
-            projects = DesktopProjects(directory, [seed])
+            history = Path(tmp) / "settings" / "recent.json"
+            projects = DesktopProjects(directory, [seed], history=history)
             target = projects.source(seed)
             saved = projects.save(event, target)
             path = seed.with_suffix(".project.json")
             self.assertEqual(Path(saved["path"]), path)
             with self.assertRaises(ProjectChanged):
                 projects.save(event, target)
-            projects = DesktopProjects(directory, [seed])
+            projects = DesktopProjects(directory, [], history=history)
             self.assertEqual(list(projects.list().values()), [path])
             original, reopened = projects.open(saved["key"])
             self.assertEqual(original, event)
@@ -47,3 +51,17 @@ class ProjectFiles(unittest.TestCase):
             second = projects.save(event, {})
             self.assertEqual(Path(first["path"]).parent, directory)
             self.assertNotEqual(first["path"], second["path"])
+
+    @unittest.skipIf(os.name == "nt", "Windows uses exclusive rename")
+    def test_create_on_volume_without_hard_links(self):
+        event = {"title": "Graze", "epoch": "2026-01-01", "reference": {}, "star": {}}
+        with (
+            TemporaryDirectory() as tmp,
+            patch("os.link", side_effect=OSError(errno.EOPNOTSUPP, "no hard links")),
+        ):
+            files = DesktopProjects(Path(tmp), [])
+            binding = files.source(Path(tmp) / "seed.json")
+            saved = files.save(event, binding)
+            with self.assertRaises(ProjectChanged):
+                files.save(dict(event, title="Another graze"), binding)
+            self.assertEqual(json.loads(Path(saved["path"]).read_bytes()), event)

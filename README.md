@@ -8,9 +8,11 @@ During a lunar graze, a star skims the Moon’s apparent edge (the limb). Lunar 
 
 [Download station B’s field sheet](docs/2026-12-30_sao-138464_station-b_field-sheet.html) for the 30 December 2026 graze near Berlin. Open it in your browser to see the six selected sites and their predicted contacts. To move the instruments, open the [Berlin station project](events/berlin.project.json) in Mooncult.
 
-**To organise an array on Windows**, use the [Windows x64 installer](https://github.com/jordens/mooncult/releases/latest/download/Mooncult-windows-x64.exe) from the latest release, then open Mooncult from Start. The installer and [Python wheel](https://github.com/jordens/mooncult/releases/latest) become available with the first release.
+**To organise an array on Windows**, run the [Windows x64 installer](https://github.com/jordens/mooncult/releases/latest/download/Mooncult-windows-x64.exe), then open Mooncult from Start. Before the first release, the installer and Linux wheel are available as temporary downloads from successful [manual package builds](https://github.com/jordens/mooncult/actions/workflows/test.yml?query=event%3Aworkflow_dispatch).
 
-To run from a checkout with Python 3.11 or later, use PowerShell on Windows:
+**On Linux**, install the [wheel](https://github.com/jordens/mooncult/releases/latest) with `pipx install ./mooncult-0.1.0-py3-none-any.whl` from the download directory, using the downloaded version. Start or reopen the planner from any directory with `mooncult --open`. This requires pipx and Python 3.11 or later.
+
+To run from a source checkout instead, use PowerShell on Windows:
 
 ```powershell
 py -3 -m venv .venv
@@ -33,7 +35,7 @@ The planner opens in your browser. Try the Berlin example or choose **Open event
 3. **Check the site.** Enter the measured aperture height above the WGS84 ellipsoid when available. **Look up** estimates surface height, which can include trees or roofs. Check the stellar sightline at the site. [Station heights](docs/data-acquisition.md#station-coordinates-and-heights-in-external-views)
 4. **Save and distribute.** On desktop, **Save project** writes one editable file. Choose **Open event or project…** to resume from that file on your next launch. **Download** in a station’s row exports that observer’s field sheet for offline use.
 
-On desktop, opening `event.json` saves your work beside it as `event.project.json`. Reopen the project to edit it in place. New projects and the example ask where to save. Browser uploads open as copies.
+The desktop file chooser saves work on `event.json` beside it as `event.project.json`. New projects and the example ask where to save. A browser upload opens as a copy. **Save project** shows the destination, and **Saved projects** lets you reopen a recent file after restarting.
 
 ## Prepare your own event
 

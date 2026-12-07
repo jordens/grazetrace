@@ -104,6 +104,13 @@ test("a saved scouting choice reopens and produces a reusable station project", 
   await page.mouse.move(x + 24, y, { steps: 4 });
   await page.mouse.up();
   await expect(longitude).not.toHaveValue(initialLongitude, { timeout: 45_000 });
+  await expect(page.getByText(/· Unsaved changes$/)).toBeVisible();
+  const leave = page.waitForEvent("dialog").then(async dialog => {
+    expect(dialog.type()).toBe("beforeunload");
+    await dialog.dismiss();
+  });
+  await Promise.all([leave, page.getByRole("link", {name:"Events", exact:true}).click()]);
+  await expect(stations).toHaveCount(1);
   await aperture.fill("84.4");
   await aperture.press("Enter");
   await expect(page.locator("#sites-table")).not.toHaveAttribute("inert", "", { timeout: 45_000 });

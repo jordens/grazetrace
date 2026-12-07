@@ -28,8 +28,8 @@
     {% if saved %}
       <h2>Saved projects</h2>
       <ul>
-        {% for name, url in saved %}
-          <li><a href="{{ url }}">{{ name }}</a></li>
+        {% for path, url in saved %}
+          <li><a href="{{ url }}" title="{{ path }}">{{ path.name }}</a></li>
         {% endfor %}
       </ul>
     {% endif %}
@@ -40,12 +40,12 @@
           <li>
             {{ group.title }} · {{ group.date }}
             {% if example_sheet %}
-              · <a href="/{{ example_sheet }}">Station B field sheet</a>
+              · <a href="/{{ example_sheet }}">View offline sheet · station B</a>
             {% else %}
               · <a href="{{ group.scout_url }}">Scout</a>
             {% endif %}
             {% for label, url in group.plans %}
-              · <a href="{{ url }}">{{ label }}</a>
+              · <a href="{{ url }}"{% if example_sheet %} data-edit-example{% endif %}>{{ "Edit stations" if example_sheet else label }}</a>
             {% endfor %}
             {% if example_sheet %}
               · <a href="/{{ example_project }}" download>Project JSON</a>
@@ -56,6 +56,7 @@
         {% endfor %}
       </ul>
     {% endif %}
+    {% if cache %}<p><small>Science cache · <code>{{ cache }}</code></small></p>{% endif %}
   </main>
 {% endblock %}
 {% block scripts %}

@@ -9,6 +9,7 @@ from tempfile import TemporaryDirectory
 from unittest.mock import patch
 from urllib.request import Request, urlopen
 
+from mooncult.fetch import default_data_directory
 from mooncult.workbench import main
 
 
@@ -22,6 +23,7 @@ class ProjectPage(HTMLParser):
 def test_session():
     ready = Future()
     serve = HTTPServer.serve_forever
+    data = default_data_directory()
 
     def serve_planner(server):
         ready.set_result(server)
@@ -29,6 +31,8 @@ def test_session():
 
     selections = {}
     with (
+        TemporaryDirectory() as home,
+        patch.object(Path, "home", return_value=Path(home)),
         patch.object(HTTPServer, "serve_forever", serve_planner),
         patch("webbrowser.open") as browser,
         patch(
@@ -41,7 +45,7 @@ def test_session():
         ),
         ThreadPoolExecutor(max_workers=1) as pool,
     ):
-        result = pool.submit(main, ["--open", "--port", "0"])
+        result = pool.submit(main, ["--open", "--port", "0", "--data", str(data)])
         server = ready.result(timeout=30)
         try:
             url = f"http://127.0.0.1:{server.server_port}/"

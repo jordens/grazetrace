@@ -66,7 +66,9 @@ def main(argv=None):
     desktop = None
     if not args.download_only:
         directory = args.project_dir or (Path.home() if dialogs else Path.cwd())
-        desktop = DesktopProjects(directory, args.campaigns)
+        desktop = DesktopProjects(
+            directory, args.campaigns, history=Path.home() / ".mooncult" / "recent.json"
+        )
     root = Path(__file__).resolve().parents[1]
     if not (root / EXAMPLE_PROJECT).is_file():
         root = Path(sysconfig.get_path("data")) / "share/mooncult"

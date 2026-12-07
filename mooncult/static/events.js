@@ -1,6 +1,13 @@
 const form = document.querySelector("form[data-open-plan]");
 const picker = form.querySelector('input[type="file"]');
 const progress = document.querySelector(".progress");
+document
+  .querySelector("[data-edit-example]")
+  ?.addEventListener("click", (e) => {
+    if (!e.ctrlKey && !e.metaKey && !e.shiftKey && !e.altKey)
+      progress.textContent =
+        "Preparing station predictions. The first terrain download can take several minutes.";
+  });
 picker.onchange = async () => {
   const file = picker.files[0];
   if (!file) return;
