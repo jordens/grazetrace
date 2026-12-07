@@ -1,0 +1,16 @@
+{
+  "name": "mooncult-planner",
+  "private": true,
+  "scripts": {
+    "check:format": "prettier --check \"mooncult/static/*.{js,css}\"",
+    "test:browser": "playwright test"
+  },
+  "license": "BSD-2-Clause",
+  "dependencies": {
+    "leaflet": "1.9.4"
+  },
+  "devDependencies": {
+    "@playwright/test": "1.63.0",
+    "prettier": "3.10.2"
+  }
+}

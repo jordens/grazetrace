@@ -1,0 +1,78 @@
+import json
+import tempfile
+import unittest
+from pathlib import Path
+
+from mooncult.campaign import load_campaign
+from mooncult.fetch import FILES, KERNELS, AstronomyChanged, verify_astronomy
+from mooncult.roads import configured_road_extract, station_roads
+
+
+class CampaignFiles(unittest.TestCase):
+    def test_moved_stations_select_the_local_extract(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            directory = Path(tmp)
+            for name, west in (("original", 10), ("scouted", 11)):
+                path = directory / f"{name}-roads.geojson"
+                path.touch()
+                path.with_suffix(".geojson.state").write_text(
+                    json.dumps(
+                        {
+                            "bbox": {
+                                "xmin": west,
+                                "xmax": west + 1,
+                                "ymin": 50,
+                                "ymax": 51,
+                            }
+                        }
+                    )
+                )
+            plan = {"scouting": {"roads": "original-roads.geojson"}}
+            stations = [{"latitude": 50.5, "longitude": 11.5}]
+            campaign = {"stations": stations, "inputs": {"event": plan}}
+            self.assertEqual(
+                station_roads(campaign, directory, download=False).name,
+                "scouted-roads.geojson",
+            )
+            stations.append({"latitude": 50.5, "longitude": 10.5})
+            self.assertIsNone(station_roads(campaign, directory, download=False))
+
+    def test_kernel_identity_for_new_and_saved_plans(self):
+        installed = {"de440s.bsp": "different revision"}
+        with self.assertRaisesRegex(ValueError, "de440s.bsp"):
+            verify_astronomy({}, installed)
+        verify_astronomy({"astronomy_sha256": installed}, installed)
+        reference = {
+            Path(url).name: hash_
+            for url, hash_ in FILES.items()
+            if Path(url).name in KERNELS
+        }
+        with self.assertRaisesRegex(AstronomyChanged, "table"):
+            verify_astronomy(
+                {"astronomy_sha256": reference}, dict(reference, table="updated")
+            )
+        with self.assertRaises(ValueError) as rejected:
+            verify_astronomy({"astronomy_sha256": reference}, installed)
+        self.assertNotIsInstance(rejected.exception, AstronomyChanged)
+
+    def test_scouting_defaults_travel_with_a_saved_plan(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            directory = Path(temporary)
+            source = directory / "candidate.json"
+            source.write_text('{"title":"Graze"}')
+            self.assertNotIn("scouting", load_campaign(source))
+            source.with_suffix(".scouting.json").write_text('{"roads":"local.geojson"}')
+            plan = load_campaign(source)
+            self.assertIsNone(configured_road_extract(plan, directory))
+            extract = directory / "local.geojson"
+            extract.touch()
+            relocated = directory / "deployment.json"
+            relocated.write_text(json.dumps(plan))
+            relocated.with_suffix(".scouting.json").write_text(
+                '{"roads":"other.geojson"}'
+            )
+            self.assertEqual(
+                configured_road_extract(load_campaign(relocated), directory), extract
+            )
+            plan["scouting"]["roads"] = str(extract)
+            self.assertIsNone(configured_road_extract(plan, directory))

@@ -1,0 +1,278 @@
+body {
+  max-width: 1320px;
+}
+h2 {
+  border-top: 1px solid #bec9c5;
+  padding-top: 0.8rem;
+  font-size: 1.2rem;
+  margin: 1.6rem 0 0.45rem;
+}
+h3 {
+  font-size: 1rem;
+  margin: 1rem 0 0.3rem;
+}
+p {
+  margin: 0.4rem 0;
+}
+header p {
+  white-space: pre-line;
+}
+nav {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.45rem 1rem;
+  margin-top: 0.8rem;
+}
+section {
+  scroll-margin-top: 0.6rem;
+}
+figure {
+  margin: 0;
+}
+.chart {
+  overflow-x: auto;
+}
+#placement:has(#placement-action) img {
+  cursor: crosshair;
+}
+.chart svg,
+.chart img {
+  display: block;
+  width: 100%;
+  min-width: 860px;
+  height: auto;
+}
+.terrain-image {
+  position: relative;
+  min-width: 860px;
+}
+[id^="inspect-"]:not(.selected) {
+  display: none;
+}
+[id^="inspect-terrain-"] {
+  position: absolute;
+  width: 1em;
+  height: 1em;
+  transform: translate(-50%, 50%);
+  border: 2px solid light-dark(#812455, #f6a4d3);
+  border-radius: 50%;
+  pointer-events: none;
+}
+.contact-time {
+  border: 0;
+  padding: 0;
+  background: transparent;
+  color: inherit;
+  text-decoration: underline dotted;
+  text-underline-offset: 0.2em;
+}
+.contact-time[aria-pressed="true"] {
+  color: light-dark(#812455, #f6a4d3);
+  font-weight: bold;
+}
+table {
+  border-collapse: collapse;
+  font-variant-numeric: tabular-nums;
+  margin: 0.6rem 0 1rem;
+}
+caption,
+th:first-child {
+  text-align: left;
+}
+#sites-table td:first-child {
+  text-align: left;
+}
+#sites-table [aria-current] {
+  color: light-dark(#983d26, #ffab92);
+  font-weight: 700;
+}
+thead th {
+  vertical-align: bottom;
+}
+th,
+td {
+  padding: 0.2rem 0.75rem 0.2rem 0;
+  text-align: right;
+}
+th[scope="rowgroup"] {
+  vertical-align: top;
+  text-align: left;
+}
+tbody {
+  border-top: 1px solid #ccc;
+}
+.contact-table,
+.table-scroll {
+  overflow-x: auto;
+}
+.contact-table td {
+  white-space: nowrap;
+}
+.contact-table .interval {
+  transform: translateY(50%);
+}
+.contact-table tbody:has(tr:last-child .interval)::after {
+  content: "";
+  display: table-row;
+  height: 1em;
+}
+.table-note {
+  font-size: 0.92rem;
+}
+#inputs dl {
+  display: grid;
+  grid-template-columns: fit-content(11rem) 1fr;
+  gap: 0.3rem 1rem;
+  font-size: 0.92rem;
+}
+#inputs dt {
+  font-weight: 600;
+}
+#inputs dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+#map {
+  height: clamp(380px, 62vh, 760px);
+  background: #e5e9df;
+}
+figcaption,
+caption,
+#sites > p,
+#track-tools {
+  font-size: 0.92rem;
+}
+figcaption,
+caption {
+  margin: 0.35rem 0 0.55rem;
+}
+#sites p:empty,
+output:empty {
+  display: none;
+}
+#terrain-crests {
+  /* Override Matplotlib's pixelated styling on the depth raster. */
+  image-rendering: auto !important;
+}
+
+footer p {
+  max-width: 84ch;
+}
+#map .station-pin {
+  display: grid;
+  place-items: center;
+  color: #204a40;
+}
+#map .station-pin.active {
+  color: #983d26;
+}
+.station-pin::before {
+  content: "";
+  width: 9px;
+  height: 9px;
+  background: currentColor;
+  border-radius: 50%;
+  border: 1.5px solid white;
+}
+.station-pin b {
+  position: absolute;
+  left: 23px;
+  white-space: nowrap;
+  pointer-events: none;
+  text-shadow:
+    0 0 2px white,
+    1px 1px white,
+    -1px -1px white;
+}
+.station-pin.leaflet-marker-draggable {
+  cursor: grab;
+  touch-action: none;
+  user-select: none;
+}
+.station-pin.leaflet-marker-draggable:active {
+  cursor: grabbing;
+}
+.controls {
+  font-size: 0.9rem;
+}
+#sites-table input {
+  width: 5rem;
+  text-align: right;
+}
+#sites-table input[form] {
+  width: 12ch;
+}
+#track-tools,
+#plan-exports {
+  margin: 0.6rem 0;
+}
+#map .track-time {
+  border: 0;
+  box-shadow: none;
+  background: transparent;
+  padding: 0;
+  color: #204553;
+  text-shadow:
+    1px 1px white,
+    -1px -1px white;
+}
+#map .track-time::before {
+  display: none;
+}
+#offline-key {
+  font-size: 0.86rem;
+  padding: 0.2rem 0;
+}
+#offline-key span {
+  display: inline-block;
+  margin-right: 1em;
+}
+#offline-key i {
+  display: inline-block;
+  width: 0.9em;
+  height: 0.7em;
+  margin-right: 0.25em;
+  border: 1px solid;
+}
+@media print {
+  body {
+    padding: 0;
+    font-size: 10pt;
+  }
+  #map {
+    height: 220px;
+  }
+  #sites-table button,
+  #track-tools button,
+  header a,
+  header nav,
+  .leaflet-control-zoom,
+  .leaflet-control-layers,
+  .screen-only {
+    display: none !important;
+  }
+  h2,
+  h3,
+  caption,
+  thead,
+  .table-note {
+    break-after: avoid;
+  }
+  figure,
+  tbody {
+    break-inside: avoid;
+  }
+  .chart,
+  .contact-table,
+  .table-scroll {
+    overflow: visible;
+  }
+  .chart svg,
+  .chart img,
+  .terrain-image {
+    min-width: 0;
+  }
+  a {
+    color: inherit;
+  }
+}

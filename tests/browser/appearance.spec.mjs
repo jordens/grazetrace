@@ -1,0 +1,44 @@
+import { expect, test } from "@playwright/test";
+import { resolve } from "node:path";
+import { pathToFileURL } from "node:url";
+
+test("the station sheet links contacts offline and prints in light", async ({ page }) => {
+  const file = resolve(process.env.MOONCULT_FIELD_SHEET || "docs/2026-12-30_sao-138464_station-d_field-sheet.html");
+  await page.context().setOffline(true);
+  await page.goto(pathToFileURL(file).href);
+  await expect(page).toHaveTitle(/Station D field sheet/);
+  const mapData = JSON.parse(await page.locator("#map-data").textContent());
+  await expect(page.locator("#map .station-pin")).toHaveCount(mapData.stations.length);
+  await expect(page.locator("#coordinates tr")).toHaveCount(mapData.stations.length);
+  await page.locator(".contact-time").first().click();
+  await expect(page.locator("#lunar-terrain .selected")).toBeVisible();
+  const control = page.getByLabel("Appearance");
+  const figure = page.locator("#prediction svg");
+  await page.emulateMedia({ colorScheme: "dark" });
+  await expect(figure).toHaveCSS("filter", /night-figure/);
+  await page.emulateMedia({ colorScheme: "light" });
+  await expect(figure).toHaveCSS("filter", "none");
+  await control.selectOption("dark");
+  await page.reload();
+  await expect(control).toHaveValue("dark");
+  // Verify ink and paper both survive compositing on a file:// origin.
+  const samples = await page.evaluate(async png => {
+    const image = new Image();
+    image.src = "data:image/png;base64," + png;
+    await image.decode();
+    const ctx = new OffscreenCanvas(image.width, image.height).getContext("2d");
+    ctx.drawImage(image, 0, 0);
+    const pixels = ctx.getImageData(0, 0, image.width, image.height).data;
+    let light = 0;
+    for (let i = 0; i < pixels.length; i += 4) {
+      if (Math.min(pixels[i], pixels[i + 1], pixels[i + 2]) > 200) light++;
+    }
+    return light / (image.width * image.height);
+  }, (await figure.screenshot()).toString("base64"));
+  expect(samples).toBeGreaterThan(0.001);
+  expect(samples).toBeLessThan(0.2);
+  await page.emulateMedia({ media: "print" });
+  await expect(control).toBeHidden();
+  await expect(figure).toHaveCSS("filter", "none");
+  await expect(page.locator("body")).toHaveCSS("background-color", "rgb(255, 255, 255)");
+});

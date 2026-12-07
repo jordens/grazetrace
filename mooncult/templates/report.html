@@ -1,0 +1,92 @@
+{% if placement %}
+  <section id="placement">
+    <h2>Array placement</h2>
+    <figure>
+      <div class="chart">
+        <img alt="Predicted contacts. {{ placement.axis }}"
+             src="data:image/png;base64,{{ placement.image }}">
+      </div>
+      <figcaption>
+        The line estimates contact count as the station moves across the track.
+        Labelled points use the actual station positions. {{ placement.note }} {{ placement.width }}
+        {% if editable and station %}
+          <span id="placement-action" role="status">Click an offset to move station {{ station }}.</span>
+        {% endif %}
+      </figcaption>
+    </figure>
+  </section>
+{% endif %}
+<section id="prediction">
+  <h2>{{ title }}</h2>
+  <figure>
+    <div class="chart" role="img" aria-label="Lunar limb and station visibility against reception time">
+      {{ timeline | safe }}
+    </div>
+    <figcaption>{{ caption }}</figcaption>
+  </figure>
+</section>
+{{ contacts | safe }}
+{% if terrain_image %}
+  <section id="lunar-terrain">
+    <h2>Lunar terrain</h2>
+    <figure class="chart">
+      <div class="terrain-image">
+        <img alt="Lunar elevation contours, skyline and stellar ray hits"
+             src="data:image/png;base64,{{ terrain_image }}">
+        {% for ring in rings %}
+          <span id="inspect-terrain-{{ ring.index }}"
+                aria-hidden="true"
+                data-label="{{ ring.label }}"
+                style="left:{{ ring.left }};
+                       bottom:{{ ring.bottom }}"></span>
+        {% endfor %}
+      </div>
+      <figcaption>
+        Contours give elevation in km above the lunar reference sphere.
+        {% if has_contact_coordinates %}
+          Dashed segments connect successive sampled positions across changes in depth.
+        {% else %}
+          The starward and Earthward footprints extend to the first terrain hit on each side.
+        {% endif %}
+        <output id="crest-coordinate"></output>
+      </figcaption>
+    </figure>
+  </section>
+{% endif %}
+{% if comparison %}
+  <section id="comparison">
+    <h2>Observed limb against prediction</h2>
+    <figure>
+      <div class="chart" role="img"
+           aria-label="Recorded contacts, predicted terrain edge and radial residuals against lunar axis angle">
+        {{ comparison | safe }}
+      </div>
+      <figcaption>
+        Each reported contact is compared with the terrain edge at its instrument and reception time.
+        A positive residual places the observed limb farther from the lunar centre.
+        Coincident reports overlap.
+      </figcaption>
+    </figure>
+  </section>
+{% endif %}
+<section id="inputs">
+  <h2>Model and accuracy</h2>
+  <dl>
+    {% for note in sources %}
+      <dt>{{ note.label }}</dt>
+      <dd>
+        {{ note.text }}
+        {% for label, url in note.links %}
+          <a href="{{ url }}">{{ label }}</a>{% if not loop.last %} · {% endif %}
+        {% endfor %}
+      </dd>
+    {% endfor %}
+  </dl>
+</section>
+{% if elevation_credits %}
+  <footer aria-label="Elevation data credits">
+    {% for credit in elevation_credits %}
+      <p><small>{% if loop.first %}Elevation data · {% endif %}{{ credit }}</small></p>
+    {% endfor %}
+  </footer>
+{% endif %}

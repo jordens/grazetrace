@@ -1,0 +1,98 @@
+:root {
+  color-scheme: light;
+}
+body {
+  margin: auto;
+  padding: 1rem;
+  color: light-dark(#222, #e3e5e4);
+  background: light-dark(white, #171717);
+  font:
+    1rem/1.45 system-ui,
+    sans-serif;
+}
+.appearance {
+  float: right;
+  margin-left: 0.75rem;
+}
+h1 {
+  margin: 0.45rem 0;
+  font-size: 1.6rem;
+  line-height: 1.2;
+}
+a {
+  color: light-dark(#21564e, #96d8c6);
+}
+[hidden] {
+  display: none !important;
+}
+.controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.45rem 0.8rem;
+}
+button,
+select,
+input {
+  font: inherit;
+  max-width: 100%;
+}
+button,
+select,
+input[type="number"],
+::file-selector-button {
+  box-sizing: border-box;
+  font:
+    0.94rem/1.3 system-ui,
+    sans-serif;
+  padding: 0.3rem 0.6rem;
+  border: 1px solid #87958f;
+  border-radius: 0.25rem;
+  color: light-dark(#223b33, #e1e9e5);
+  background: light-dark(#f8faf9, #282e2b);
+}
+input[type="number"] {
+  background: light-dark(white, #242825);
+}
+button:enabled,
+::file-selector-button {
+  cursor: pointer;
+}
+button:enabled:hover,
+::file-selector-button:hover {
+  background: light-dark(#e8efeb, #39443d);
+}
+:focus-visible {
+  outline: 2px solid light-dark(#21564e, #96d8c6);
+  outline-offset: 2px;
+}
+.progress {
+  position: fixed;
+  z-index: 1100;
+  inset: auto 1rem 1rem auto;
+  max-width: calc(100vw - 3rem);
+  pointer-events: none;
+}
+.progress:not(:empty) {
+  padding: 0.3rem 0.65rem;
+  border-radius: 0.25rem;
+  background: #223b33;
+  color: white;
+}
+.leaflet-container {
+  color-scheme: light;
+}
+@media screen {
+  :root[data-palette="dark"] {
+    color-scheme: dark;
+  }
+  [data-palette="dark"] :is(.chart img, .chart svg) {
+    filter: url(#night-figure);
+  }
+}
+@media print {
+  .progress,
+  .appearance {
+    display: none;
+  }
+}

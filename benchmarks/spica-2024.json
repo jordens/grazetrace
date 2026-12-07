@@ -1,0 +1,24 @@
+{
+  "title": "Spica · New Mexico Highway 1, 27 November 2024",
+  "epoch": "2024-11-27T10:54:00Z",
+  "reference": {"latitude": 33.47822222, "longitude": -107.24547222, "height": 1546.5},
+  "stations": [
+    {"name": "NM Hwy 1", "latitude": 33.47822222, "longitude": -107.24547222, "height": 1546.5}
+  ],
+  "active_station": "NM Hwy 1",
+  "sampling": {"half_window": 300},
+  "star": {
+    "source": "HIP 65474 (Hipparcos new reduction)",
+    "epoch_year": 1991.25,
+    "ra_deg": 201.29835228,
+    "dec_deg": -11.16124494,
+    "parallax_mas": 13.06,
+    "pm_ra_cosdec_mas_yr": -42.35,
+    "pm_dec_mas_yr": -30.67,
+    "rv_km_s": 0
+  },
+  "references": {
+    "IOTA · Occult and GRAZPREP predictions": "https://occultations.org/publications/rasc/2024/20241127Spica.htm",
+    "Hipparcos-2 astrometry · VizieR": "https://vizier.cfa.harvard.edu/viz-bin/asu-tsv?-source=I/311/hip2&HIP=65474"
+  }
+}

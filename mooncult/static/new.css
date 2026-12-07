@@ -1,0 +1,10 @@
+body {
+  max-width: 48rem;
+}
+label {
+  display: block;
+  margin: 0.7rem 0;
+}
+output {
+  display: block;
+}

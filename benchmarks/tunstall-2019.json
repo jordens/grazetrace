@@ -1,0 +1,35 @@
+{
+  "title": "ZC 2401 · Tunstall Forest, 26 March 2019",
+  "epoch": "2019-03-26T03:30:00Z",
+  "reference": {"latitude": 52.112839, "longitude": 1.532450, "height": 55},
+  "stations": [
+    {"name": "Tunstall", "latitude": 52.112839, "longitude": 1.532450, "height": 55, "height_source": "OASI 10 m above MSL + EGM96 geoid"}
+  ],
+  "active_station": "Tunstall",
+  "observations": [{
+    "latitude": 52.112839, "longitude": 1.532450, "height": 55,
+    "epoch": "2019-03-26T03:30:00Z",
+    "records": [
+      {"observer": "James Appleton", "dark": [[-46, -12], [14, 108]]},
+      {"observer": "Andy Gibbs", "dark": [[-46, -10], [15, 109]]},
+      {"observer": "Alan Smith", "dark": [[-46, -11], [14.5, 108]]}
+    ]
+  }],
+  "sampling": {"half_window": 180},
+  "star": {
+    "source": "Gaia DR3 4130337492996407808 (HIP 81754)",
+    "epoch_year": 2016.0,
+    "ra_deg": 250.47383517840,
+    "dec_deg": -19.92416691657,
+    "parallax_mas": 32.4133,
+    "pm_ra_cosdec_mas_yr": 15.488,
+    "pm_dec_mas_yr": 43.660,
+    "rv_km_s": 4.82
+  },
+  "references": {
+    "OASI · Tunstall observing report": "https://oasi.org.uk/NL/NL_201906.pdf#page=18",
+    "OASI · published profiles and timings": "https://oasi.org.uk/archive/observations/grazing_occs/grazing_occs.php",
+    "Hipparcos-2 astrometry · VizieR": "https://vizier.cfa.harvard.edu/viz-bin/asu-tsv?-source=I/311/hip2&HIP=81754",
+    "Gaia DR3 astrometry · VizieR": "https://vizier.cfa.harvard.edu/viz-bin/asu-tsv?-source=I/355/gaiadr3&Source=4130337492996407808"
+  }
+}

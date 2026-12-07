@@ -1,0 +1,50 @@
+<section id="contacts">
+  <h2>Contact times</h2>
+  <div class="contact-table">
+    <table>
+      <thead>
+        <tr>
+          <th>Station</th>
+          <th>Contact</th>
+          <th>Time (s)</th>
+          {% for label in headers %}
+            <th>{{ label }}</th>
+          {% endfor %}
+        </tr>
+      </thead>
+      {% for group in groups %}
+        <tbody>
+          {% for row in group.rows %}
+            <tr>
+              {% if loop.first %}
+                <th scope="rowgroup" rowspan="{{ group.rows | length }}">{{ group.name }}{{ group.warning }}</th>
+              {% endif %}
+              <td>{{ row.kind }}</td>
+              {% if group.name == active_station %}
+                <td>
+                  <button type="button"
+                          class="contact-time"
+                          data-contact="{{ row.index }}"
+                          aria-label="Highlight {{ row.kind }} at {{ row.time }} seconds"
+                          aria-pressed="false">{{ row.time }}</button>
+                </td>
+              {% else %}
+                <td>{{ row.time }}</td>
+              {% endif %}
+              <td{% if row.duration %} class="interval"{% endif %}>{{ row.duration }}</td>
+              {% if slopes %}<td>{{ row.rate }}</td>{% endif %}
+              {% if optical %}<td>{{ row.fresnel }}</td>{% endif %}
+              {% if row.peak %}<td class="interval">{{ row.peak }}</td>{% endif %}
+            </tr>
+          {% else %}
+            <tr>
+              <th scope="rowgroup">{{ group.name }}{{ group.warning }}</th>
+              <td colspan="{{ headers | length + 2 }}">{{ group.empty }}</td>
+            </tr>
+          {% endfor %}
+        </tbody>
+      {% endfor %}
+    </table>
+  </div>
+  <p class="table-note">{{ notes | join(" ") }}</p>
+</section>

@@ -1,0 +1,110 @@
+import unittest
+from pathlib import Path
+from tempfile import TemporaryDirectory
+
+import numpy as np
+import rasterio
+from rasterio.io import MemoryFile
+from rasterio.transform import from_origin
+
+from mooncult.ground import (
+    GLO90_NOTICE,
+    estimate_station_height,
+    instrument_height,
+    instrument_offset,
+    resolve_stations,
+)
+from mooncult.report_notes import elevation_credits
+
+
+class StationHeight(unittest.TestCase):
+    def test_saved_array_profile_station(self):
+        event = {"reference": {"height": 80}, "instrument_offset_m": 1}
+        sites = [{"name": name, "longitude": 10, "latitude": 20} for name in "ABCD"]
+        sites[0]["height"] = 65
+        resolved, active = resolve_stations(event, sites, [])
+        self.assertEqual(active, dict(sites[2], height=80, height_source="reference"))
+        self.assertEqual(resolved[0], sites[0])
+        self.assertEqual(
+            resolve_stations(dict(event, active_station="A"), sites, [])[1], sites[0]
+        )
+        with self.assertRaisesRegex(ValueError, "unknown active station"):
+            resolve_stations(dict(event, active_station="E"), sites, [])
+        with self.assertRaisesRegex(ValueError, "distinct name"):
+            resolve_stations(event, [sites[0], sites[0]], [])
+        with self.assertRaisesRegex(ValueError, "one and 64"):
+            resolve_stations(event, [], [])
+
+    def test_global_surface_adds_geoid_and_instrument_offset(self):
+        tile = "Copernicus_DSM_COG_30_S02_00_W003_00_DEM.tif"
+        with TemporaryDirectory() as tmp:
+            directory = Path(tmp)
+            for name, pixels in [
+                (tile, [[80, 80], [80, 80]]),
+                ("us_nga_egm08_25.tif", [[20, 22], [22, 24]]),
+            ]:
+                with rasterio.open(
+                    directory / name,
+                    "w",
+                    driver="GTiff",
+                    width=2,
+                    height=2,
+                    count=1,
+                    dtype="float32",
+                    crs="EPSG:4326",
+                    transform=from_origin(-3, -1, 0.5, 0.5),
+                ) as raster:
+                    raster.write(np.asarray(pixels, dtype="float32"), 1)
+            site = {
+                "latitude": -1.5,
+                "longitude": -2.5,
+                "height": 50,
+                "height_source": "reference",
+            }
+            estimate = estimate_station_height(site, [], directory, 1.5)
+            self.assertEqual(estimate["height"], 103.5)
+            self.assertEqual(estimate["mapped_surface"]["height"], 102)
+            surveyed = dict(site, height=99, height_source="manual")
+            lookup = estimate_station_height(surveyed, [], directory, 1.5)
+            self.assertEqual(
+                lookup, dict(surveyed, mapped_surface=estimate["mapped_surface"])
+            )
+            self.assertIn(Path(tile).stem, lookup["mapped_surface"]["source"])
+            local = {
+                "height_source": "manual",
+                "sightline": {"surface": {"source": "Local lidar"}},
+            }
+            self.assertCountEqual(
+                elevation_credits([estimate, surveyed, lookup, local]),
+                ["NGA EGM2008 geoid. " + GLO90_NOTICE, "Local lidar"],
+            )
+
+    def test_move_across_coverage_and_restore_surveyed_height(self):
+        site = {"longitude": 1.5, "latitude": 1.5}
+        with (
+            MemoryFile() as memory,
+            memory.open(
+                driver="GTiff",
+                width=2,
+                height=1,
+                count=1,
+                dtype="float32",
+                transform=from_origin(1, 2, 1, 1),
+                nodata=-9999,
+            ) as ground,
+        ):
+            ground.write(np.array([[82, -9999]], dtype="float32"), 1)
+            ground.update_tags(SOURCE="survey")
+            ground_site = instrument_height(site, [ground], 70, instrument_offset({}))
+            self.assertEqual(
+                (ground_site["height"], ground_site["height_source"]), (83, "survey")
+            )
+            for lon in (2.5, 3.5):
+                moved = dict(site, longitude=lon)
+                self.assertEqual(
+                    instrument_height(moved, [ground], 70, 1)["height"], 70
+                )
+            saved = dict(site, height=70, height_source="reference")
+            self.assertEqual(instrument_height(saved, [ground], 70, 1), saved)
+            surveyed = dict(site, height=85, height_source="manual")
+            self.assertEqual(instrument_height(surveyed, [ground], 70, 1), surveyed)

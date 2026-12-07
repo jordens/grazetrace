@@ -1,0 +1,19 @@
+{
+  "title": "81 Tauri · South Leigh, 5 February 2017",
+  "epoch": "2017-02-05T19:18:00Z",
+  "reference": {"latitude": 51.77794444, "longitude": -1.43216667, "height": 135},
+  "stations": [{"name": "Haymes", "latitude": 51.77794444, "longitude": -1.43216667, "height": 135}],
+  "active_station": "Haymes",
+  "sampling": {"half_window": 210},
+  "star": {
+    "source": "Gaia DR3 3312628358950130176 (HIP 21039)",
+    "epoch_year": 2016, "ra_deg": 67.66251575061, "dec_deg": 15.69176965906,
+    "parallax_mas": 21.8684, "pm_ra_cosdec_mas_yr": 103.488,
+    "pm_dec_mas_yr": -24.354, "rv_km_s": 39.83
+  },
+  "references": {
+    "IOTA reduction · observed UTC and station": "https://www.stargazer.me.uk/grazes/2017-02-05_GRAZE_81Tau%20SouthLeigh/Reduction-text.JPG",
+    "GRAZPREP 4.03 · forecast and contact identifications": "https://esop36.de/lections/ESOP36-Graze_Occultation_of_81_Tau.pdf#page=19",
+    "Gaia DR3 astrometry": "https://vizier.cfa.harvard.edu/viz-bin/VizieR?-source=I/355/gaiadr3&Source=3312628358950130176"
+  }
+}

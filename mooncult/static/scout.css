@@ -1,0 +1,17 @@
+body {
+  max-width: 76rem;
+}
+p {
+  margin: 0.5rem 0;
+}
+#map {
+  height: 65vh;
+  min-height: 18rem;
+  background: #efefea;
+}
+.track-tick {
+  background: white;
+  color: #174555;
+  border: 0;
+  padding: 1px 3px;
+}

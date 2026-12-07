@@ -1,0 +1,13 @@
+body {
+  max-width: 48rem;
+}
+li {
+  margin: 0.4rem 0;
+}
+label {
+  display: block;
+  font-weight: 600;
+}
+input {
+  margin-top: 0.5rem;
+}

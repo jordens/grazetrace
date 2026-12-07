@@ -1,0 +1,55 @@
+{% extends "base.html" %}
+{% block title %}Events{% endblock %}
+{% block styles %}
+  {{ stylesheet("static/events.css", standalone) }}
+{% endblock %}
+{% block content %}
+  <main>
+    <h1>Plan a graze</h1>
+    <p><a href="/new">New project</a></p>
+    <form action="/plan" method="post" data-open-plan>
+      {% if native %}
+        <button formaction="/plan?open">Open event or project…</button>
+      {% endif %}
+      <div id="upload"{% if native %} hidden{% endif %}>
+        <label for="event-file">Open a project or published prediction</label>
+        <input id="event-file"
+               type="file"
+               accept=".json,.txt,application/json,text/plain">
+        <input type="hidden" name="plan">
+        <input type="hidden" name="filename">
+      </div>
+      <small>Mooncult JSON · Occult path or RASC annual graze table (.txt) · <a href="https://occultations.org/observing/occultation-predictions/">IOTA prediction sources ↗</a></small>
+    </form>
+    <output class="progress" aria-live="polite"></output>
+    {% if missing_kernels %}
+      <p>Opening the first event downloads the missing astronomy files (up to 44 MiB).</p>
+    {% endif %}
+    {% if saved %}
+      <h2>Saved projects</h2>
+      <ul>
+        {% for name, url in saved %}
+          <li><a href="{{ url }}">{{ name }}</a></li>
+        {% endfor %}
+      </ul>
+    {% endif %}
+    {% if groups %}
+      <h2>{{ event_heading }}</h2>
+      <ul>
+        {% for group in groups %}
+          <li>
+            {{ group.title }} · {{ group.date }} · <a href="{{ group.scout_url }}">Scout</a>
+            {% for label, url in group.plans %}
+              · <a href="{{ url }}">{{ label }}</a>
+            {% endfor %}
+            · <a href="{{ group.event_url }}" download>Event JSON</a>
+          </li>
+        {% endfor %}
+      </ul>
+    {% endif %}
+    <p><a href="/2026-12-30_sao-138464_station-d_field-sheet.html">Example field sheet · Berlin, station D</a></p>
+  </main>
+{% endblock %}
+{% block scripts %}
+  {{ script("static/events.js", standalone) }}
+{% endblock %}

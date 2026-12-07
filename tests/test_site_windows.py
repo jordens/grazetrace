@@ -1,0 +1,182 @@
+import json
+import unittest
+from pathlib import Path
+
+import numpy as np
+import spiceypy as spice
+from astropy import units as u
+from astropy.time import Time
+from astropy.utils import iers
+from scipy.integrate import quad
+
+from mooncult.astrometry import cut_errors
+from mooncult.fetch import KERNELS, default_data_directory
+from mooncult.geometry import (
+    atmospheric_offset,
+    bright_limb_gap,
+    location,
+    pressure_ratio,
+    propagated_star,
+    shadow_track,
+    unit,
+)
+from mooncult.predict import predict
+from mooncult.terrain import load_terrain
+
+DATA = default_data_directory()
+
+
+class AtmosphericPath(unittest.TestCase):
+    def test_incoming_asymptote_at_low_altitude(self):
+        site = location({"longitude": 0, "latitude": 0, "height": 0})
+        times = Time(["2019-03-26T03:30"])
+        with iers.conf.set_temp("auto_download", False):
+            position, _ = site.get_gcrs_posvel(times)
+            up = unit(
+                position.xyz.to_value(u.m).T[0]
+            )  # Geodetic normal at the equator.
+            east = unit(np.cross([0, 0, 1], up))
+            altitude = np.deg2rad(17)
+            ray = up * np.sin(altitude) + east * np.cos(altitude)
+            (offset,) = atmospheric_offset(site, times, position, ray[None, :])
+            reading = {
+                "hpa": 1013.25,
+                "height": 840,
+                "latitude": 0,
+                "longitude": 0,
+                "utc": "2019-03-26T03:30:00Z",
+            }
+            scale = pressure_ratio({"pressure_reading": reading})
+            (measured,) = atmospheric_offset(site, times, position, ray[None, :], scale)
+            np.testing.assert_allclose(measured, offset * np.exp(0.1))
+
+        # First moment of ray curvature, integrated along straight-ray distance
+        # in scale heights. This avoids the production height quadrature.
+        radius = 6371000 / 8400
+
+        def moment(s):
+            r = np.sqrt(radius**2 + 2 * radius * s * np.sin(altitude) + s**2)
+            return s * np.exp(radius - r) * radius / r
+
+        expected = 2.3 * quad(moment, 0, np.inf)[0] * (up - ray * np.sin(altitude))
+        np.testing.assert_allclose(1000 * offset, expected, atol=1e-5, rtol=0)
+
+
+class BrightLimb(unittest.TestCase):
+    def test_quarter_moon_and_conjunction(self):
+        eye = np.array([0.0, 0.0, 384400.0])
+        east = np.array([1.0, 0.0, 0.0])
+        sun = 1.496e8 * east
+        self.assertEqual(bright_limb_gap(eye, sun, east), 0.0)
+        # At quadrature the central meridian is the terminator. The opposite
+        # limb is one apparent lunar radius away, up to solar parallax.
+        radius = 3600 * np.degrees(np.arcsin(1737.4 / eye[2]))
+        self.assertAlmostEqual(bright_limb_gap(eye, sun, -east), radius, delta=0.1)
+        self.assertIsNone(bright_limb_gap(eye, -1000 * eye, east))
+
+
+@unittest.skipUnless(
+    all((DATA / f).exists() for f in [*KERNELS, "ldem_16.lbl", "ldem_16.img"]),
+    "integration test requires mooncult.fetch",
+)
+class StationWindows(unittest.TestCase):
+    def test_cut_covariance_matches_perturbed_stellar_rays(self):
+        event = json.loads(Path("events/berlin.json").read_text())
+        site = location(event["reference"])
+        epoch = Time(event["epoch"])
+        times = epoch + np.array([-1, 0, 1]) * u.s
+        catalogue = dict(
+            event["star"],
+            astrometry_errors=[0, 0, 0.1, 0.2, 0],
+            astrometry_correlations=[0, 0, 0, 0, 0, 0, 0, -0.8, 0, 0],
+        )
+        star = propagated_star(catalogue, epoch)
+        with (
+            iers.conf.set_temp("auto_download", False),
+            spice.KernelPool([str(DATA / k) for k in KERNELS]),
+        ):
+            delay, height = cut_errors(catalogue, epoch, site, times, star)
+            p, ray, _ = shadow_track(site, times, star)
+            radial = unit(p[1])
+            tangent = np.cross(ray[1], radial)
+            velocity = 500 * (p[2] - p[0])
+            trials = []
+            for key, sigma in [("parallax_mas", 0.1), ("pm_ra_cosdec_mas_yr", 0.2)]:
+                positions = []
+                for sign in (-1, 1):
+                    trial = dict(catalogue, **{key: catalogue[key] + sign * sigma})
+                    pos, _, _ = shadow_track(
+                        site, times[1:2], propagated_star(trial, epoch)
+                    )
+                    positions.append(pos[0])
+                delta = 500 * (positions[1] - positions[0])
+                shift = delta @ tangent / (velocity @ tangent)
+                trials.append([shift, delta @ radial - shift * (velocity @ radial)])
+        jacobian = np.asarray(trials).T
+        expected = jacobian @ [[1, -0.8], [-0.8, 1]] @ jacobian.T
+        modes = np.stack((delay[1], height[1]))
+        np.testing.assert_allclose(modes @ modes.T, expected, rtol=0.001)
+
+    def test_selecting_distant_station_preserves_contacts(self):
+        event = json.loads(Path("events/berlin.json").read_text())
+        sites = [
+            {
+                "name": "East",
+                "longitude": 13.17559,
+                "latitude": 52.33283,
+                "height": 76.2,
+            },
+            {"name": "West", "longitude": 10, "latitude": 53.72036, "height": 0},
+        ]
+        terrain = load_terrain(DATA / "ldem_16.lbl")
+        with (
+            iers.conf.set_temp("auto_download", False),
+            spice.KernelPool([str(DATA / k) for k in KERNELS]),
+        ):
+            views = [
+                predict(
+                    event,
+                    terrain,
+                    reference=active,
+                    sites=sites,
+                    timeline_epoch=event["epoch"],
+                    step=1,
+                    station_step=1,
+                    half_window=150,
+                )
+                for active in sites
+            ]
+        east, west = views[0]["stations"]
+        for view in views:
+            c = view["circumstances"]
+            seconds, angle = np.asarray(view["sky_scan"]).T
+            self.assertTrue(np.all(np.diff(seconds) > 0))
+            self.assertTrue(np.all(np.diff(angle) > 0))
+            self.assertTrue(0.49 < view["height_arcsec_per_km"] < 0.59)
+            # Riedel's independently published phase and dark southern graze.
+            self.assertEqual(round(100 * c["disc_illuminated_fraction"]), 57)
+            low, high = c["skyline_sun_range_deg"]
+            self.assertLess(low, high)
+            self.assertLess(high, 0)
+        self.assertGreater(east["window"][0] - west["window"][0], 150)
+        self.assertEqual(views[0]["lunar_origin_deg"], views[1]["lunar_origin_deg"])
+        self.assertEqual(views[0]["star_radec_deg"], views[1]["star_radec_deg"])
+        self.assertEqual(views[0]["star_altaz_deg"], views[1]["star_altaz_deg"])
+        self.assertEqual(
+            views[0]["reference_closest_approach"],
+            views[1]["reference_closest_approach"],
+        )
+        self.assertEqual(
+            views[0]["offset_reference"]["azimuth_deg"],
+            views[1]["offset_reference"]["azimuth_deg"],
+        )
+        for i, view in enumerate(views):
+            self.assertAlmostEqual(
+                view["offset_reference"]["local_zero_m"], view["stations"][i]["offset"]
+            )
+        self.assertGreater(len(east["dark"]), 1)
+        self.assertGreater(len(west["dark"]), 1)
+        for a, b in zip(views[0]["stations"], views[1]["stations"]):
+            self.assertEqual(a["offset"], b["offset"])
+            np.testing.assert_array_equal(a["dark"], b["dark"])
+            np.testing.assert_array_equal(a["window"], b["window"])

@@ -1,0 +1,14 @@
+{% macro stylesheet(path, standalone) %}
+  {% if standalone %}
+    <style>{{ asset_text(path) | safe }}</style>
+  {% else %}
+    <link rel="stylesheet" href="/{{ path }}">
+  {% endif %}
+{% endmacro %}
+{% macro script(path, standalone) %}
+  {% if standalone %}
+    <script>{{ asset_text(path) | safe }}</script>
+  {% else %}
+    <script src="/{{ path }}"></script>
+  {% endif %}
+{% endmacro %}

@@ -1,0 +1,348 @@
+"""Observer-facing descriptions of the scientific inputs, geometry and units."""
+
+import math
+from dataclasses import dataclass
+from datetime import UTC, datetime, timedelta
+from pathlib import Path
+from urllib.parse import parse_qs, urlsplit
+
+from astropy import units as u
+from astropy.coordinates import Angle
+
+from .geometry import REFERENCE_KM, fresnel_length
+from .ground import GLO90_NOTICE
+
+
+@dataclass(frozen=True)
+class ModelNote:
+    label: str
+    text: str
+    links: tuple[tuple[str, str], ...] = ()
+
+
+def elevation_credits(stations):
+    """Credit all station heights shown on the map, including inactive stations."""
+    credits = set()
+    for station in stations:
+        for source in (
+            station.get("height_source"),
+            (station.get("mapped_surface") or {}).get("source"),
+            ((station.get("sightline") or {}).get("surface") or {}).get("source"),
+        ):
+            if not source or source in ("manual", "reference"):
+                continue
+            if source.startswith(
+                "Copernicus GLO-90 surface estimate ("
+            ) and source.endswith(") with NGA EGM2008. " + GLO90_NOTICE):
+                # The project carries each tile ID; the sheet needs one provider notice.
+                source = "NGA EGM2008 geoid. " + GLO90_NOTICE
+            credits.add(source)
+    return sorted(credits)
+
+
+def model_sources(campaign, predicted):
+    event = campaign.get("inputs", {}).get("event", {})
+    site = next(
+        (s for s in predicted if s["name"] == campaign.get("active_station")), None
+    )
+    c = campaign.get("circumstances", {})
+    rows = []
+    if star := campaign.get("star"):
+        text = star + "."
+        if "space_motion_m" in c:
+            text += (
+                f" At lunar range, space motion since the catalogue epoch shifts the ray "
+                f"{c['space_motion_m']:,.1f} m and stellar parallax shifts it {c['parallax_m']:.2g} m."
+            )
+        else:
+            text += " Space motion and stellar parallax included."
+        if cut := campaign.get("stellar_cut"):
+            text += (
+                f" Propagated catalogue 1σ reaches {max(cut['sigma_m']):.2g} m across the cut "
+                f"and {1000 * cut['max_along_seconds']:.2g} ms along it."
+            )
+        rows.append(ModelNote("Star", text))
+    if orientation := campaign.get("earth_orientation"):
+        text = (
+            "IAU precession–nutation with Earth rotation and polar motion from "
+            f"IERS ({orientation})."
+        )
+        if "ut1_error_ms" in c:
+            text += f" Daily UT1 forecast uncertainty {c['ut1_error_ms']:.2g} ms ({c['ut1_site_error_m']:.2g} m east–west at this latitude)."
+        text += " Fixed ground coordinates omit site motion and tides."
+        rows.append(
+            ModelNote(
+                "Observer", text, (("IERS data", "https://datacenter.iers.org/"),)
+            )
+        )
+    if "de440s.bsp" in event.get(
+        "astronomy_sha256", campaign.get("inputs", {}).get("kernels", [])
+    ):
+        text = "DE440s orbit and DE440 orientation at lunar passage, one Moon-centre light time before reception"
+        text += f" ({c['light_time_s']:.3f} s)." if "light_time_s" in c else "."
+        if "light_time_translation_km" in c:
+            text += (
+                f" Over that time the barycentric centre moves {c['light_time_translation_km']:.2g} km across "
+                f"the ray and rotation moves the limb location {c['light_time_rotation_m']:.2g} m on the surface."
+            )
+        rows.append(
+            ModelNote(
+                "Moon",
+                text,
+                (
+                    (
+                        "NAIF kernels",
+                        "https://naif.jpl.nasa.gov/pub/naif/generic_kernels/",
+                    ),
+                ),
+            )
+        )
+    if campaign.get("ray_model") in (
+        "solar-monopole-midpoint",
+        "solar-midpoint-standard-air-v1",
+    ):
+        text = "First-order solar bending at the Earth–Moon chord midpoint"
+        text += (
+            f" shifts the stellar ray {c['solar_bending_m']:.2g} m away from the projected Sun at lunar distance."
+            if "solar_bending_m" in c
+            else "."
+        )
+        altitude = c.get("altitude_deg")
+        if "air_offset_radial_m" in c:
+            radial, tangent = c["air_offset_radial_m"], c["air_offset_tangential_m"]
+            amplitude = math.hypot(radial, tangent)
+            reading = event.get("pressure_reading")
+            model = "pressure-scaled atmosphere" if reading else "standard atmosphere"
+            if "model_pressure_hpa" in c:
+                model += f" ({c['model_pressure_hpa']:.0f} hPa at aperture height)"
+            text += (
+                f" At closest approach the {model} displaces the ray at the Moon "
+                f"by {amplitude:.1f} m relative to vacuum for this aperture "
+                f"({abs(radial):.1f} m {'outward' if radial >= 0 else 'inward'}, "
+                f"{abs(tangent):.1f} m {'clockwise' if tangent >= 0 else 'counterclockwise'} "
+                "about the lunar centre, celestial north up and east left)."
+            )
+            pressure = event.get("pressure_scatter_hpa")
+            if reading:
+                text += (
+                    f" Measured {reading['hpa']:g} hPa at {reading['latitude']:.5f}°, "
+                    f"{reading['longitude']:.5f}°, {reading['height']:g} m ({reading['utc']})."
+                )
+            elif (
+                isinstance(pressure, (int, float))
+                and math.isfinite(pressure)
+                and pressure > 0
+            ):
+                text += (
+                    f" Local event pressure scatter {pressure:g} hPa gives about "
+                    f"{amplitude * pressure / c['model_pressure_hpa']:.2g} m RMS in the intercept offset."
+                )
+            else:
+                text += f" Raising aperture pressure by 10 hPa adds {amplitude * 10 / c['model_pressure_hpa']:.2g} m toward projected zenith."
+            if altitude is not None and altitude < 10:
+                text += " Near the horizon the first-order atmosphere is poorly constrained."
+        elif altitude is not None and altitude >= 15:
+            a = math.radians(altitude)
+            scale = math.cos(a) / math.sin(a) ** 2
+            text += (
+                f" Atmosphere omitted. At {altitude:.1f}°, the ray reaching this aperture passes "
+                f"about {2.3 * scale:.1f} m toward the projected zenith at the Moon relative to the vacuum ray "
+                "(plane atmosphere, representative refractivity column 2.3 m)."
+            )
+        elif altitude is not None:
+            text += f" Atmosphere omitted. At {altitude:.1f}°, a curved-atmosphere estimate is needed."
+        rows.append(ModelNote("Light path", text))
+    terrain = campaign["source"]
+    terrain_links = ()
+    if terrain.startswith(
+        ("Adjusted south-polar LOLA", "Adjusted north-polar LOLA", "Global LOLA")
+    ):
+        terrain += f" Reference radius {REFERENCE_KM:,.1f} km. Skyline tolerance 0.25 m on the interpolated surface."
+        heights = [
+            entry["height_m"]
+            for pair in (site or {}).get("terrain_contact_errors", [])
+            for entry in pair
+            if entry
+        ]
+        if heights:
+            terrain += f" Native pixel-height RMS at contact crests is {min(heights):.2g}–{max(heights):.2g} m."
+        terrain += " Subpixel peaks and DEM registration can shift contacts."
+        if terrain.startswith("Global"):
+            terrain_links = (
+                ("PDS grid", "https://pds-geosciences.wustl.edu/missions/lro/lola.htm"),
+            )
+        elif terrain.startswith("Adjusted north"):
+            terrain_links = (
+                ("NASA north-polar grid", "https://pgda.gsfc.nasa.gov/products/98"),
+            )
+        else:
+            terrain_links = (
+                ("NASA grids", "https://pgda.gsfc.nasa.gov/products/90"),
+                ("Height errors", "https://doi.org/10.3847/PSJ/acf3e1"),
+            )
+    if field := campaign.get("crests"):
+        terrain += f" Interior crests sampled every {field['depth_step_m']:g} m in depth and {field['time_step_s']:g} s in time"
+        if "prominence_m" in field:
+            terrain += f" with minimum prominence {field['prominence_m']:.0f} m"
+        terrain += "."
+    rows.append(ModelNote("Terrain", terrain, terrain_links))
+    timing = []
+    if dt := campaign.get("station_step_seconds"):
+        timing.append(f"Linear crossings on a {dt:g} s grid.")
+        if comparison := (site or {}).get("sampling_comparison"):
+            coarse, fine = int(comparison["coarse_intervals"]), len(site["dark"])
+            count = f"{fine} → {coarse}" if coarse != fine else f"{fine} at both steps"
+            timing.append(
+                f"Dark interval count with a {comparison['coarse_step_s']:g} s check grid: {count}."
+            )
+            if "max_contact_shift_s" in comparison:
+                timing.append(
+                    f"Maximum shift of contacts paired in time order {comparison['max_contact_shift_s']:.3f} s."
+                )
+    if "light_time_s" in c:
+        fresnel = fresnel_length(c["light_time_s"])
+        timing.append(
+            f"Point source, sharp edge. Fresnel length {fresnel:.1f} m at 550 nm. Stellar diameter and exposure can broaden recorded contacts."
+        )
+    if timing:
+        rows.append(ModelNote("Contact timing", " ".join(timing)))
+    if not site and campaign.get("transect") and not campaign.get("active_station"):
+        rows.append(
+            ModelNote(
+                "Graze limit reference height",
+                f"{campaign['transect'][0]['height']:.1f} m above the reference ellipsoid.",
+            )
+        )
+    links = []
+    references = event.get("references", [])
+    for label, url in (
+        references.items()
+        if isinstance(references, dict)
+        else (("", url) for url in references)
+    ):
+        parts = urlsplit(url)
+        if parts.scheme in ("https", "http") and parts.hostname:
+            catalogue = parse_qs(parts.query).get("-source")
+            label = label or (
+                f"VizieR · {catalogue[0]}"
+                if catalogue
+                else f"{parts.hostname} · {Path(parts.path).name}"
+            )
+            links.append((label, url))
+    if links:
+        rows.append(ModelNote("Event references", "", tuple(links)))
+    if path := event.get("published_path"):
+        rows.append(ModelNote("Published path", str(path["filename"])))
+    return rows
+
+
+def profile_caption(campaign):
+    field_station = campaign.get("active_station")
+    caption = (
+        "Bars span each station’s predicted dark intervals."
+        if any("dark" in s for s in campaign["stations"])
+        else campaign.get("placement", "")
+    )
+    if "relief" in campaign:
+        caption = "The dotted line is the stellar ray. " + caption
+        if "sphere_height_km" in campaign:
+            caption += " The dashed curve marks the lunar reference sphere."
+    if any(any(site.get("clipped", [])) for site in campaign["stations"]):
+        caption += " Arrowheads mark intervals extending beyond the prediction window."
+    active = next((s for s in campaign["stations"] if s["name"] == field_station), {})
+    if active.get("penetration_time"):
+        caption += " Filled dots mark deepest penetration."
+    if active.get("clearance_time"):
+        caption += " Open circles mark greatest clearance between dark intervals."
+    if campaign.get("inputs", {}).get("event", {}).get("observations"):
+        caption += " Observed rows show reported intervals. Gaps carry no information about recording coverage."
+    if "stellar_cut" in campaign:
+        caption += (
+            " The band around the ray gives the stellar position uncertainty (±1σ)."
+        )
+    sensitive = [
+        site["name"]
+        for site in campaign["stations"]
+        if site.get("sampling_sensitive")
+        and (not field_station or site["name"] == field_station)
+    ]
+    if sensitive:
+        caption += (
+            " Record through the gaps at "
+            + ", ".join(sensitive)
+            + ", where coarser time sampling changes the contact count."
+        )
+    if field := campaign.get("crests"):
+        caption += (
+            " Zero depth is the sky plane through the lunar centre."
+            if "depth_unit" in field
+            else " Colour distinguishes Earthward and starward crests."
+        )
+        if field["partial"]:
+            caption += " Cropped DEM coverage is partial."
+    return caption
+
+
+def observing_summary(campaign, table_sites, epoch):
+    fraction = epoch.microsecond / 1e6
+    field_station = campaign.get("active_station")
+    note = f"Time zero {epoch:%Y-%m-%d %H:%M:%S} UTC"
+    if frame := campaign.get("offset_reference"):
+        note += f" · WGS84 origin (lat, lon) {frame['latitude']:.5f}°, {frame['longitude']:.5f}°, height {frame['height']:g} m · Cross-track azimuth {frame['azimuth_deg']:.1f}°"
+    elif transect := campaign.get("transect"):
+        zero = transect[0]
+        note += f" · Cross-track zero {zero['latitude']:.5f}°, {zero['longitude']:.5f}° (WGS84)"
+    windows = [s["window"] for s in table_sites if "window" in s]
+    if windows:
+        first = math.floor(min(a for a, _ in windows) + fraction)
+        last = math.ceil(max(b for _, b in windows) + fraction)
+        origin = epoch.replace(microsecond=0)
+        start, end = (origin + timedelta(seconds=t) for t in (first, last))
+        end_format = "%H:%M:%S" if start.date() == end.date() else "%Y-%m-%d %H:%M:%S"
+        note += f" · Prediction window {start:%Y-%m-%d %H:%M:%S}–{end.strftime(end_format)} UTC"
+    if "circumstances" in campaign:
+        c = campaign["circumstances"]
+        if field_station:
+            note += f"\nStation {field_station} at closest approach"
+        if "star_altaz_deg" not in campaign and not any(
+            site.get("sightline") for site in table_sites
+        ):
+            note += f" · Star altitude {c['altitude_deg']:.0f}°, azimuth {c['azimuth_deg']:.0f}°"
+        if "sun_altitude_deg" in c:
+            note += f" · Sun altitude {c['sun_altitude_deg']:+.0f}°"
+        if cusp := c.get("solar_cusp_angle"):
+            note += f" · Solar cusp angle {cusp['degrees']:.1f}° {cusp['cusp']}"
+        if (gap := c.get("bright_limb_gap_arcsec")) is not None:
+            separation = f"{gap:.0f} arcsec" if gap < 60 else f"{gap / 60:.1f} arcmin"
+            note += f" · Smooth limb to sunlit surface {separation}"
+        if "disc_illuminated_fraction" in c:
+            note += f" · Lunar disc {c['disc_illuminated_fraction']:.0%} illuminated"
+        if (
+            not campaign.get("lunar_origin_deg")
+            and (lat := c.get("limb_latitude_deg")) is not None
+        ):
+            note += f" · Smooth-limb latitude {abs(lat):.2f}°{'N' if lat >= 0 else 'S'}"
+    if sky := campaign.get("star_radec_deg"):
+        stamp = datetime.fromisoformat(
+            campaign["reference_closest_approach"]
+        ).astimezone(UTC)
+        clock = stamp.strftime(
+            "%H:%M:%S" if stamp.date() == epoch.date() else "%Y-%m-%d %H:%M:%S"
+        )
+        ra = Angle(sky[0], u.deg).to_string(unit=u.hourangle, precision=1, pad=True)
+        dec = Angle(sky[1], u.deg).to_string(
+            sep=("°", "′", "″"), precision=0, alwayssign=True
+        )
+        note += (
+            f"\nClosest approach at the WGS84 origin {clock} UTC"
+            f" · Star (topocentric astrometric, ICRF) RA {ra}, Dec {dec}"
+        )
+        alt, az = campaign["star_altaz_deg"]
+        note += f" · Airless altitude {alt:.2f}°, azimuth {az:.2f}°"
+    if origin := campaign.get("lunar_origin_deg"):
+        lat, lon = origin
+        note += (
+            f" · Mean-limb map origin (selenographic) {abs(lat):.3f}°{'N' if lat >= 0 else 'S'}, "
+            f"{abs(lon):.3f}°{'E' if lon >= 0 else 'W'}"
+        )
+    return note

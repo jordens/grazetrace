@@ -1,0 +1,438 @@
+"""Lunar skyline, station timelines and cross-track placement plots."""
+
+import base64
+import zlib
+from datetime import UTC, datetime, timedelta
+
+import numpy as np
+from astropy import units as u
+from matplotlib import colormaps
+from matplotlib.collections import LineCollection
+from matplotlib.colors import ListedColormap
+from matplotlib.patches import Patch, Polygon
+from matplotlib.ticker import MaxNLocator
+from scipy.ndimage import minimum_filter
+
+from .crests import crest_pixels
+from .figures import mark_extremum, reading_grid, report_figure
+from .geometry import location
+from .transect import crossing_bands
+
+
+def depth_colormap():
+    """Neutral to the sRGB gamut boundary at constant relative luminance."""
+    luminance = 0.18
+    rgb = colormaps["coolwarm"]([0.0, 1.0])[:, :3]
+    linear = np.where(rgb <= 0.04045, rgb / 12.92, ((rgb + 0.055) / 1.055) ** 2.4)
+    chroma = linear - (linear @ [0.2126, 0.7152, 0.0722])[:, None]
+    # Travel from grey along each endpoint's chromatic direction until the
+    # first channel reaches 0 or 1. Every point on either ray has the same Y.
+    scale = np.min(np.where(chroma > 0, 1 - luminance, -luminance) / chroma, axis=1)
+    depth = np.linspace(-1, 1, 257)
+    ends = chroma * scale[:, None]
+    linear = np.clip(
+        luminance + abs(depth[:, None]) * ends[(depth > 0).astype(int)], 0, 1
+    )
+    srgb = np.where(
+        linear <= 0.0031308, 12.92 * linear, 1.055 * linear ** (1 / 2.4) - 0.055
+    )
+    return ListedColormap(srgb, name="lunar_depth")
+
+
+def draw_sunlight(ridge, campaign, time, trace_time, relief, fractional_second):
+    if "skyline_sunlight" not in campaign:
+        return
+    light = np.asarray(campaign["skyline_sunlight"])
+    face = campaign["crests"]["face_sunlight"]
+    levels = np.asarray(face["levels_m"]) / 1000
+    states = np.frombuffer(
+        zlib.decompress(base64.b64decode(face["pixels"])), dtype=np.int8
+    ).reshape(len(levels), -1)
+    lit, missing = (states == 1), (states == -1)
+    if lit.any() or missing.any():
+        overlay = np.zeros((*states.shape, 4))
+        overlay[lit] = (1, 0.73, 0.20, 0.53)
+        overlay[missing] = (0.55, 0.55, 0.58, 0.32)
+        mesh = ridge.pcolormesh(
+            np.asarray(face["time"]) + fractional_second,
+            levels,
+            overlay,
+            shading="nearest",
+            rasterized=True,
+            zorder=1,
+        )
+        bottom = min(levels[0] - (levels[1] - levels[0]), relief.min())
+        outline = np.vstack(
+            (
+                (trace_time[0], bottom),
+                np.column_stack((trace_time, relief)),
+                (trace_time[-1], bottom),
+            )
+        )
+        mesh.set_clip_path(Polygon(outline, transform=ridge.transData))
+    height = np.interp(time, trace_time, relief)
+    for state, colour in [(1, "#f5b52e"), (-1, "#a6a6af")]:
+        mask = light == state
+        if mask.any():
+            ridge.scatter(
+                time[mask],
+                height[mask],
+                s=34,
+                color=colour,
+                linewidths=0,
+                zorder=1.8,
+                rasterized=True,
+            )
+    keys = []
+    if lit.any() or np.any(light == 1):
+        keys.append(
+            Patch(color="#f5b52e", label="Sunlit face or crest (solar centre visible)")
+        )
+    if missing.any() or np.any(light == -1):
+        keys.append(Patch(color="#a6a6af", label="Solar visibility unresolved"))
+    if keys:
+        ridge.legend(handles=keys, loc="best", framealpha=0.9)
+
+
+def draw_limb(ridge, timeline_axis, campaign, time, fractional_second):
+    relief = np.asarray(campaign["relief"]) / 1000
+    trace_time = np.linspace(time[0], time[-1], relief.size)
+    floor = np.min(campaign.get("side_relief", campaign["relief"])) / 1000
+    low = min(-0.2, floor - 0.1)
+    high = max(0.2, relief.max() + 0.1)
+    if sphere := campaign.get("sphere_height_km"):
+        ridge.plot(
+            np.linspace(time[0], time[-1], len(sphere)),
+            sphere,
+            color="#495760",
+            linestyle=(0, (5, 3)),
+            linewidth=0.85,
+            zorder=1.8,
+            gid="reference-sphere",
+        )
+    depth = np.asarray(campaign.get("limb_depth_km", []))
+    if field := campaign.get("crests"):
+        extent = np.asarray(field["extent"]) * [1, 1, 0.001, 0.001]
+        extent[:2] += fractional_second
+        pixels = crest_pixels(field)
+        cmap = None
+        if "depth_unit" in field:
+            cmap = depth_colormap()
+            # Extend each sample's ink into adjacent empty pixels. Preserve
+            # occupied pixels and use the earthward depth where marks overlap.
+            ink = minimum_filter(
+                np.where(np.isfinite(pixels), pixels, np.inf),
+                footprint=[[0, 1, 0], [1, 1, 1], [0, 1, 0]],
+            )
+            pixels = np.where(np.isnan(pixels) & np.isfinite(ink), ink, pixels)
+            # Symmetric hundreds of km keep the same scale for nearby stations.
+            limit = max(
+                100,
+                100
+                * np.ceil(
+                    max(
+                        np.max(np.abs(pixels[np.isfinite(pixels)]), initial=0),
+                        np.max(np.abs(depth), initial=0),
+                    )
+                    / 100
+                ),
+            )
+        else:
+            # Saved predictions with the original categorical side raster.
+            palette = np.array(
+                [
+                    [0, 0, 0, 0],
+                    [144, 71, 34, 255],
+                    [42, 94, 135, 255],
+                    [78, 71, 99, 255],
+                ],
+                dtype=np.uint8,
+            )
+            pixels = palette[pixels]
+            limit = 1
+        image = ridge.imshow(
+            pixels,
+            cmap=cmap,
+            vmin=-limit,
+            vmax=limit,
+            extent=extent,
+            origin="lower",
+            aspect="auto",
+            interpolation="none",
+            zorder=1.5,
+            gid="terrain-crests",
+        )
+        if "depth_unit" in field:
+            ridge.figure.colorbar(
+                image,
+                ax=[ridge, timeline_axis],
+                shrink=0.75,
+                pad=0.02,
+                label="Ray depth (km, + starward)",
+            )
+    if depth.size and field and "depth_unit" in field:
+        # One colour per attained sample. Switch colours halfway between
+        # times; interpolating depth would invent terrain between ridges.
+        points = np.column_stack((trace_time, relief))
+        colours = image.cmap(image.norm(depth), bytes=True)
+        changes = np.flatnonzero(np.any(np.diff(colours, axis=0), axis=1)) + 1
+        runs = np.split(points, changes)
+        joins = (points[changes - 1] + points[changes]) / 2
+        segments = [
+            np.vstack((joins[max(0, i - 1) : i], run, joins[i : i + 1]))
+            for i, run in enumerate(runs)
+        ]
+        ridge.add_collection(
+            LineCollection(
+                segments,
+                colors=colours[np.r_[0, changes]] / 255,
+                linewidths=1.0,
+                gid="occulting-limb",
+            )
+        )
+    else:
+        ridge.plot(trace_time, relief, color="#202b30", linewidth=1.0)
+    cut = campaign.get("stellar_cut")
+    if cut:
+        sigma = np.asarray(cut["sigma_m"]) / 1000
+        ridge.fill_between(
+            np.array(cut["time"]) + fractional_second,
+            -sigma,
+            sigma,
+            color="#845e95",
+            alpha=0.35,
+            zorder=3,
+        )
+    ridge.axhline(0, color="#503752", linestyle=":", linewidth=0.8, zorder=4)
+    ridge.set_ylim(bottom=low, top=high)
+    ridge.set_ylabel("Height above stellar ray (km)")
+    if scale := campaign.get("height_arcsec_per_km"):
+        right = ridge.secondary_yaxis(
+            "right", functions=(lambda km: km * scale, lambda angle: angle / scale)
+        )
+        right.set_ylabel("Height above stellar ray (arcsec)")
+    if scan := campaign.get("sky_scan"):
+        sample_time, arc = np.asarray(scan).T
+        ticks = MaxNLocator(nbins=6).tick_values(arc[0], arc[-1])
+        ticks = ticks[(ticks >= arc[0]) & (ticks <= arc[-1])]
+        upper = ridge.secondary_xaxis("top")
+        upper.set_xticks(
+            np.interp(ticks, arc, sample_time) + fractional_second,
+            labels=[f"{tick:g}" for tick in ticks],
+        )
+        upper.set_xlabel("Along-scan sky angle (arcsec)")
+        for value, tick in zip(ticks, upper.xaxis.get_major_ticks()):
+            if value == 0:
+                tick.label2.set_weight("bold")
+                tick.tick2line.set_markersize(6)
+    station = campaign.get("active_station")
+    for site in campaign["stations"]:
+        if site["name"] != station:
+            continue
+        for kind, sign in (("penetration", 1), ("clearance", -1)):
+            if not site.get(kind + "_time"):
+                continue
+            mark_extremum(
+                ridge,
+                np.asarray(site[kind + "_time"]) + fractional_second,
+                sign * np.asarray(site[kind + "_m"]) / 1000,
+                kind,
+            )
+    draw_sunlight(ridge, campaign, time, trace_time, relief, fractional_second)
+    ridge.spines[["top", "right"]].set_visible(False)
+    reading_grid(ridge)
+
+
+def draw_timeline(ax, ridge, campaign, time, reference, fractional_second):
+    bounds = [time[0], time[-1]]
+    labels = []
+    recordings = campaign.get("inputs", {}).get("event", {}).get("observations", [])
+    for site in campaign["stations"]:
+        i = len(labels)
+        labels.append(site["name"])
+        if "window" in site:
+            start, end = np.asarray(site["window"]) + fractional_second
+            bounds.extend((start, end))
+            ax.hlines(i, start, end, color="#a6b0a7", linewidth=1)
+            for clipped, x, marker in zip(site["clipped"], (start, end), ("<", ">")):
+                if clipped:
+                    ax.plot(x, i, marker, color="#214a42")
+        intervals = [(a + fractional_second, b - a) for a, b in site["dark"]]
+        colour = (
+            "#983d26" if site["name"] == campaign.get("active_station") else "#214a42"
+        )
+        ax.broken_barh(intervals, (i - 0.26, 0.52), facecolors=colour)
+        if ridge is not None and site["name"] == campaign.get("active_station"):
+            left, right = site.get("clipped", (False, False))
+            contacts = np.ravel(site["dark"]) + fractional_second
+            for j in range(int(left), len(contacts) - int(right)):
+                for panel, axis, y in (("limb", ridge, 0), ("timeline", ax, i)):
+                    axis.plot(
+                        contacts[j],
+                        y,
+                        marker="o",
+                        markersize=9,
+                        fillstyle="none",
+                        markeredgecolor="#812455",
+                        markeredgewidth=1.6,
+                        zorder=8,
+                        gid=f"inspect-{panel}-{j}",
+                    )
+        for start, duration in intervals:
+            if duration < (time[-1] - time[0]) / 800:
+                ax.plot(start + duration / 2, i, "|", color=colour, markersize=7)
+        for observation in recordings:
+            if any(
+                observation[k] != site[k] for k in ("latitude", "longitude", "height")
+            ):
+                continue
+            origin = datetime.fromisoformat(observation["epoch"])
+            shift = (origin - reference).total_seconds()
+            for record in observation["records"]:
+                row = len(labels)
+                labels.append(f"Observed · {record['observer']}")
+                for a, b in record["dark"]:
+                    ax.broken_barh(
+                        [(shift + a, b - a)],
+                        (row - 0.19, 0.38),
+                        facecolors="#555877",
+                    )
+                    bounds.extend((a + shift, b + shift))
+    ax.set(
+        yticks=range(len(labels)),
+        yticklabels=labels,
+        ylim=(-0.6, len(labels) - 0.4),
+        xlim=(min(bounds), max(bounds)),
+        ylabel="Station",
+    )
+    reading_grid(ax)
+    ax.spines[["top", "right"]].set_visible(False)
+
+
+def profile_figure(campaign, *, timeline=False, placement_only=False, standalone=False):
+    time, nominal = np.asarray(campaign["profile"], dtype=float).T
+    if len(time) < 2 or not np.all(np.diff(time) > 0) or not np.isfinite(nominal).all():
+        raise ValueError("expected finite profile offsets at increasing times")
+    reference = datetime.fromisoformat(campaign["epoch"])
+    if reference.utcoffset() is None:
+        raise ValueError("the profile epoch needs a time zone")
+    reference = reference.astimezone(UTC)
+    fractional_second = reference.microsecond / 1e6
+    time = time + fractional_second
+    reference -= timedelta(seconds=fractional_second)
+    time_label = (
+        f"Seconds from {reference:%Y-%m-%d %H:%M:%S} UTC" if standalone else "Time (s)"
+    )
+    sites = campaign["stations"]
+    figure = report_figure(2.7 if placement_only else 6.3)
+    if timeline and all("dark" in site for site in sites):
+        ridge = None
+        if "relief" in campaign:
+            ridge, ax = figure.subplots(2, 1, sharex=True, height_ratios=(1.4, 1))
+            draw_limb(ridge, ax, campaign, time, fractional_second)
+        else:
+            ax = figure.subplots()
+        draw_timeline(
+            ax,
+            None if standalone else ridge,
+            campaign,
+            time,
+            reference,
+            fractional_second,
+        )
+        ax.set_xlabel(time_label)
+        return figure
+
+    bands = crossing_bands(nominal)
+    offset_label = "Cross-track offset (m)"
+    if standalone and (frame := campaign.get("offset_reference")):
+        offset_label = f"Cross-track offset (m) from {frame['latitude']:.5f}°, {frame['longitude']:.5f}° at {frame['azimuth_deg']:.1f}°"
+    elif standalone and (transect := campaign.get("transect")):
+        zero, positive = map(location, transect)
+        lon, lat = zero.lon.rad, zero.lat.rad
+        east = np.array([-np.sin(lon), np.cos(lon), 0])
+        north = np.array(
+            [-np.sin(lat) * np.cos(lon), -np.sin(lat) * np.sin(lon), np.cos(lat)]
+        )
+        delta = (positive.itrs.cartesian.xyz - zero.itrs.cartesian.xyz).to_value(u.m)
+        azimuth = round(np.degrees(np.arctan2(delta @ east, delta @ north))) % 360
+        origin = campaign.get("active_station") or "the smooth grazing limit"
+        separator = " " if placement_only else "\n"
+        offset_label = (
+            f"Offset from {origin}{separator}along cross track {azimuth}° (m)"
+        )
+    if placement_only:
+        ax = figure.subplots()
+        if bands:
+            ax.stairs(
+                [n for _, _, n in bands],
+                [bands[0][0], *[hi for _, hi, _ in bands]],
+                color="#647f79",
+            )
+        # Co-located instruments with the same count occupy one point.
+        markers = {}
+        for site in sites:
+            if "dark" in site:
+                count = 2 * len(site["dark"]) - sum(site.get("clipped", (False, False)))
+                markers.setdefault((site["offset"], count), []).append(site["name"])
+        if markers:
+            x, y = np.array(list(markers)).T
+            ax.scatter(x, y, s=10, linewidths=0, color="#222", zorder=3)
+            for point, names in markers.items():
+                ax.annotate(
+                    ", ".join(names),
+                    point,
+                    xytext=(3, 4),
+                    textcoords="offset points",
+                    fontsize=8,
+                )
+        ax.margins(y=0.2)
+        ax.set_ylim(bottom=-0.5)
+        ax.set_xlabel(offset_label)
+        ax.set_ylabel("Contact count")
+        ax.yaxis.set_major_locator(MaxNLocator(integer=True, min_n_ticks=1))
+        reading_grid(ax)
+        ax.spines[["top", "right"]].set_visible(False)
+        return figure
+    ax, counts = figure.subplots(1, 2, sharey=True, width_ratios=(8, 1.4))
+    ax.spines[["top", "right"]].set_visible(False)
+    if bands:
+        counts.stairs(
+            [n for _, _, n in bands],
+            [bands[0][0], *[hi for _, hi, _ in bands]],
+            orientation="horizontal",
+            color="#647f79",
+        )
+    counts.set_xlabel("Contact count")
+    counts.xaxis.set_major_locator(MaxNLocator(nbins=3, integer=True, min_n_ticks=1))
+    counts.spines[["top", "right"]].set_visible(False)
+    ax.plot(time, nominal, color="#214a42", linewidth=1.5)
+    if "bounds" in campaign:
+        lower, upper = np.asarray(campaign["bounds"]).T
+        if not np.all((lower <= nominal) & (nominal <= upper)):
+            raise ValueError("profile outside supplied bounds")
+        ax.fill_between(
+            time, lower, upper, facecolor="none", hatch="////", edgecolor="#607c70"
+        )
+    for site in sites:
+        level = site["offset"]
+        ax.axhline(level, color="#47584e", linewidth=0.7, linestyle=(0, (4, 3)))
+        ax.annotate(
+            site["name"],
+            (1, level),
+            xycoords=("axes fraction", "data"),
+            xytext=(6, 0),
+            textcoords="offset points",
+            va="center",
+            annotation_clip=False,
+        )
+    ax.set_xlabel(time_label)
+    ax.set_ylabel(offset_label)
+    ax.axhline(0, color="#233e36", linewidth=0.9)
+    levels = [site["offset"] for site in sites]
+    padding = max(100, np.ptp(levels) * 0.4)
+    bottom = min(0, min(levels)) - padding
+    top = max(max(levels), nominal.max()) + padding
+    ax.set(xlim=(time[0], time[-1]), ylim=(bottom, max(top, padding)))
+    reading_grid(ax)
+    return figure

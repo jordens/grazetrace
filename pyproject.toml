@@ -1,0 +1,39 @@
+[project]
+name = "mooncult"
+version = "0.1.0"
+description = "Lunar grazing occultation station planner"
+readme = "README.md"
+license = "BSD-2-Clause"
+license-files = ["LICENSE", "mooncult/vendor/leaflet/LICENSE", "NOTICE.md"]
+requires-python = ">=3.11"
+dependencies = [
+    "Flask>=3.1",
+    "Jinja2>=3.1",
+    "astropy",
+    "pyerfa",
+    "matplotlib>=3.10",
+    "numpy",
+    "scipy",
+    "spiceypy",
+    "rasterio",
+    "overturemaps>=2.1",
+    "shapely>=2",
+]
+
+[project.scripts]
+mooncult = "mooncult.workbench:main"
+
+[build-system]
+requires = ["setuptools>=77.0.3"]
+build-backend = "setuptools.build_meta"
+
+[tool.setuptools]
+packages = ["mooncult"]
+include-package-data = false
+
+[tool.setuptools.package-data]
+mooncult = ["templates/*.html", "static/*.js", "static/*.css", "vendor/leaflet/*", "vendor/leaflet/images/*.png"]
+
+[tool.setuptools.data-files]
+"share/mooncult/events" = ["events/berlin.json"]
+"share/mooncult/docs" = ["docs/*_field-sheet.html"]

@@ -1,0 +1,101 @@
+"""Launch the desktop planner on a serial loopback HTTP server."""
+
+import argparse
+import errno
+import sysconfig
+import webbrowser
+from pathlib import Path
+from urllib.request import urlopen
+from wsgiref.simple_server import WSGIRequestHandler, make_server
+
+from .fetch import default_data_directory
+from .projects import DesktopProjects
+from .session import PlanningSession
+from .web import create_app
+
+
+class DesktopRequestHandler(WSGIRequestHandler):
+    # A browser may preconnect before sending a request. Release the only worker.
+    timeout = 2
+
+
+def main(argv=None):
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument(
+        "campaigns",
+        type=Path,
+        nargs="*",
+        help="event, project or prediction JSON files",
+    )
+    parser.add_argument(
+        "--data", type=Path, help="directory for cached campaign inputs"
+    )
+    parser.add_argument("--port", type=int, default=8765)
+    parser.add_argument(
+        "--open", action="store_true", help="open the planner in your browser"
+    )
+    storage = parser.add_mutually_exclusive_group()
+    storage.add_argument(
+        "--project-dir", type=Path, help="directory for desktop projects"
+    )
+    storage.add_argument(
+        "--download-only",
+        action="store_true",
+        help="save projects through browser downloads",
+    )
+    args = parser.parse_args(argv)
+
+    dialogs = None
+    if args.open and not args.download_only:
+        try:
+            from tkinter import filedialog as dialogs
+        except ImportError:
+            pass  # The browser also offers a file picker.
+    desktop = None
+    if not args.download_only:
+        directory = args.project_dir or (Path.home() if dialogs else Path.cwd())
+        desktop = DesktopProjects(directory, args.campaigns)
+    root = Path(__file__).resolve().parents[1]
+    if not (root / "events/berlin.json").is_file():
+        root = Path(sysconfig.get_path("data")) / "share/mooncult"
+
+    with PlanningSession(args.data or default_data_directory()) as session:
+        app = create_app(session, args.campaigns, desktop, dialogs, root)
+        try:
+            server = make_server(
+                "127.0.0.1", args.port, app, handler_class=DesktopRequestHandler
+            )
+        except OSError as error:
+            if error.errno != errno.EADDRINUSE:
+                raise
+            url = f"http://127.0.0.1:{args.port}/"
+            if args.open:
+                try:
+                    with urlopen(url + "desktop-session", timeout=4) as response:
+                        if response.read(64) == b"mooncult-desktop":
+                            print(f"Open {url}", flush=True)
+                            webbrowser.open(url)
+                            return
+                except OSError:
+                    pass
+            parser.exit(
+                1,
+                f"{url} is in use. Check the running planner or choose another --port.\n",
+            )
+
+        with server:
+            url = f"http://127.0.0.1:{server.server_port}/"
+            print(
+                f"Open {url}\nCampaign data: {session.data_directory.resolve()}\nPress Ctrl+C to quit.",
+                flush=True,
+            )
+            if args.open:
+                webbrowser.open(url)
+            try:
+                server.serve_forever()
+            except KeyboardInterrupt:
+                pass
+
+
+if __name__ == "__main__":
+    main()

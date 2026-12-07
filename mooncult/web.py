@@ -1,0 +1,541 @@
+"""HTTP interface to a local Mooncult planning session."""
+
+import json
+from contextlib import contextmanager
+from dataclasses import dataclass
+from importlib.metadata import version
+from pathlib import Path
+from urllib.error import URLError
+
+from flask import (
+    Blueprint,
+    Flask,
+    Response,
+    abort,
+    current_app,
+    g,
+    redirect,
+    request,
+    send_file,
+    send_from_directory,
+    url_for,
+)
+
+from .campaign import editable_project, event_definition, load_campaign
+from .catalogue import gaia_star
+from .fetch import KERNELS, AstronomyChanged
+from .ground import instrument_offset
+from .occult import annual_paths, read_path
+from .preparation import STRETCH_SECONDS
+from .projects import ProjectChanged, is_project, project_stem
+from .report import prediction_view, render_report
+from .roads import station_roads
+from .templating import render_page
+from .terrain import OutsideLunarWindow
+
+routes = Blueprint("planner", __name__)
+PROJECT_ERRORS = (
+    ValueError,
+    KeyError,
+    TypeError,
+    IndexError,
+    FileNotFoundError,
+    PermissionError,
+)
+
+
+@dataclass
+class LoadedEvent:
+    event: dict
+    prediction: dict | None
+    binding: dict | None
+    editor_html: str | None = None
+
+
+class Workbench:
+    """Files registered at launch, native file dialogs and the scientific session."""
+
+    def __init__(self, session, sources, desktop, dialogs, root):
+        self.session = session
+        self.desktop = desktop
+        self.dialogs = dialogs
+        self.events = {}
+        self.heading = "Events" if sources else "Example event"
+        sample = root / "docs/2026-12-30_sao-138464_station-d_field-sheet.html"
+        self.exports = {sample.name: sample}
+        for path in sources or [root / "events/berlin.json"]:
+            if path.stem in self.events:
+                raise ValueError("campaign filenames must have distinct stems")
+            document = load_campaign(path)
+            event = event_definition(document)
+            roads = session.data_directory / (path.stem + "-roads.geojson")
+            if "scouting" not in event and roads.is_file():
+                event["scouting"] = {"roads": roads.name}
+            binding = None
+            if desktop and (sources or not dialogs):
+                target = path.resolve() if sources else desktop.directory / path.name
+                binding = desktop.source(target)
+            self.events[path.stem] = LoadedEvent(
+                event, document if "inputs" in document else None, binding
+            )
+            for export in (
+                path,
+                path.with_suffix(".svg"),
+                path.with_suffix(".pdf"),
+                path.with_stem(path.stem + "-field").with_suffix(".html"),
+            ):
+                self.exports[export.name] = export
+        if desktop:
+            desktop.list()
+
+    def desktop_metadata(self):
+        if self.desktop is None:
+            return None
+        binding = g.get("binding", {})
+        target = self.desktop.paths.get(binding.get("key"))
+        return {
+            "binding": binding,
+            "native": bool(self.dialogs),
+            "name": target.name if target else "",
+            "edited": request.method == "POST" and "selected" in request.args,
+        }
+
+    def event_groups(self):
+        """Group an original event with the station plans derived from it."""
+        groups = {}
+        for name, loaded in self.events.items():
+            identity = [
+                loaded.event.get(k) for k in ("title", "epoch", "reference", "star")
+            ]
+            groups.setdefault(json.dumps(identity, sort_keys=True), []).append(name)
+
+        for names in groups.values():
+            plans = [
+                name
+                for name in names
+                if self.events[name].prediction or "stations" in self.events[name].event
+            ]
+            origin = next((name for name in names if name not in plans), names[0])
+            event = self.events[origin].event
+            yield {
+                "title": event["title"],
+                "date": event["epoch"][:10],
+                "scout_url": url_for(".loaded_event", name=origin) + "?scout",
+                "event_url": url_for(".event_json", name=origin),
+                "plans": [
+                    (
+                        "Open stations" if len(plans) == 1 else name,
+                        url_for(".loaded_event", name=name),
+                    )
+                    for name in plans
+                ],
+            }
+
+
+def workbench():
+    return current_app.extensions["mooncult"]
+
+
+def create_app(session, sources, desktop, dialogs, root):
+    app = Flask(__name__)
+    app.extensions["mooncult"] = Workbench(session, sources, desktop, dialogs, root)
+    app.register_blueprint(routes)
+    # Published annual tables may exceed Werkzeug's default URL-encoded form limit.
+    app.config["MAX_FORM_MEMORY_SIZE"] = 4 * 2**20
+    app.before_request(check_local_request)
+    app.register_error_handler(400, request_error)
+    app.register_error_handler(502, request_error)
+    app.register_error_handler(AstronomyChanged, astronomy_changed)
+    app.register_error_handler(ProjectChanged, project_conflict)
+    return app
+
+
+def check_local_request():
+    desktop = workbench().desktop
+    if desktop is None and request.endpoint == "planner.save_project":
+        abort(404)
+    port = request.environ["SERVER_PORT"]
+    hosts = {f"localhost:{port}", f"127.0.0.1:{port}"}
+    if (desktop or request.method == "POST") and request.headers.get(
+        "Host"
+    ) not in hosts:
+        abort(403)
+    if request.method == "POST":
+        if request.headers.get("Origin") not in {f"http://{host}" for host in hosts}:
+            abort(403)
+        limit = (
+            4 * 2**20 if request.path == "/plan" and "path" in request.args else 65536
+        )
+        if not 0 < (request.content_length or 0) <= limit:
+            abort(413)
+
+
+def request_error(error):
+    return Response(error.description, error.code, mimetype="text/plain")
+
+
+@contextmanager
+def project_input(errors=PROJECT_ERRORS):
+    """Translate failures when reading observer inputs or calculating their prediction."""
+    try:
+        yield
+    except (AstronomyChanged, ProjectChanged):
+        raise
+    except URLError as error:
+        abort(502, description=str(error))
+    except errors as error:
+        abort(400, description=str(error))
+
+
+def project_conflict(error):
+    return Response(str(error), 409, mimetype="text/plain")
+
+
+def astronomy_changed(error):
+    if request.is_json:
+        return project_conflict(error)
+    project = dict(
+        g.event,
+        astronomy_sha256=workbench().session.astronomy,
+        iers_data_version=version("astropy-iers-data"),
+    )
+    return page(
+        "astronomy.html",
+        project=project,
+        action="/plan?scout" if "scout" in request.args else "/plan",
+        reason=str(error),
+    ), 409
+
+
+def page(template, **context):
+    return render_page(template, desktop=workbench().desktop_metadata(), **context)
+
+
+@routes.get("/desktop-session")
+def desktop_session():
+    return Response("mooncult-desktop", mimetype="text/plain")
+
+
+@routes.get("/vendor/leaflet/<path:filename>")
+def leaflet(filename):
+    return send_from_directory(Path(current_app.root_path) / "vendor/leaflet", filename)
+
+
+@routes.get("/")
+def home():
+    bench = workbench()
+    saved = []
+    if bench.desktop:
+        saved = [
+            (path.name, url_for(".project", key=key))
+            for key, path in bench.desktop.list().items()
+        ]
+    return page(
+        "events.html",
+        groups=list(bench.event_groups()),
+        saved=saved,
+        native=bool(bench.dialogs),
+        event_heading=bench.heading,
+        missing_kernels=any(
+            not (bench.session.data_directory / k).is_file() for k in KERNELS
+        ),
+    )
+
+
+@routes.get("/new")
+def new_event():
+    stars = {
+        item.event["title"]: item.event["star"] for item in workbench().events.values()
+    }
+    return page("new.html", stars=stars)
+
+
+@routes.get("/events/<name>.json")
+def event_json(name):
+    loaded = workbench().events.get(name)
+    if loaded is None:
+        abort(404)
+    event = loaded.event
+    keys = (
+        "title",
+        "epoch",
+        "reference",
+        "star",
+        "references",
+        "station_count",
+        "published_path",
+        "station_report",
+        "observations",
+        "pressure_scatter_hpa",
+        "crest_prominence_m",
+        "sampling",
+    )
+    definition = {key: event[key] for key in keys if key in event}
+    definition["instrument_offset_m"] = instrument_offset(event)
+    return definition
+
+
+def scout(event, *, model=None, error=""):
+    g.event = event
+    with project_input():
+        nodes = workbench().session.track_preview(event)
+    return page(
+        "scout.html",
+        payload={
+            "event": event,
+            "nodes": nodes,
+            "half": STRETCH_SECONDS,
+            "model": model,
+            "error": error,
+        },
+    )
+
+
+def render_editor(campaign):
+    bench = workbench()
+    directory = bench.session.data_directory
+    return render_report(
+        campaign,
+        station_roads(campaign, directory, download=False),
+        editable=True,
+        data_directory=directory,
+        desktop=bench.desktop_metadata(),
+    )
+
+
+@routes.get("/<name>")
+def loaded_event(name):
+    bench = workbench()
+    export = bench.exports.get(name)
+    if export and export.is_file():
+        return send_file(export.resolve())
+    name = name.removesuffix(".html")
+    loaded = bench.events.get(name)
+    if loaded is None:
+        abort(404)
+    if loaded.binding:
+        g.binding = loaded.binding
+        key = loaded.binding["key"]
+        if bench.desktop.paths[key].name == name + ".json":
+            return redirect(
+                url_for(".project", key=key)
+                + ("?scout" if "scout" in request.args else ""),
+                303,
+            )
+    if "scout" in request.args or (
+        loaded.prediction is None and "stations" not in loaded.event
+    ):
+        return scout(loaded.event)
+    if loaded.editor_html is None:
+        with project_input():
+            g.event = (
+                editable_project(loaded.prediction)
+                if loaded.prediction
+                else loaded.event
+            )
+            campaign = bench.session.predict(loaded.prediction, g.event)
+        loaded.editor_html = render_editor(campaign)
+    return loaded.editor_html
+
+
+@routes.get("/projects/<key>")
+def project(key):
+    bench = workbench()
+    key = key.removesuffix(".html")
+    if not bench.desktop or key not in bench.desktop.paths:
+        abort(404)
+    with project_input((ValueError, FileNotFoundError, PermissionError)):
+        event, g.binding = bench.desktop.open(key)
+    return open_event(event)
+
+
+def open_event(event, campaign=None):
+    g.event = event
+    if not isinstance(event, dict):
+        abort(400, description="Expected a Mooncult event or station project.")
+    if "scout" in request.args or "stations" not in event:
+        return scout(event)
+    with project_input():
+        updated = workbench().session.predict(campaign, event)
+    return render_editor(updated)
+
+
+def published_path(text, filename):
+    text = text.strip().replace("\r\n", "\n")
+    with project_input():
+        if text.startswith("Grazing Occultations"):
+            paths, omitted = annual_paths(text)
+            payload = {"paths": paths, "omitted": omitted}
+        else:
+            target, altitude, rows = read_path(text)
+            payload = {"target": target, "altitude": altitude, "rows": rows}
+    solutions = []
+    for item in workbench().events.values():
+        if all(s["star"] != item.event["star"] for s in solutions):
+            solutions.append({"title": item.event["title"], "star": item.event["star"]})
+    return page(
+        "path.html", payload=dict(payload, filename=filename, solutions=solutions)
+    )
+
+
+def open_native():
+    bench = workbench()
+    source_name = bench.dialogs.askopenfilename(
+        title="Open event or project",
+        filetypes=[
+            ("Mooncult projects and predictions", ("*.json", "*.txt")),
+            ("All files", "*"),
+        ],
+    )
+    if not source_name:
+        return "", 204
+    source = Path(source_name)
+    if source.suffix.lower() == ".txt":
+        with project_input():
+            text = source.read_text(encoding="utf-8-sig")
+        return published_path(text, source.name)
+    g.binding = bench.desktop.source(source)
+    with project_input():
+        if is_project(source):
+            event, g.binding = bench.desktop.open(g.binding["key"])
+        else:
+            event = editable_project(load_campaign(source))
+    bench.desktop.directories.add(source.parent)
+    return open_event(event)
+
+
+@routes.post("/save-project")
+def save_project():
+    bench = workbench()
+    payload = request.get_json(force=True)
+    with project_input():
+        event, binding = payload["event"], payload["binding"]
+    if not isinstance(event, dict) or not isinstance(binding, dict):
+        abort(400, description="Expected a Mooncult event and project binding.")
+    if bench.dialogs and (payload.get("save_as") or not binding.get("key")):
+        with project_input():
+            filename = project_stem(event) + ".project.json"
+        name = bench.dialogs.asksaveasfilename(
+            title="Save Mooncult project",
+            initialfile=filename,
+            defaultextension=".project.json",
+            filetypes=[("Mooncult project", "*.project.json")],
+        )
+        if not name:
+            return "", 204
+        path = Path(name)
+        if not is_project(path):
+            abort(400, description="Choose a filename ending in .project.json.")
+        key = bench.desktop.register(path)
+        with project_input((ValueError, FileNotFoundError, PermissionError)):
+            binding = bench.desktop.open(key)[1] if path.exists() else {"key": key}
+    if binding.get("key") is not None and (
+        not isinstance(binding["key"], str) or binding["key"] not in bench.desktop.paths
+    ):
+        abort(400, description="Unknown save target. Reopen the project.")
+    with project_input((ValueError, FileNotFoundError, PermissionError)):
+        return bench.desktop.save(event, binding)
+
+
+def selected_stretch(event, model):
+    if model not in ("auto", "fine", "global"):
+        raise ValueError("Choose a supported lunar terrain model.")
+    event = dict(
+        event,
+        track_half_seconds=STRETCH_SECONDS,
+        terrain="ldem_16.lbl" if model == "global" else "auto",
+    )
+    for key in ("terrain_sha256", "terrain_error_sha256", "active_station", "stations"):
+        event.pop(key, None)
+    return event
+
+
+@routes.post("/plan.html")
+@routes.post("/plan")
+def plan():
+    if "star" in request.args:
+        with project_input():
+            return gaia_star(request.form["id"])
+    if "path" in request.args:
+        return published_path(request.form["plan"], request.form["filename"])
+    if "open" in request.args and workbench().dialogs:
+        return open_native()
+    return edit()
+
+
+@routes.post("/projects/<key>")
+def edit_project(key):
+    desktop = workbench().desktop
+    if not desktop or key.removesuffix(".html") not in desktop.paths:
+        abort(404)
+    return edit()
+
+
+@routes.post("/<name>")
+def edit_loaded_event(name):
+    loaded = workbench().events.get(name.removesuffix(".html"))
+    if loaded is None:
+        abort(404)
+    return edit(loaded.prediction)
+
+
+def edit(campaign=None):
+    bench = workbench()
+    if request.is_json:
+        event = request.get_json()
+        if not isinstance(event, dict):
+            abort(400, description="Expected a Mooncult event or station project.")
+        return update_stations(event, campaign)
+    form = request.form
+    with project_input():
+        if bench.desktop and "desktop" in form:
+            g.binding = json.loads(form["desktop"])
+            if not isinstance(g.binding, dict):
+                abort(400, description="Expected a desktop project binding.")
+        event = event_definition(json.loads(form["plan"]))
+    if "selected" in request.args:
+        g.event = event
+        model = form["model"]
+        try:
+            campaign = bench.session.predict(campaign, selected_stretch(event, model))
+        except AstronomyChanged:
+            raise
+        except URLError as error:
+            return scout(event, model=model, error=str(error)), 502
+        except PROJECT_ERRORS as error:
+            return scout(event, model=model, error=str(error)), 400
+        return render_editor(campaign)
+    return open_event(event, campaign)
+
+
+def update_stations(event, campaign):
+    session = workbench().session
+    g.event = event
+    with project_input():
+        try:
+            updated = session.predict(
+                campaign, event, estimate_height="height" in request.args
+            )
+        except OutsideLunarWindow:
+            if request.args or "track_half_seconds" not in event:
+                raise
+            extended = session.extend_terrain(event)
+            if extended == event["terrain"]:
+                raise
+            event["terrain"] = extended
+            event.pop("terrain_sha256", None)
+            event.pop("terrain_error_sha256", None)
+            updated = session.predict(campaign, event)
+    if "field" in request.args:
+        return export_sheet(updated, session.data_directory)
+    view = prediction_view(updated, editable=True)
+    return Response(json.dumps(view, allow_nan=False), mimetype="application/json")
+
+
+def export_sheet(campaign, directory):
+    try:
+        roads = station_roads(campaign, directory, download=True)
+    except (OSError, ValueError) as error:
+        sheet = render_report(campaign, road_error=str(error), data_directory=directory)
+        return sheet, {"X-Mooncult-Offline-Roads": "unavailable"}
+    return render_report(campaign, roads, data_directory=directory)

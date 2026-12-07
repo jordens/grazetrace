@@ -1,0 +1,24 @@
+{% if event.get("station_report") or event.get("observations") %}
+  <h3>Reported stations</h3>
+  {% if event.get("station_report") %}<p>{{ event.station_report }}</p>{% endif %}
+  {% if event.get("observations") %}
+    <table>
+      <thead>
+        <tr>
+          <th>Observer</th>
+          <th>Latitude (°)</th>
+          <th>Longitude (°)</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for site in event.observations %}
+          <tr>
+            <td>{{ site.records | map(attribute="observer") | unique(case_sensitive=true) | join(", ") }}</td>
+            <td>{{ "%.5f" | format(site.latitude) }}</td>
+            <td>{{ "%.5f" | format(site.longitude) }}</td>
+          </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  {% endif %}
+{% endif %}

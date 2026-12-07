@@ -1,0 +1,20 @@
+<div class="appearance">
+  <label>
+    Appearance
+    <select>
+      <option value="system">System</option>
+      <option value="light">Light</option>
+      <option value="dark">Dark</option>
+    </select>
+  </label>
+</div>
+<svg width="0" height="0" aria-hidden="true" style="position:absolute">
+  <defs><filter id="night-figure" color-interpolation-filters="sRGB">
+  <!-- For each sRGB channel c and encoded luma Y': 0.65 c + 0.94 - 1.50 Y'. Alpha passes through. -->
+  <feColorMatrix values=".3311 -1.0728 -.1083 0 .94
+                          -.3189  -.4228 -.1083 0 .94
+                          -.3189 -1.0728  .5417 0 .94
+                                0      0      0 1   0" />
+  </filter></defs>
+</svg>
+{{ script("static/appearance.js", standalone) }}

@@ -1,0 +1,100 @@
+name: Planner tests
+on: [push, pull_request, workflow_dispatch]
+permissions:
+  contents: read
+env:
+  PACKAGE_BUILD: ${{ github.event_name == 'workflow_dispatch' || startsWith(github.ref, 'refs/tags/v') }}
+jobs:
+  installed-desktop:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+      - run: python -m pip install .
+      - name: Open, save, reopen and quit the installed desktop application
+        working-directory: ${{ runner.temp }}
+        run: python "$env:GITHUB_WORKSPACE/tests/desktop_session.py"
+      - name: Build Windows desktop pilot
+        if: env.PACKAGE_BUILD == 'true'
+        run: |
+          python -m pip install "pyinstaller>=6.16,<7"
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          python tools/freeze.py
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          $version = python -c "from importlib.metadata import version; print(version('mooncult'))"
+          & "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe" "/DAppVersion=$version" tools/windows.iss
+      - name: Replay both Paint Rock instruments on native lunar terrain
+        if: env.PACKAGE_BUILD == 'true'
+        run: |
+          python -m mooncult.fetch --event benchmarks/paint-rock-2024.json
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          python tests/test_observed_contacts.py PaintRock
+      - name: Install, export a field sheet and uninstall
+        if: env.PACKAGE_BUILD == 'true'
+        run: ./tests/windows_installer.ps1
+      - name: Open the installed export offline
+        if: env.PACKAGE_BUILD == 'true'
+        env:
+          MOONCULT_FIELD_SHEET: ${{ runner.temp }}/field-sheet.html
+        run: |
+          npm ci
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          npx playwright install --no-shell chromium
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          npx playwright test --grep "station sheet links contacts offline"
+      - uses: actions/upload-artifact@v7
+        if: env.PACKAGE_BUILD == 'true'
+        with:
+          name: windows-desktop-pilot
+          path: build/installer/*.exe
+          if-no-files-found: error
+  planner:
+    runs-on: ubuntu-latest
+    env:
+      MOONCULT_DATA: ${{ github.workspace }}/data
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+      - name: Build and install the wheel
+        run: |
+          python -m pip wheel --no-deps --wheel-dir dist .
+          python -m pip install dist/mooncult-*.whl
+      - uses: actions/cache@v5
+        with:
+          path: data
+          key: reference-${{ hashFiles('mooncult/fetch.py') }}
+      - run: python -m mooncult.fetch
+      - run: python -m unittest discover -s tests
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm run check:format
+      - run: npx playwright install --with-deps --no-shell chromium
+      - name: Export a field sheet with the installed planner
+        run: python tests/installed_export.py "$(command -v mooncult)" "$RUNNER_TEMP/field-sheet.html"
+        env:
+          BROWSER: "true"
+      - run: npm run test:browser
+        env:
+          MOONCULT_FIELD_SHEET: ${{ runner.temp }}/field-sheet.html
+      - run: npm run test:browser -- --grep download-only
+        env:
+          MOONCULT_DOWNLOAD_ONLY: "1"
+      - uses: actions/upload-artifact@v7
+        if: env.PACKAGE_BUILD == 'true'
+        with:
+          name: mooncult-wheel
+          path: dist/mooncult-*.whl
+          if-no-files-found: error
+      - uses: actions/upload-artifact@v7
+        if: failure()
+        with:
+          name: browser-diagnostics
+          path: test-results/
+          if-no-files-found: ignore

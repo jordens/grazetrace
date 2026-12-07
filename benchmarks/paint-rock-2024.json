@@ -1,0 +1,39 @@
+{
+  "title": "Spica · Paint Rock, 27 November 2024",
+  "epoch": "2024-11-27T10:56:00Z",
+  "reference": {"latitude": 31.49531, "longitude": -99.91815, "height": 474.83},
+  "stations": [
+    {"name": "Dunham1", "latitude": 31.49531, "longitude": -99.91815, "height": 474.83},
+    {"name": "Dunham2", "latitude": 31.49570, "longitude": -99.91792, "height": 474.23}
+  ],
+  "active_station": "Dunham1",
+  "sampling": {"half_window": 150},
+  "observations": [
+    {
+      "latitude": 31.49531, "longitude": -99.91815, "height": 474.83,
+      "epoch": "2024-11-27T10:56:00Z",
+      "records": [{"observer": "Dunham1", "dark": [
+        [-88.6961, -87.1645], [-85.9780, -62.3632], [9.5055, 60.0714],
+        [77.2212, 87.2838], [87.6316, 108.3268]
+      ]}]
+    },
+    {
+      "latitude": 31.49570, "longitude": -99.91792, "height": 474.23,
+      "epoch": "2024-11-27T10:56:00Z",
+      "records": [{"observer": "Dunham2", "dark": [
+        [-88.8220, -86.7319], [-86.0299, -61.9887], [9.2413, 60.2204],
+        [76.7772, 108.2962]
+      ]}]
+    }
+  ],
+  "star": {
+    "source": "HIP 65474 (Hipparcos new reduction)",
+    "epoch_year": 1991.25, "ra_deg": 201.29835228, "dec_deg": -11.16124494,
+    "parallax_mas": 13.06, "pm_ra_cosdec_mas_yr": -42.35,
+    "pm_dec_mas_yr": -30.67, "rv_km_s": 0
+  },
+  "references": {
+    "IOTA · Spica campaign": "https://occultations.org/publications/rasc/2025/20241127Spica.htm",
+    "PyMovie and PyOTE timing reductions": "https://occultations.org/publications/rasc/2025/Reducing_A_Graze_With_Pymovie_and_Pyote.pdf"
+  }
+}

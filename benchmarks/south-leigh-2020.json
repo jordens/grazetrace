@@ -1,0 +1,18 @@
+{
+  "title": "SAO 109952 · South Leigh, 27 February 2020",
+  "epoch": "2020-02-27T18:35:00Z",
+  "reference": {"latitude": 51.77516667, "longitude": -1.41894444, "height": 118},
+  "stations": [{"name": "Haymes", "latitude": 51.77516667, "longitude": -1.41894444, "height": 118}],
+  "active_station": "Haymes",
+  "star": {
+    "source": "Gaia DR3 2559961007049433344 (SAO 109952)",
+    "epoch_year": 2016, "ra_deg": 23.06232223743, "dec_deg": 3.68514812669,
+    "parallax_mas": 2.4433, "pm_ra_cosdec_mas_yr": 16.993,
+    "pm_dec_mas_yr": -3.151, "rv_km_s": 0.45
+  },
+  "references": {
+    "IOTA archive · timings and station": "https://vizier.cfa.harvard.edu/viz-bin/VizieR?-source=VI/132C/lunarocc&CatNum=109952&Graze=G",
+    "GRAZPREP station forecast": "https://www.stargazer.me.uk/grazes/2020-02-27_GRAZE_S109952_SouthLeigh/780m%20South_GRAZPREP.JPG",
+    "Gaia DR3 astrometry": "https://vizier.cfa.harvard.edu/viz-bin/VizieR?-source=I/355/gaiadr3&Source=2559961007049433344"
+  }
+}

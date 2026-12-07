@@ -1,0 +1,39 @@
+{% extends "base.html" %}
+{% block title %}Scout the graze limit{% endblock %}
+{% block styles %}
+  {{ stylesheet("vendor/leaflet/leaflet.css", standalone) }}
+  {{ stylesheet("static/scout.css", standalone) }}
+{% endblock %}
+{% block content %}
+  <a href="/">Events</a>
+  <h1></h1>
+  {% with event=payload.event %}
+    {% include "reported-stations.html" %}
+  {% endwith %}
+  <p>Choose a stretch of the graze limit. Along this line the stellar ray grazes the smooth reference Moon. Ticks show local closest approach in UTC.</p>
+  <div id="map" aria-label="Regional graze limit"></div>
+  <p id="loc"></p>
+  <form class="controls" action="/plan?selected" method="post">
+    <input type="hidden" name="plan">
+    <label>
+      Stations
+      <input type="number" id="station-count" min="1" max="64" required>
+    </label>
+    <label>
+      Lunar terrain
+      <select id="model" name="model">
+        <option value="auto">Automatic · 60 m where covered</option>
+        <option value="global">Global · quick preview</option>
+      </select>
+    </label>
+    <button>Plan here</button><button type="button" id="save-project">Save project</button>
+    <output aria-live="polite"></output>
+  </form>
+  <output class="progress" aria-live="polite"></output>
+  <script id="data" type="application/json">{{ payload | tojson }}</script>
+{% endblock %}
+{% block scripts %}
+  {{ script("vendor/leaflet/leaflet.js", standalone) }}
+  {{ script("static/basemaps.js", standalone) }}
+  {{ script("static/scout.js", standalone) }}
+{% endblock %}

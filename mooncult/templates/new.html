@@ -1,0 +1,52 @@
+{% extends "base.html" %}
+{% block title %}New project{% endblock %}
+{% block styles %}
+  {{ stylesheet("static/new.css", standalone) }}
+{% endblock %}
+{% block content %}
+  <a href="/">Events</a>
+  <h1>New project</h1>
+  <form action="/plan" method="post">
+    <label>
+      Target
+      <input id="target"
+             list="known"
+             placeholder="Loaded target or Gaia DR3 source ID"
+             size="38"
+             required>
+    </label>
+    <datalist id="known"></datalist>
+    <label>
+      Approximate graze time (UTC)
+      <input id="epoch" type="datetime-local" step="1" required>
+    </label>
+    <fieldset>
+      <legend>Position near the published graze limit</legend>
+      <div class="controls">
+        <label>
+          Latitude (°)
+          <input id="lat" type="number" min="-90" max="90" step="any" required>
+        </label>
+        <label>
+          Longitude (° east)
+          <input id="lon" type="number" min="-180" max="180" step="any" required>
+        </label>
+        <label>
+          Ellipsoidal height (m)
+          <input id="height" type="number" step="any" value="0" required>
+        </label>
+      </div>
+    </fieldset>
+    <input type="hidden" name="plan">
+    <p>
+      <button>Scout</button>
+      <button value="save">Save project</button>
+    </p>
+    <output role="status"></output>
+  </form>
+  <script id="stars" type="application/json">{{ stars | tojson }}</script>
+{% endblock %}
+{% block scripts %}
+  {{ script("static/catalogue.js", standalone) }}
+  {{ script("static/new.js", standalone) }}
+{% endblock %}

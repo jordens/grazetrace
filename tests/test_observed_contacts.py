@@ -1,0 +1,174 @@
+"""Fixed-site replays of published lunar graze recordings using native LOLA."""
+
+import csv
+import json
+import unittest
+from pathlib import Path
+
+import numpy as np
+import spiceypy as spice
+from astropy import units as u
+from astropy.time import Time
+from astropy.utils import iers
+
+from mooncult.comparison import observed_profiles
+from mooncult.fetch import KERNELS, default_data_directory
+from mooncult.geometry import (
+    atmospheric_offset,
+    location,
+    propagated_star,
+    shadow_track,
+)
+from mooncult.preparation import scan_terrain, window_meridians
+from mooncult.shadow import clearance, dark_intervals
+from mooncult.station_prediction import station_contacts
+from mooncult.terrain import load_terrain
+
+DATA = default_data_directory()
+
+
+def recorded_terrain(event, sites, epoch, half):
+    centre = Time(epoch)
+    star = propagated_star(event["star"], centre)
+    windows = [
+        (location(site), centre - half * u.s, centre + half * u.s) for site in sites
+    ]
+    name = scan_terrain(DATA, *window_meridians(windows, star), offline=True)
+    if name is None:
+        raise unittest.SkipTest(
+            "Prepare the event's polar terrain with mooncult.fetch --event."
+        )
+    return load_terrain(DATA / name)
+
+
+has_kernels = unittest.skipUnless(
+    all((DATA / k).is_file() for k in KERNELS), "requires reference kernels"
+)
+
+
+@has_kernels
+class SouthLeigh(unittest.TestCase):
+    def test_recorded_contacts(self):
+        with (
+            iers.conf.set_temp("auto_download", False),
+            spice.KernelPool([str(DATA / k) for k in KERNELS]),
+        ):
+            for year in (2017, 2020):
+                with self.subTest(year=year):
+                    source = Path(f"benchmarks/south-leigh-{year}")
+                    event = json.loads(source.with_suffix(".json").read_text())
+                    with source.with_suffix(".csv").open() as stream:
+                        rows = [r for r in csv.DictReader(stream) if r["observed_utc"]]
+                    epoch = Time(event["epoch"])
+                    utc = [epoch.isot[:10] + "T" + r["observed_utc"] for r in rows]
+                    observed = (Time(utc) - epoch).sec
+                    site = event["stations"][0]
+                    terrain = recorded_terrain(event, [site], epoch, 130)
+                    coords = tuple(site[k] for k in ("longitude", "latitude", "height"))
+                    star = tuple(propagated_star(event["star"], epoch))
+                    _, dark, _ = station_contacts(
+                        terrain, coords, star, event["epoch"], 130, 1040, 5
+                    )
+                    # The 2017 recording ends its timed sequence with a disappearance.
+                    # Compare the identified sequence, preserving any interior extras.
+                    predicted = np.ravel(dark)
+                    window = (predicted >= observed[0] - 1) & (
+                        predicted <= observed[-1] + 1
+                    )
+                    phases = np.tile(["D", "R"], len(dark))
+                    np.testing.assert_array_equal(
+                        phases[window], [r["contact"] for r in rows]
+                    )
+                    np.testing.assert_allclose(
+                        predicted[window], observed, rtol=0, atol=0.25
+                    )
+
+
+@has_kernels
+class PaintRock(unittest.TestCase):
+    def test_contacts_at_both_instruments(self):
+        event = json.loads(Path("benchmarks/paint-rock-2024.json").read_text())
+        epoch = event["epoch"]
+        star = tuple(propagated_star(event["star"], Time(epoch)))
+        with (
+            iers.conf.set_temp("auto_download", False),
+            spice.KernelPool([str(DATA / k) for k in KERNELS]),
+        ):
+            terrain = recorded_terrain(event, event["observations"], epoch, 115)
+            for site in event["observations"]:
+                coords = tuple(site[k] for k in ("longitude", "latitude", "height"))
+                observed = site["records"][0]["dark"]
+                with self.subTest(coords=coords):
+                    _, intervals, _ = station_contacts(
+                        terrain, coords, star, epoch, 115, 920, 5
+                    )
+                    np.testing.assert_allclose(intervals, observed, rtol=0, atol=0.5)
+                    # Feeding the model's own contact times through the observation
+                    # reduction should put the measured points back on the edge.
+                    replay = dict(
+                        site, records=[{"observer": "model", "dark": intervals}]
+                    )
+                    (profile,) = observed_profiles(
+                        [replay], np.asarray(star), terrain, 20
+                    )
+                    (report,) = profile["records"]
+                    residual = (
+                        report["height_m"]
+                        - np.array(profile["edge_m"])[report["indices"]]
+                    )
+                    np.testing.assert_allclose(residual, 0, atol=1)
+
+
+@has_kernels
+class Tunstall(unittest.TestCase):
+    def test_video_contact_sequence(self):
+        event = json.loads(Path("benchmarks/tunstall-2019.json").read_text())
+        site = event["stations"][0]
+        coords = tuple(site[k] for k in ("longitude", "latitude", "height"))
+        star = tuple(propagated_star(event["star"], Time(event["epoch"])))
+        with (
+            iers.conf.set_temp("auto_download", False),
+            spice.KernelPool([str(DATA / k) for k in KERNELS]),
+        ):
+            window_centre = "2019-03-26T03:30:27.5"
+            terrain = recorded_terrain(event, [site], window_centre, 92.5)
+            distance, dark, _ = station_contacts(
+                terrain, coords, star, window_centre, 92.5, 740, 5
+            )
+            seconds = np.linspace(-92.5, 92.5, len(distance))
+            times = Time(window_centre) + seconds * u.s
+            instrument = location(site)
+            p, ray, passage = shadow_track(instrument, times, np.asarray(star))
+            position, _ = instrument.get_gcrs_posvel(times)
+            air = atmospheric_offset(instrument, times, position, ray)
+            vacuum = dark_intervals(seconds, clearance(terrain, p - air, ray, passage))
+        # Whole-second contacts on Appleton's video, relative to 03:30 UTC.
+        video = next(
+            r
+            for r in event["observations"][0]["records"]
+            if r["observer"] == "James Appleton"
+        )
+        offset = (
+            Time(window_centre) - Time(event["observations"][0]["epoch"])
+        ).to_value("s")
+        np.testing.assert_allclose(
+            np.asarray(vacuum) + offset, video["dark"], rtol=0, atol=2
+        )
+        # Standard air produces a shallow extra D/R near the first observed R.
+        # Keep this discrepancy explicit; see benchmarks/tunstall.md.
+        first, dip, last = dark
+        np.testing.assert_allclose(
+            np.asarray([first, last]) + offset, video["dark"], rtol=0, atol=2
+        )
+        self.assertLess(dip[0] - first[1], 0.6)
+        self.assertLess(dip[1] - dip[0], 0.1)
+        inside = (seconds >= dip[0]) & (seconds <= dip[1])
+        self.assertLess(-distance[inside].min(), 1)
+
+
+if __name__ == "__main__":
+    # An explicitly requested observation replay requires its reference data.
+    result = unittest.main(exit=False).result
+    if result.skipped:
+        raise SystemExit("Required replay skipped: " + result.skipped[0][1])
+    raise SystemExit(0 if result.wasSuccessful() else 1)

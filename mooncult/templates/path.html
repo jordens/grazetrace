@@ -1,0 +1,77 @@
+{% extends "base.html" %}
+{% block title %}Published graze path{% endblock %}
+{% block styles %}
+  {{ stylesheet("vendor/leaflet/leaflet.css", standalone) }}
+  {{ stylesheet("static/path.css", standalone) }}
+{% endblock %}
+{% block content %}
+  <a href="/">Events</a>
+  <h1></h1>
+  <section id="filters" hidden>
+    <p>Click the map to find grazes within reach. Select an event to scout its closest qualifying stretch.</p>
+    <div class="controls">
+      <label>
+        Radius (km)
+        <input id="radius" type="number" min="0" value="100">
+      </label>
+      <label>
+        Faintest magnitude
+        <input id="mag" type="number" step="any">
+      </label>
+      <label>
+        Max. lit (%)
+        <input id="lit" type="number" min="0" max="100">
+      </label>
+      <label>
+        Min. Moon altitude (°)
+        <input id="moon" type="number" min="-90" max="90">
+      </label>
+      <label>
+        Max. Sun altitude (°)
+        <input id="sun" type="number" min="-90" max="90">
+      </label>
+      <button id="reset" hidden>Clear location</button>
+    </div>
+  </section>
+  <div id="map" aria-label="Published graze limit"></div>
+  <p id="coverage"></p>
+  <label id="event-choice" hidden>
+    Graze
+    <select id="events"></select>
+  </label>
+  <form action="/plan" method="post">
+    <label id="row-choice">
+      Published position
+      <select id="row"></select>
+    </label>
+    <p id="position"></p>
+    <label>
+      Scouting height above WGS84 ellipsoid (m)
+      <input id="height" type="number" step="any" value="0" required>
+    </label>
+    <label>
+      Catalogue solution for <strong id="target"></strong>
+      <select id="catalogue">
+        <option value="">Choose the target and component</option>
+      </select>
+    </label>
+    <label>
+      Or load its Mooncult event JSON
+      <input type="file" id="solution" accept=".json">
+    </label>
+    <label id="gaia-choice" hidden>
+      Gaia DR3 source ID
+      <input id="gaia" inputmode="numeric" pattern="[0-9]{1,19}">
+    </label>
+    <input type="hidden" name="plan"><button>Scout this stretch</button>
+    <output class="progress" aria-live="polite"></output>
+  </form>
+  <script id="data" type="application/json">{{ payload | tojson }}</script>
+{% endblock %}
+{% block scripts %}
+  {{ script("vendor/leaflet/leaflet.js", standalone) }}
+  {{ script("static/basemaps.js", standalone) }}
+  {{ script("static/catalogue.js", standalone) }}
+  {{ script("static/annual.js", standalone) }}
+  {{ script("static/path.js", standalone) }}
+{% endblock %}

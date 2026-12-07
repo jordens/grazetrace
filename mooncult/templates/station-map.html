@@ -1,0 +1,71 @@
+<section id="sites">
+  <h2>Station map</h2>
+  {% with event=map_data.event or {} %}
+    {% include "reported-stations.html" %}
+  {% endwith %}
+  <div id="map" aria-label="Observing stations and grazing track"></div>
+  <template id="offline-attribution">
+    <a href="https://docs.overturemaps.org/attribution/">Overture Maps</a> ·
+    <a href="https://www.openstreetmap.org/copyright">© OpenStreetMap contributors</a> ·
+    {% for source in map_data.sources %}{{ source }} · {% endfor %}
+    <a href="https://opendatacommons.org/licenses/odbl/1-0/">ODbL</a>
+  </template>
+  <div id="offline-key" hidden aria-label="Offline map legend"></div>
+  <p id="track-key" hidden></p>
+  <div id="track-tools" class="controls" hidden>
+    <button type="button" id="track-view"></button>
+    <button type="button" id="array-view">Stations</button>
+    {% if editable %}
+      <button type="button" id="add-station">Add station on map</button>
+      <button type="button" id="place-array">Place array on map</button>
+      <label id="replacement-size" hidden>
+        Stations
+        <input type="number" min="1" max="64" required>
+      </label>
+      <button type="button" id="remove-station"></button>
+    {% endif %}
+  </div>
+  <p id="map-status"></p>
+  <p id="road-coverage"></p>
+  <p id="corridor-status"></p>
+  <div class="table-scroll">
+    <table id="sites-table">
+      <caption>Station positions · heights above the WGS84 ellipsoid</caption>
+      <thead>
+        <tr>
+          <th>Station</th>
+          <th>Latitude (°)</th>
+          <th>Longitude (°)</th>
+          <th>Terrain height (m)</th>
+          <th>Aperture height (m)</th>
+          {% if editable %}<th class="screen-only">Field sheet</th>{% endif %}
+        </tr>
+      </thead>
+      <tbody id="coordinates">
+      </tbody>
+    </table>
+  </div>
+  <h3 id="station-heading"></h3>
+  <p id="sightline" hidden></p>
+  <p id="station-links">
+    <span id="site-views">
+      <a id="station-link" target="_blank" rel="noopener noreferrer">Location in Google Maps</a>
+    </span>
+    {% if chart %} · {% include "finding-chart.html" %}{% endif %}
+  </p>
+  <div id="plan-exports" class="controls screen-only">
+    {% if editable %}
+      <form id="rescout" action="/plan?scout" method="post">
+        <input type="hidden" name="plan">
+        <button>Scout a new array</button>
+      </form>
+    {% endif %}
+    {% if map_data.event %}
+      <button type="button" id="save-plan">Save project</button>
+      <button type="button" id="save-kml">Export Google Earth KML</button>
+    {% endif %}
+  </div>
+  <output id="edit-status" aria-live="polite"></output>
+  <output class="progress" aria-live="polite"></output>
+</section>
+<script type="application/json" id="map-data">{{ map_data | tojson }}</script>

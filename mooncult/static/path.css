@@ -1,0 +1,16 @@
+body {
+  max-width: 54rem;
+}
+label {
+  display: block;
+  margin: 0.7rem 0;
+}
+#map {
+  height: 42vh;
+}
+#filters input {
+  width: 5rem;
+}
+#filters .controls {
+  margin-bottom: 0.7rem;
+}

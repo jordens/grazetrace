@@ -1,0 +1,27 @@
+{% from "assets.html" import stylesheet, script %}
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="referrer" content="strict-origin-when-cross-origin">
+    {% if desktop is not none %}
+      <meta name="desktop-project"
+            {% if desktop.native %}data-native data-name="{{ desktop.name }}"{% endif %}
+            {% if desktop.edited %}data-edited{% endif %}
+            content="{{ desktop.binding | tojson | forceescape }}">
+    {% endif %}
+    <title>{% block title %}{% endblock %} · Mooncult</title>
+    {{ stylesheet("static/ui.css", standalone) }}
+    {% block styles %}{% endblock %}
+  </head>
+  <body>
+    {% include "appearance.html" %}
+    {% block content %}{% endblock %}
+    {% if not standalone %}
+      {{ script("static/project.js", standalone) }}
+      {{ script("static/desktop-project.js", standalone) }}
+    {% endif %}
+    {% block scripts %}{% endblock %}
+  </body>
+</html>
