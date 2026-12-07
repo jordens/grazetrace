@@ -2,16 +2,28 @@
 
 import argparse
 import errno
+import socket
 import sysconfig
 import webbrowser
 from pathlib import Path
 from urllib.request import urlopen
-from wsgiref.simple_server import WSGIRequestHandler, make_server
+from wsgiref.simple_server import WSGIRequestHandler, WSGIServer, make_server
 
 from .fetch import default_data_directory
 from .projects import DesktopProjects
 from .session import PlanningSession
 from .web import EXAMPLE_PROJECT, create_app
+
+
+class DesktopServer(WSGIServer):
+    # Winsock's SO_REUSEADDR permits two listeners to bind the same address.
+    allow_reuse_address = not hasattr(socket, "SO_EXCLUSIVEADDRUSE")
+    allow_reuse_port = False
+
+    def server_bind(self):
+        if hasattr(socket, "SO_EXCLUSIVEADDRUSE"):
+            self.socket.setsockopt(socket.SOL_SOCKET, socket.SO_EXCLUSIVEADDRUSE, 1)
+        super().server_bind()
 
 
 class DesktopRequestHandler(WSGIRequestHandler):
@@ -63,10 +75,17 @@ def main(argv=None):
         app = create_app(session, args.campaigns, desktop, dialogs, root)
         try:
             server = make_server(
-                "127.0.0.1", args.port, app, handler_class=DesktopRequestHandler
+                "127.0.0.1",
+                args.port,
+                app,
+                server_class=DesktopServer,
+                handler_class=DesktopRequestHandler,
             )
         except OSError as error:
-            if error.errno != errno.EADDRINUSE:
+            # An exclusive Winsock listener can reject a second bind with WSAEACCES.
+            if error.errno != errno.EADDRINUSE and getattr(
+                error, "winerror", None
+            ) not in (10013, 10048):
                 raise
             url = f"http://127.0.0.1:{args.port}/"
             if args.open:
@@ -78,6 +97,8 @@ def main(argv=None):
                             return
                 except OSError:
                     pass
+            if getattr(error, "winerror", None) == 10013:
+                raise
             parser.exit(
                 1,
                 f"{url} is in use. Check the running planner or choose another --port.\n",
