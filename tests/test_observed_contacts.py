@@ -113,7 +113,7 @@ class PaintRock(unittest.TestCase):
                     )
                     (report,) = profile["records"]
                     residual = (
-                        report["height_m"]
+                        np.array(profile["ray_m"])[report["indices"]]
                         - np.array(profile["edge_m"])[report["indices"]]
                     )
                     np.testing.assert_allclose(residual, 0, atol=1)

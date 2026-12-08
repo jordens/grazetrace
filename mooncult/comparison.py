@@ -44,7 +44,6 @@ def observed_profiles(observations, star, terrain, step, pressure_scale=1.0):
                 {
                     "observer": record["observer"],
                     "indices": indices.tolist(),
-                    "height_m": ray_height[indices].tolist(),
                 }
             )
         profiles.append(
@@ -52,6 +51,7 @@ def observed_profiles(observations, star, terrain, step, pressure_scale=1.0):
                 "site": f"{site['latitude']:.5f}°, {site['longitude']:.5f}°, {site['height']:g} m",
                 "angle_deg": angle.tolist(),
                 "edge_m": edge.tolist(),
+                "ray_m": ray_height.tolist(),
                 "records": reports,
             }
         )
@@ -64,11 +64,20 @@ def comparison_figure(profiles):
     for profile in profiles:
         angle = np.asarray(profile["angle_deg"])
         edge = np.asarray(profile["edge_m"])
-        (curve,) = limb.plot(angle, edge, linewidth=1)
-        for record in profile["records"]:
+        records = profile["records"]
+        shared_site = len(records) > 1
+        label = profile["site"] if shared_site else records[0]["observer"]
+        (curve,) = limb.plot(angle, edge, linewidth=1, label=label)
+        colour = curve.get_color()
+        ray = profile.get("ray_m")
+        if ray is not None:
+            ray = np.asarray(ray)
+            limb.plot(angle, ray, "--", linewidth=1.2, color=colour)
+        for record in records:
             indices = np.asarray(record["indices"])
-            height = np.asarray(record["height_m"])
-            colour = curve.get_color() if len(profile["records"]) == 1 else None
+            # Earlier predictions saved ray heights only at reported contacts.
+            height = ray[indices] if ray is not None else np.asarray(record["height_m"])
+            marker_colour = None if shared_site else colour
             for side, marker in enumerate(("v", "^")):
                 sel = slice(side, None, 2)
                 x = angle[indices[sel]]
@@ -78,20 +87,25 @@ def comparison_figure(profiles):
                     y,
                     marker,
                     fillstyle="none",
-                    color=colour,
-                    label=record["observer"] if side == 0 else None,
+                    color=marker_colour,
+                    label=record["observer"] if shared_site and side == 0 else None,
+                    zorder=3,
                 )
-                colour = points.get_color()
+                marker_colour = points.get_color()
                 residual.plot(
-                    x, y - edge[indices[sel]], marker, fillstyle="none", color=colour
+                    x,
+                    y - edge[indices[sel]],
+                    marker,
+                    fillstyle="none",
+                    color=marker_colour,
                 )
-    limb.set_title(
-        "━ DEM limb    ▽ disappearance    △ reappearance",
-        loc="left",
-    )
-    limb.set_ylabel("Projected height above reference sphere (m)")
+    key = "━ DEM limb"
+    if any("ray_m" in profile for profile in profiles):
+        key += "    – – stellar track"
+    limb.set_title(key + "    ▽ observed D    △ observed R", loc="left")
+    limb.set_ylabel("Projected height above\nreference sphere (m)")
     residual.axhline(0, color="0.5", linewidth=0.7, zorder=0)
-    residual.set_ylabel("Observed − predicted height (m)")
+    residual.set_ylabel("Observed − predicted\nheight (m)")
     residual.set_xlabel("Axis angle east of lunar north (°)")
     for ax in (limb, residual):
         ax.spines[["top", "right"]].set_visible(False)
