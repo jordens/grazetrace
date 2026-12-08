@@ -10,19 +10,21 @@ import numpy as np
 from astropy import units as u
 from matplotlib import get_data_path
 
+from .campaign import editable_project
 from .comparison import comparison_figure
 from .contact_table import contact_table
 from .corridor import ground_point
 from .geometry import fresnel_length, location, unit
 from .landmarks import station_landmarks
 from .profile import profile_figure
+from .projects import project_stem
 from .report_notes import (
     elevation_credits,
     model_sources,
     observing_summary,
     profile_caption,
 )
-from .roads import read_road_features, road_extent
+from .roads import read_road_features, road_metadata
 from .templating import render_page
 from .transect import interesting_span, placement_limits
 
@@ -66,7 +68,7 @@ def station_map_data(campaign, road_file, editable, guide, road_error, landmarks
     layers, missing = landmarks
     sources = {credit for layer in layers.values() for credit in layer["sources"]}
     roads = None
-    extent = None
+    metadata = {}
     if road_file:
         try:
             roads, credits = read_road_features(road_file)
@@ -74,7 +76,7 @@ def station_map_data(campaign, road_file, editable, guide, road_error, landmarks
         except (OSError, ValueError, TypeError, KeyError, AttributeError):
             road_error = f"Could not read {road_file.name} as an Overture road extract."
         else:
-            extent = road_extent(road_file)
+            metadata = road_metadata(road_file)
     plan = campaign.get("inputs", {}).get("event")
     if plan is not None:
         plan = dict(plan, timeline_epoch=campaign["epoch"])
@@ -85,7 +87,8 @@ def station_map_data(campaign, road_file, editable, guide, road_error, landmarks
         "transect": campaign.get("transect"),
         "guide": guide,
         "roads": roads,
-        "road_extent": extent,
+        "road_extent": metadata.get("bbox"),
+        "road_release": metadata.get("release"),
         "road_error": road_error,
         "landmarks": layers,
         "missing_landmarks": missing,
@@ -145,20 +148,22 @@ def prediction_view(campaign, *, editable=False):
             if (active := campaign.get("active_station")) and len(offsets) == len(
                 campaign["relief"]
             ):
-                limits = ", ".join(
-                    f"{offset:+.2g} m ({kind})"
-                    if abs(offset) < 10
-                    else f"{offset:+.0f} m ({kind})"
-                    for offset, kind in placement_limits(
-                        offsets,
-                        origin=campaign.get("offset_reference", {}).get(
-                            "local_zero_m", 0
-                        ),
+                limits = placement_limits(
+                    offsets,
+                    origin=campaign.get("offset_reference", {}).get("local_zero_m", 0),
+                )
+                for offset, _ in limits:
+                    plot.axes[0].axvline(
+                        offset, linestyle=":", linewidth=1.1, color="#644858"
                     )
-                )
-                limits_note = (
-                    f" Nearest changes in contact sequence for {active} at {limits}."
-                )
+                if limits:
+                    labels = ", ".join(
+                        f"{offset:+.2g} m ({kind})"
+                        if abs(offset) < 10
+                        else f"{offset:+.0f} m ({kind})"
+                        for offset, kind in limits
+                    )
+                    limits_note = f" Dotted lines mark the nearest changes for {active}: {labels}."
             placement = io.BytesIO()
             plot.savefig(placement, format="png", dpi=125)
             image = base64.b64encode(placement.getvalue()).decode("ascii")
@@ -239,6 +244,14 @@ def prediction_view(campaign, *, editable=False):
         has_contact_coordinates="lunar_contact_latlon_deg" in campaign,
         comparison=comparison,
         sources=model_sources(campaign, table_sites),
+        receipt={
+            "inputs": {"event": editable_project(campaign)},
+            "ray_model": campaign["ray_model"],
+            "provenance": campaign["provenance"],
+        }
+        if campaign.get("provenance") and inputs.get("event")
+        else None,
+        receipt_name=project_stem(campaign) + "_prediction-inputs.json",
         elevation_credits=elevation_credits(campaign["stations"]),
     )
     return {

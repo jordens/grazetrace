@@ -3,6 +3,8 @@ const {
   paths,
   omitted,
   filename,
+  sha256,
+  edition,
   altitude,
   solutions,
   target: singleTarget,
@@ -18,7 +20,17 @@ const row = document.querySelector("#row"),
 const status = document.querySelector("output");
 const map = L.map("map");
 streetLayer(19).addTo(map);
+solutions.forEach(addSolution);
+catalogue.add(new Option("Look up a Gaia DR3 source…", "lookup"));
+function selectKnown(identifiers) {
+  const matches = solutions.filter(({ star }) =>
+    star.identifiers?.some((id) => identifiers.includes(id)),
+  );
+  catalogue.value = matches.length === 1 ? JSON.stringify(matches[0].star) : "";
+  document.querySelector("#gaia-choice").hidden = true;
+}
 if (!paths) {
+  selectKnown([target]);
   document.querySelector("#target").textContent = target;
   const points = [];
   for (const [lat, lon, utc] of rows) {
@@ -94,16 +106,16 @@ if (!paths) {
     form.hidden = !match;
     if (!match) return;
     const { path, stretch } = match;
-    selectedPath = path;
-    if (target !== path.target) {
-      catalogue.value = "";
+    if (selectedPath !== path) {
+      selectKnown(path.companion_note ? [] : path.identifiers);
       field("solution").value = "";
       field("gaia").value = "";
-      field("gaia-choice").hidden = true;
     }
+    selectedPath = path;
     target = path.target;
     position = stretch.position;
     field("target").textContent = target;
+    field("companion").textContent = path.companion_note ?? "";
     L.polyline(lines(path), { color: "#963c16", weight: 3 }).addTo(selection);
     L.circleMarker(position.slice(0, 2), { radius: 5, color: "#963c16" }).addTo(
       selection,
@@ -171,10 +183,12 @@ if (!paths) {
       );
     }
     field("coverage").textContent =
+      edition +
+      " · " +
       matches.length +
       " of " +
       paths.length +
-      " stellar paths · " +
+      " published stellar paths match · " +
       filename +
       (omitted.length ? " · Omitted: " + omitted.join(", ") : "");
     field("reset").hidden = !origin;
@@ -202,8 +216,6 @@ function addSolution({ title, star }) {
     ),
   );
 }
-solutions.forEach(addSolution);
-catalogue.add(new Option("Look up a Gaia DR3 source…", "lookup"));
 catalogue.onchange = () => {
   document.querySelector("#gaia-choice").hidden = catalogue.value !== "lookup";
 };
@@ -231,8 +243,12 @@ document.querySelector("form").onsubmit = async (e) => {
   const label = selectedPath
     ? target + " · " + selectedPath.limit + " limit"
     : target;
-  const published = { filename, target, nominal_msl_m: altitude };
+  const published = { filename, sha256, target, nominal_msl_m: altitude };
   if (selectedPath) {
+    published.edition = edition;
+    published.number = selectedPath.number;
+    if (selectedPath.companion_note)
+      published.companion_note = selectedPath.companion_note;
     published.limit = selectedPath.limit;
     published.magnitude = selectedPath.magnitude;
     published.date = selectedPath.date;

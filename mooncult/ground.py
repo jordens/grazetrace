@@ -56,7 +56,7 @@ def ground_sample(site, rasters):
         if left <= lon < right and bottom < lat <= top:
             sample = next(raster.sample([(lon, lat)], masked=True))[0]
             if not np.ma.is_masked(sample) and isfinite(sample):
-                return round(float(sample), 1), raster.tags().get("SOURCE", raster.name)
+                return round(float(sample), 1), raster.tags().get("SOURCE", Path(raster.name).name)
     return None
 
 

@@ -1,5 +1,6 @@
 """HTTP interface to a local Mooncult planning session."""
 
+import hashlib
 import json
 from contextlib import contextmanager
 from dataclasses import dataclass
@@ -140,8 +141,6 @@ def create_app(session, sources, desktop, dialogs, root):
     app = Flask(__name__)
     app.extensions["mooncult"] = Workbench(session, sources, desktop, dialogs, root)
     app.register_blueprint(routes)
-    # Published annual tables may exceed Werkzeug's default URL-encoded form limit.
-    app.config["MAX_FORM_MEMORY_SIZE"] = 4 * 2**20
     app.before_request(check_local_request)
     app.register_error_handler(400, request_error)
     app.register_error_handler(502, request_error)
@@ -361,12 +360,16 @@ def open_event(event, campaign=None):
     return render_editor(updated)
 
 
-def published_path(text, filename):
-    text = text.strip().replace("\r\n", "\n")
+def published_path(content, filename):
     with project_input():
+        text = content.decode("utf-8-sig").strip().replace("\r\n", "\n")
         if text.startswith("Grazing Occultations"):
             paths, omitted = annual_paths(text)
-            payload = {"paths": paths, "omitted": omitted}
+            payload = {
+                "paths": paths,
+                "omitted": omitted,
+                "edition": text.splitlines()[0],
+            }
         else:
             target, altitude, rows = read_path(text)
             payload = {"target": target, "altitude": altitude, "rows": rows}
@@ -375,7 +378,13 @@ def published_path(text, filename):
         if all(s["star"] != item.event["star"] for s in solutions):
             solutions.append({"title": item.event["title"], "star": item.event["star"]})
     return page(
-        "path.html", payload=dict(payload, filename=filename, solutions=solutions)
+        "path.html",
+        payload=dict(
+            payload,
+            filename=filename,
+            sha256=hashlib.sha256(content).hexdigest(),
+            solutions=solutions,
+        ),
     )
 
 
@@ -393,8 +402,8 @@ def open_native():
     source = Path(source_name)
     if source.suffix.lower() == ".txt":
         with project_input():
-            text = source.read_text(encoding="utf-8-sig")
-        return published_path(text, source.name)
+            content = source.read_bytes()
+        return published_path(content, source.name)
     g.binding = bench.desktop.source(source)
     with project_input():
         if is_project(source):
@@ -458,7 +467,10 @@ def plan():
         with project_input():
             return gaia_star(request.form["id"])
     if "path" in request.args:
-        return published_path(request.form["plan"], request.form["filename"])
+        upload = request.files.get("path_file")
+        if upload is None:
+            abort(400, description="Choose a published graze path file.")
+        return published_path(upload.read(), Path(upload.filename or "path.txt").name)
     if "open" in request.args and workbench().dialogs:
         return open_native()
     return edit()

@@ -4,7 +4,12 @@
   "reference": {"latitude": 52.32, "longitude": 13.16, "height": 80},
   "instrument_offset_m": 1.0,
   "star": {
+    "identifiers": ["SAO 138464"],
     "source": "Gaia DR3 3599492076508072704",
+    "provenance": {
+      "provider": "VizieR · Gaia DR3",
+      "url": "https://vizier.cfa.harvard.edu/viz-bin/asu-tsv?-source=I/355/gaiadr3&Source=3599492076508072704"
+    },
     "epoch_year": 2016.0,
     "ra_deg": 178.46677126497,
     "dec_deg": -3.77706044720,
@@ -17,7 +22,6 @@
   },
   "references": {
     "E. Riedel · VdS 2026 graze 9": "https://journal.sternfreunde.de/html/j99.html",
-    "SAO 138464 identification": "https://vizier.cfa.harvard.edu/viz-bin/asu-tsv?-source=I/131A/sao&SAO=138464",
-    "Gaia DR3 astrometry · VizieR": "https://vizier.cfa.harvard.edu/viz-bin/asu-tsv?-source=I/355/gaiadr3&Source=3599492076508072704"
+    "SAO 138464 identification": "https://vizier.cfa.harvard.edu/viz-bin/asu-tsv?-source=I/131A/sao&SAO=138464"
   }
 }

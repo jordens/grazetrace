@@ -3,7 +3,12 @@
   "epoch": "2026-12-21T22:50:00Z",
   "reference": {"latitude": 51.6714, "longitude": 13.4350, "height": 161.0},
   "star": {
+    "identifiers": ["ZC 536"],
     "source": "Gaia DR3 65287458566524928",
+    "provenance": {
+      "provider": "VizieR · Gaia DR3",
+      "url": "https://vizier.cfa.harvard.edu/viz-bin/asu-tsv?-source=I/355/gaiadr3&Source=65287458566524928"
+    },
     "epoch_year": 2016.0,
     "ra_deg": 56.20099235354,
     "dec_deg": 24.28926774501,
@@ -16,7 +21,6 @@
   },
   "references": {
     "Herald · XZ 4813 identification and V magnitude": "https://vizier.cfa.harvard.edu/viz-bin/asu-tsv?-source=I/291/xz80q&XZ=4813",
-    "Gaia DR3 astrometry · VizieR": "https://vizier.cfa.harvard.edu/viz-bin/asu-tsv?-source=I/355/gaiadr3&Source=65287458566524928",
     "Historical double-source occultation fit · prediction here uses one catalogue ray": "https://doi.org/10.1017/S1539299600000794"
   }
 }

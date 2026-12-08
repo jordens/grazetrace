@@ -2,6 +2,7 @@
 
 import csv
 import re
+from datetime import UTC, datetime
 from itertools import combinations
 from urllib.parse import urlencode
 from urllib.request import urlopen
@@ -41,6 +42,12 @@ def gaia_star(identifier):
         )
     return {
         "source": "Gaia DR3 " + source_id,
+        "provenance": {
+            "provider": "NASA/IPAC IRSA · Gaia DR3",
+            "url": url,
+            "retrieved_utc": datetime.now(UTC).isoformat(timespec="seconds"),
+            **({"assumed": ["rv_km_s"]} if not row["radial_velocity"] else {}),
+        },
         "epoch_year": float(row["ref_epoch"]),
         "ra_deg": float(row["ra"]),
         "dec_deg": float(row["dec"]),

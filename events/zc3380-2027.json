@@ -3,7 +3,12 @@
   "epoch": "2027-01-12T17:34:00Z",
   "reference": {"latitude": 53.07585, "longitude": 12.88882, "height": 116.3},
   "star": {
+    "identifiers": ["ZC 3380", "SAO 146451"],
     "source": "Gaia DR3 2635933029985529472",
+    "provenance": {
+      "provider": "VizieR · Gaia DR3",
+      "url": "https://vizier.cfa.harvard.edu/viz-bin/asu-tsv?-source=I/355/gaiadr3&Source=2635933029985529472"
+    },
     "epoch_year": 2016.0,
     "ra_deg": 345.38217425521,
     "dec_deg": -4.71142240462,
@@ -15,7 +20,6 @@
     "astrometry_correlations": [-0.3867, 0.2050, 0.6971, -0.5435, -0.4578, -0.4626, 0.2341, 0.0540, -0.2101, -0.4153]
   },
   "references": {
-    "Herald · XZ 31189 identification and V magnitude": "https://vizier.cfa.harvard.edu/viz-bin/asu-tsv?-source=I/291/xz80q&XZ=31189",
-    "Gaia DR3 astrometry": "https://vizier.cfa.harvard.edu/viz-bin/asu-tsv?-source=I/355/gaiadr3&Source=2635933029985529472"
+    "Herald · XZ 31189 identification and V magnitude": "https://vizier.cfa.harvard.edu/viz-bin/asu-tsv?-source=I/291/xz80q&XZ=31189"
   }
 }

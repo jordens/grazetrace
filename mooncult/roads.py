@@ -33,8 +33,8 @@ def read_road_features(road_file):
     return roads, sources
 
 
-def road_extent(path):
-    """Return the downloader's query limits. Whole segments can cross them."""
+def road_metadata(path):
+    """Public extract metadata. Whole road segments can cross the query bounds."""
     try:
         state = json.loads(path.with_suffix(path.suffix + ".state").read_bytes())
         box = state["bbox"]
@@ -42,10 +42,10 @@ def road_extent(path):
             -180 <= box["xmin"] < box["xmax"] <= 180
             and -90 <= box["ymin"] < box["ymax"] <= 90
         ):
-            return box
+            return {"bbox": box, "release": state.get("last_release")}
     except (OSError, ValueError, KeyError, TypeError):
         pass
-    return None
+    return {}
 
 
 def station_bounds(stations):
@@ -110,7 +110,7 @@ def station_roads(campaign, directory, *, download):
             or path.resolve().parent != directory.resolve()
         ):
             continue
-        box = road_extent(path)
+        box = road_metadata(path).get("bbox")
         if (
             box
             and box["xmin"] <= west
@@ -127,7 +127,7 @@ def station_roads(campaign, directory, *, download):
     with TemporaryDirectory(dir=directory, prefix=".mooncult-part-") as tmp:
         path = Path(tmp) / name
         download_vectors("segment", bounds, path)
-        if not path.is_file() or not road_extent(path):
+        if not path.is_file() or not road_metadata(path):
             raise ValueError("Overture returned no road extract for these stations.")
         target = directory / name
         state_file = path.with_suffix(".geojson.state")

@@ -4,7 +4,12 @@
   "reference": {"latitude": 52.40, "longitude": 13.51, "height": 85},
   "station_report": "Andersson, Blaschke, Zielke/Schölz and Guhl observed on the former border strip between Rudow and Schönefeld. The published profile omits individual station coordinates. The map origin is an approximate scouting position.",
   "star": {
+    "identifiers": ["SAO 79521"],
     "source": "Gaia DR3 868513756724899840",
+    "provenance": {
+      "provider": "VizieR · Gaia DR3",
+      "url": "https://vizier.cfa.harvard.edu/viz-bin/asu-tsv?-source=I/355/gaiadr3&Source=868513756724899840"
+    },
     "epoch_year": 2016.0,
     "ra_deg": 113.71068017694,
     "dec_deg": 24.95290453024,
@@ -19,7 +24,6 @@
     "Archenhold observers · expedition and measured limb profile": "https://www.astw.de/newsletter/nl_browser/newsletter_20260517.php",
     "Sōma · Andersson, Blaschke, Zielke/Schölz and Guhl station profiles": "https://mitsurusoma.higoyomi.com/files/sm260327al.png",
     "VdS · event prediction and magnitude": "https://sternfreunde.de/himmelsereignisse/",
-    "SIMBAD · SAO 79521 identification": "https://simbad.cds.unistra.fr/simbad/sim-id?Ident=SAO+79521",
-    "Gaia DR3 astrometry": "https://vizier.cfa.harvard.edu/viz-bin/asu-tsv?-source=I/355/gaiadr3&Source=868513756724899840"
+    "SIMBAD · SAO 79521 identification": "https://simbad.cds.unistra.fr/simbad/sim-id?Ident=SAO+79521"
   }
 }

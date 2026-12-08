@@ -1,6 +1,8 @@
 """Sample the local surface along the star's bearing at a station."""
 
+import hashlib
 from functools import lru_cache
+from pathlib import Path
 from warnings import warn
 
 import numpy as np
@@ -61,7 +63,11 @@ def sightline(coords, centre, half_window, star, surfaces):
             "distance": int(distance[j]),
             "margin": float(margin[i, j]),
             "point": [footprint.lat.deg[i, j], footprint.lon.deg[i, j]],
-            "source": surface.tags().get("SOURCE", surface.name),
+            "source": surface.tags().get("SOURCE", Path(surface.name).name),
+            "file": Path(surface.name).name,
+            "sample_sha256": hashlib.sha256(
+                heights.data.astype("<f8").tobytes()
+            ).hexdigest(),
         }
         break
     return result

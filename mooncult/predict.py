@@ -2,7 +2,7 @@
 
 import argparse
 import json
-from datetime import datetime, timedelta
+from datetime import UTC, datetime, timedelta
 from importlib.metadata import version
 from pathlib import Path
 
@@ -18,6 +18,7 @@ from .comparison import observed_profiles
 from .corridor import closest_approach, ground_point, mean_limit, planning_corridor
 from .crests import crest_raster
 from .fetch import (
+    FILES,
     KERNELS,
     astronomy_inputs,
     default_data_directory,
@@ -45,6 +46,7 @@ from .ground import (
 from .lighting import skyline_illumination
 from .lunar_map import lunar_map
 from .preparation import resolve_terrain
+from .provenance import prediction_software
 from .shadow import (
     clearance,
     depth_meridians,
@@ -383,6 +385,22 @@ def predict(
         "title": event["title"],
         "source": f"{terrain.description}.",
         "ray_model": "solar-midpoint-standard-air-v1",
+        "provenance": {
+            "computed_utc": datetime.now(UTC).isoformat(timespec="seconds"),
+            "software": prediction_software(),
+            "reference_files": {
+                Path(url).name: url
+                for url, expected in FILES.items()
+                if expected == terrain.checksums.get(Path(url).name)
+                or expected == event.get("astronomy_sha256", {}).get(Path(url).name)
+            },
+            **({"lunar_dem_parent": terrain.parent_url} if terrain.parent_url else {}),
+            **(
+                {"lunar_error_file": terrain.error_path.name}
+                if error_hash and not error_warning
+                else {}
+            ),
+        },
         "terrain_error_sha256": expected_error_hash,
         "epoch": anchor.utc.isot + "Z",
         "closest_approach": centre.utc.isot + "Z",

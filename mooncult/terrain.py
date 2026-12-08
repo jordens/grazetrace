@@ -71,6 +71,7 @@ def interpolate(a, b, c, d, u, v):
 
 class LolaTerrain:
     error_path = None
+    parent_url = None
 
     def display_radii(self, points):
         """Bilinear radii for the crest image; missing terrain appears as NaN."""
@@ -148,6 +149,8 @@ class PolarLola(LolaTerrain):
                 )
             t = source.transform
             adjusted = adjusted_product(source, self.pole)
+            if adjusted:
+                self.parent_url = POLAR_SOURCES[self.pole]
             if t.a == -t.e == 60 and adjusted:
                 product = POLAR_SOURCES[self.pole].rsplit("/", 1)[1]
                 companion = Path(path).with_suffix(".errors.tif")

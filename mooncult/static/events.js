@@ -18,7 +18,8 @@ picker.onchange = async () => {
     form.elements.filename.value = file.name;
     if (/^Grazing Occultations?\b/i.test(content.trimStart())) {
       form.action = "/plan?path";
-      form.elements.plan.value = content;
+      form.enctype = "multipart/form-data";
+      picker.name = "path_file";
       form.submit();
       return;
     }
@@ -50,6 +51,8 @@ picker.onchange = async () => {
 window.addEventListener("pageshow", () => {
   form.inert = false;
   form.action = "/plan";
+  picker.removeAttribute("name");
+  form.removeAttribute("enctype");
   form.elements.filename.value = "";
   picker.value = "";
   progress.textContent = "";

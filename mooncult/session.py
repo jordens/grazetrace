@@ -129,6 +129,7 @@ class PlanningSession:
         verify_astronomy(event, self.astronomy)
         with spice.KernelPool(self._kernels):
             name = resolve_terrain(self.data_directory, event)
+            event["astronomy_sha256"] = self.astronomy
             event["terrain"] = name
             terrain = self._lunar_terrain(name, event.get("terrain_sha256"))
             validate_instrument(event["reference"])
@@ -161,7 +162,6 @@ class PlanningSession:
                 **event,
                 "terrain_sha256": terrain.checksums,
                 "terrain_error_sha256": updated["terrain_error_sha256"],
-                "astronomy_sha256": self.astronomy,
                 "iers_data_version": version("astropy-iers-data"),
                 "timeline_epoch": updated["epoch"],
                 "sampling": settings,

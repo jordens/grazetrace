@@ -1,6 +1,7 @@
 """Desktop HTTP boundaries, exercised without a browser or astronomy data."""
 
 import unittest
+from io import BytesIO
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from types import SimpleNamespace
@@ -33,7 +34,7 @@ class DesktopRequests(unittest.TestCase):
             "/plan?path",
             base_url=LOCAL,
             headers={"Origin": LOCAL},
-            data={"plan": "not a published path", "filename": "path.txt"},
+            data={"path_file": (BytesIO(b"not a published path"), "path.txt")},
         )
         self.assertEqual(invalid.status_code, 400)
         self.assertEqual(invalid.mimetype, "text/plain")

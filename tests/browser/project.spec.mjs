@@ -1,5 +1,6 @@
 import { expect, test } from "@playwright/test";
 import { readFile } from "node:fs/promises";
+import { createHash } from "node:crypto";
 
 test.beforeEach(async ({ context, baseURL }) => {
   await context.route(/^https?:/, route => new URL(route.request().url()).origin === baseURL
@@ -21,17 +22,31 @@ test("download-only workbenches return the project to its owner", async ({ page 
 test("an uploaded annual table scouts across midnight and the date line", async ({ page }) => {
   const table = `Grazing Occultations Jan. 01 - Dec. 31, 2019
 # 1: DEC. 31, 2019  STAR:    MOON: 30% SUNLIT, WAXING
- SOUTHERN LIMIT GRAZE   SAO 123, MAG. 5.6
+ SOUTHERN LIMIT GRAZE   SAO 138464, MAG. 5.6
 EAST LONG.  NORTH LAT. UNIVERS.TIME
  179 30 0   -15 0 0   23 59 59   20 180 1.7 -11 170 12DA
 -179 30 0   -15 0 0    0  0  3   40 181 1.8 -12 171 13DA`;
   await page.goto("/");
+  const companion = table.slice(table.indexOf("# 1:")).replace("# 1:", "# 2:")
+    .replace("EAST LONG.", "STAR IS DOUBLE\nEAST LONG.");
+  const bytes = Buffer.from("\ufeff" + (table + "\n" + companion).replaceAll("\n", "\r\n"));
   await page.getByLabel("Open a project or published prediction").setInputFiles({
-    name:"archive.txt", mimeType:"text/plain", buffer:Buffer.from(table),
+    name:"archive.txt", mimeType:"text/plain", buffer:bytes,
   });
   await page.getByLabel("Min. Moon altitude").fill("35");
   await page.getByLabel("Min. Moon altitude").press("Tab");
   await expect(page.locator("#position")).toContainText("2020-01-01 00:00:02 UTC · -15.000°, -179.750°");
+  await expect(page.locator("#catalogue option:checked")).toContainText("Gaia DR3 3599492076508072704");
+  await page.locator("#events").selectOption({index:1});
+  await expect(page.locator("#catalogue")).toHaveValue("");
+  await expect(page.locator("#companion")).toContainText("STAR IS DOUBLE");
+  await page.locator("#events").selectOption({index:0});
+  await page.route("**/plan", route => route.fulfill({ contentType:"text/plain", body:"ok" }));
+  const submitted = page.waitForRequest(r => r.method() === "POST" && new URL(r.url()).pathname === "/plan");
+  await page.getByRole("button", {name:"Scout this stretch"}).click();
+  const project = JSON.parse(new URLSearchParams((await submitted).postData()).get("plan"));
+  expect(project.published_path.sha256).toBe(createHash("sha256").update(bytes).digest("hex"));
+  expect(project.published_path.number).toBe(1);
 });
 
 test("a stale scout recovers the array size after the latest edit", async ({ page, context, baseURL }) => {

@@ -61,7 +61,13 @@ def model_sources(campaign, predicted):
                 f" Propagated catalogue 1σ reaches {max(cut['sigma_m']):.2g} m across the cut "
                 f"and {1000 * cut['max_along_seconds']:.2g} ms along it."
             )
-        rows.append(ModelNote("Star", text))
+        origin = event.get("star", {}).get("provenance", {})
+        links = ()
+        if str(origin.get("url", "")).startswith(("https://", "http://")):
+            links = ((origin.get("provider", "Catalogue record"), origin["url"]),)
+        if "rv_km_s" in origin.get("assumed", []):
+            text += " Adopted radial velocity 0 km/s (unavailable in catalogue)."
+        rows.append(ModelNote("Star", text, links))
     if orientation := campaign.get("earth_orientation"):
         text = (
             "IAU precession–nutation with Earth rotation and polar motion from "
@@ -214,7 +220,12 @@ def model_sources(campaign, predicted):
     if links:
         rows.append(ModelNote("Event references", "", tuple(links)))
     if path := event.get("published_path"):
-        rows.append(ModelNote("Published path", str(path["filename"])))
+        label = str(path["filename"])
+        if "number" in path:
+            label += f" · entry {path['number']}"
+        if path.get("companion_note"):
+            label += f". Published component information: {path['companion_note']}"
+        rows.append(ModelNote("Published path", label))
     return rows
 
 

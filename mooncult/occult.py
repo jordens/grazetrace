@@ -116,6 +116,13 @@ def annual_paths(text):
         events.append(
             {
                 "target": target,
+                "number": int(event_id),
+                "identifiers": list(dict.fromkeys(" ".join(i.split()) for i in ids)),
+                "companion_note": " ".join(
+                    line.strip()
+                    for line in header.splitlines()
+                    if line.strip().startswith(("STAR IS ", "STAR-CODE "))
+                ),
                 "limit": limit,
                 "date": start.date().isoformat(),
                 "magnitude": mag,

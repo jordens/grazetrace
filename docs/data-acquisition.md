@@ -8,6 +8,14 @@ Use the station HTML to observe, the project JSON to resume planning, and the sc
 | Local scouting overrides | A project’s optional `scouting` object can name a preferred road extract, ground or surface survey, or imagery service. For example, `{"scouting":{"ground":"survey-ground.tif"}}` selects a survey in the data directory. A startup file can also take these settings from an adjacent `<stem>.scouting.json`. Field exports automatically select roads covering the stations. |
 | Field sheet HTML | One file contains the map engine, available road extract, project, station coordinates, figures, timings and source notices. Open it from disk for offline viewing. **Save project** recovers the editable inputs. |
 
+### Tracing an issued prediction
+
+The project stores small scientific values at their point of use. `star` carries the adopted position, motion and covariance. Its optional `identifiers` are catalogue aliases for the same source. `star.provenance` travels with that solution when another event uses it. A Gaia lookup records the query URL, retrieval UTC and any assumed radial velocity. `published_path` identifies the original table by filename and SHA-256 of its bytes; annual imports also carry the edition, entry number and published companion note. Keep the original table to inspect the publication. The selected UTC and geographic seed are sufficient to rerun the local calculation.
+
+In the station report, **Model and accuracy → Download prediction inputs and software record** gives the issued array, the ray model and the calculation date. The record includes numerical software versions, a code fingerprint, and known source URLs for the reference files and lunar DEM.
+
+For historical replay, archive the scientific files named in the project (terrain crop, optional error grid, kernels and IERS data) with the software build. Their digests verify recovered copies if a provider moves or revises a file. The saved aperture coordinates suffice to repeat the contact calculation. Keep the original Earth survey and geoid to repeat a height lookup. The obstruction check fingerprints the sampled surface heights along its three sightlines. The field sheet preserves the map geometry used for scouting and its source credits.
+
 ## File placement and cleanup
 
 The browser, predictor and offline preparation command read the same editable event. A prediction JSON carries that event in `inputs.event`. An explicit raster name selects that file; a saved digest verifies its identity. For an automatic selection, scouting supplies the highlighted stretch and planning duration. A recording replay supplies its instrument positions and actual recording windows. Each produces lunar meridians for the same coverage calculation. The archive's contact labels and quality flags belong to the comparison.
