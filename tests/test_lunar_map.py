@@ -2,7 +2,7 @@ import unittest
 
 import numpy as np
 
-from mooncult.lunar_map import exterior_hits
+from mooncult.lunar_map import surface_crossings
 from mooncult.profile import depth_colormap
 
 
@@ -16,10 +16,11 @@ class LunarMap(unittest.TestCase):
 
         impact = 995
         beta = np.arccos(impact / 1000)
-        hits = exterior_hits(
+        enters, leaves, missing = surface_crossings(
             Sphere(), np.eye(3)[0], np.eye(3)[1], impact, np.linspace(-0.2, 0.2, 1001)
         )
-        np.testing.assert_allclose(hits, [-beta, beta], atol=1e-6)
+        np.testing.assert_allclose([enters, leaves], [[-beta], [beta]], atol=1e-6)
+        self.assertFalse(missing)
 
     def test_separate_ridges_and_missing_starward_data(self):
         class TwoRidges:
@@ -32,7 +33,7 @@ class LunarMap(unittest.TestCase):
                 relief = 0.02 - abs(abs(beta) - 0.08)
                 radius = (1000 + relief) / np.cos(beta)
                 if self.missing:
-                    radius[beta > 0.12] = np.nan
+                    radius[beta > 0.09] = np.nan
                 return radius
 
         terrain = TwoRidges()
@@ -43,9 +44,15 @@ class LunarMap(unittest.TestCase):
             1000,
             np.linspace(-0.15, 0.15, 301),
         )
-        np.testing.assert_allclose(exterior_hits(*args), [-0.10, 0.10], atol=1e-8)
+        enters, leaves, missing = surface_crossings(*args)
+        np.testing.assert_allclose(enters, [-0.10, 0.06], atol=1e-8)
+        np.testing.assert_allclose(leaves, [-0.06, 0.10], atol=1e-8)
+        self.assertFalse(missing)
         terrain.missing = True
-        np.testing.assert_allclose(exterior_hits(*args), [-0.10, np.nan], atol=1e-8)
+        enters, leaves, missing = surface_crossings(*args)
+        np.testing.assert_allclose(enters, [-0.10, 0.06], atol=1e-8)
+        np.testing.assert_allclose(leaves, [-0.06], atol=1e-8)
+        self.assertTrue(missing)
 
     def test_depth_luminance_and_endpoints(self):
         palette = depth_colormap()

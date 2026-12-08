@@ -241,7 +241,6 @@ def prediction_view(campaign, *, editable=False):
         terrain_image=locator,
         terrain_clock=terrain_clock,
         rings=rings,
-        has_contact_coordinates="lunar_contact_latlon_deg" in campaign,
         comparison=comparison,
         sources=model_sources(campaign, table_sites),
         receipt={

@@ -1,4 +1,4 @@
-"""Body-fixed terrain and exterior portions of one station's swept stellar ray."""
+"""Body-fixed terrain and surface crossings of one station's swept stellar ray."""
 
 import base64
 import io
@@ -12,14 +12,13 @@ from scipy.interpolate import make_interp_spline
 
 from .figures import mark_extremum, report_figure
 from .geometry import REFERENCE_KM, shadow_track, unit
-from .lighting import front_surface_angles
 from .shadow import depth_meridians
 
 HIT_SPACING_M = 60.0
 
 
-def exterior_hits(terrain, radial, ray, impact, angle):
-    """Earthward and starward surface angles; gaps stay NaN on each affected side."""
+def surface_crossings(terrain, radial, ray, impact, angle):
+    """Angles entering and leaving solid terrain in order of increasing depth."""
     cosine = np.cos(angle)
     points = radial * cosine[:, None] + ray * np.sin(angle)[:, None]
     height = terrain.display_radii(points) * cosine - impact
@@ -33,12 +32,16 @@ def exterior_hits(terrain, radial, ray, impact, angle):
             angle = np.insert(angle, i, beta)
             height = np.insert(height, i, rho - impact)
     upper = terrain.outer_radius * np.cos(angle) - impact
-    return [
-        front_surface_angles(
-            height[order], angle[order], upper[order], np.array([0.0])
-        )[0][0]
-        for order in (slice(None), slice(None, None, -1))
-    ]
+    known = np.isfinite(height)
+    inside = height >= 0
+    left = np.flatnonzero(known[:-1] & known[1:] & (inside[:-1] != inside[1:]))
+    fraction = height[left] / (height[left] - height[left + 1])
+    crossings = angle[left] + fraction * (angle[left + 1] - angle[left])
+    return (
+        crossings[~inside[left]],
+        crossings[inside[left]],
+        np.any(~known & (upper >= 0)),
+    )
 
 
 def lunar_map(
@@ -133,27 +136,31 @@ def lunar_map(
     angles = np.linspace(
         -band, band, 2 * int(np.ceil(band * terrain.outer_radius / HIT_SPACING_M)) + 1
     )
-    # One projected stroke per side per dark time cell. NaN leaves an unresolved hit open.
-    hit_strokes = np.full((2, len(edges), 2, 2), np.nan)
+    earthward, starward = [], []
     frame = [
         project(i, 0)
         for i in np.searchsorted(times, np.r_[-half_window, ticks, half_window])
     ]
     frame.extend((crest_xy.min(axis=0), crest_xy.max(axis=0)))
     incomplete = False
-    for cell, ((a, b), t) in enumerate(zip(edges, midpoints)):
+    for (a, b), t in zip(edges, midpoints):
         i = np.searchsorted(times, t)
         lo, hi = np.searchsorted(times, [a, b])
-        hits = exterior_hits(terrain, radial[i], rays[i], impact[i], angles)
-        incomplete |= not np.all(np.isfinite(hits))
-        for side, hit in enumerate(hits):
-            if np.isfinite(hit):
-                frame.append(project(i, hit))
-                hit_strokes[side, cell] = project(lo, hit), project(hi, hit)
+        enters, leaves, missing = surface_crossings(
+            terrain, radial[i], rays[i], impact[i], angles
+        )
+        incomplete |= missing or not (enters.size or leaves.size)
+        for hits, strokes in ((enters, earthward), (leaves, starward)):
+            weights = np.column_stack((np.cos(hits), np.sin(hits)))
+            segments = np.stack(
+                (weights @ projected_meridians[lo], weights @ projected_meridians[hi]),
+                axis=1,
+            )
+            strokes.extend(segments)
+            frame.extend(segments.reshape(-1, 2))
     markers = {"D": [], "R": []}
     contact_points = {}
     contact_latlon = {}
-    contact_at = {}
     if contacts:
         indices = np.searchsorted(times, [t for _, t, _ in contacts])
         depth = np.empty(len(indices))
@@ -164,7 +171,6 @@ def lunar_map(
             contact_latlon[key] = np.degrees(
                 [np.arctan2(q[2], np.hypot(q[0], q[1])), np.arctan2(q[1], q[0])]
             ).tolist()
-            contact_at[t] = point
             contact_points[key] = point
             frame.append(point)
             markers[label].append(point)
@@ -203,12 +209,13 @@ def lunar_map(
         )
         ax.clabel(contours, fmt="%g", fontsize=8, colors="#626262")
 
-    def trace(strokes, joins, color, label, width):
-        ax.add_collection(
-            LineCollection(
-                joins, colors=color, linewidths=0.7, linestyles=(0, (3, 3)), zorder=2.5
-            )
-        )
+    for strokes, color, label, width in (
+        (earthward, "#2065ad", "Earthward edge", 1.4),
+        (starward, "#bf3530", "Starward edge", 1.4),
+        (np.stack((starts, ends), axis=1), "#222222", "Skyline crest", 0.9),
+    ):
+        if not len(strokes):
+            continue
         ax.add_collection(
             LineCollection(
                 strokes,
@@ -220,29 +227,6 @@ def lunar_map(
             )
         )
 
-    for strokes, color, label in zip(
-        hit_strokes, ("#2065ad", "#bf3530"), ("Earthward hit", "Starward hit")
-    ):
-        if not np.isfinite(strokes).any():
-            continue
-        joins = [
-            (strokes[i, 1], strokes[i + 1, 0])
-            for i in range(len(edges) - 1)
-            if edges[i][1] == edges[i + 1][0]
-        ]
-        for (a, b), (first, last) in zip(edges, strokes):
-            if a in contact_at:
-                joins.append((contact_at[a], first))
-            if b in contact_at:
-                joins.append((last, contact_at[b]))
-        trace(strokes, joins, color, label, 1.4)
-    trace(
-        np.stack((starts, ends), axis=1),
-        np.stack((ends[:-1], starts[1:]), axis=1),
-        "#222222",
-        "Skyline crest",
-        0.9,
-    )
     if len(gaps):
         mark_extremum(ax, *crest_xy[gaps].T, "clearance")
     for label, marker in (("D", "v"), ("R", "^")):
@@ -283,7 +267,7 @@ def lunar_map(
     ax.legend(loc="upper center", bbox_to_anchor=(0.5, -0.10), ncols=4, frameon=False)
     if incomplete:
         fig.supxlabel(
-            "Gaps in hit lines within dark intervals indicate unresolved terrain.",
+            "Some terrain crossings are unresolved.",
             fontsize=8,
         )
     output = io.BytesIO()

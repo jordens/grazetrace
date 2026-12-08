@@ -48,6 +48,6 @@ Cloud prevented a recording at the New Mexico Highway 1 site. GRAZPREP predicted
 
 ## Other archived records
 
-Rudow–Schönefeld has four published station profiles. The event file gives an approximate scouting origin. Individual aperture coordinates, heights and contact UTCs are absent from the published profiles. [Event and expedition sources](../events/sao79521-2026.json)
+Rudow–Schönefeld has four published station tracks on common lunar axis-angle and height axes. Sôma applied a +0.040 arcsec height shift (about 75 m at mean lunar distance). The plot supports a comparison of relative contact patterns. An absolute timing benchmark requires the individual aperture coordinates, heights and contact UTCs. The event file supplies an approximate scouting origin. [Published reduction](https://mitsurusoma.higoyomi.com/files/sm260327al.png) · [Event and expedition sources](../events/sao79521-2026.json)
 
 The Saugerties Aldebaran extract preserves three sites. The absolute UTC source for the two video stations is uncertain, and the resolved stellar disk matters for their gradual contacts. [Archive rows](saugerties-2017.csv) · [Field report](https://capitalastronomers.org/SD_year/2017/StarDust_2017_04.pdf#page=4)
