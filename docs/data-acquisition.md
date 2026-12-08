@@ -10,11 +10,13 @@ Use the station HTML to observe, the project JSON to resume planning, and the sc
 
 ### Tracing an issued prediction
 
-The project stores small scientific values at their point of use. `star` carries the adopted position, motion and covariance. Its optional `identifiers` are catalogue aliases for the same source. `star.provenance` travels with that solution when another event uses it. A Gaia lookup records the query URL, retrieval UTC and any assumed radial velocity. `published_path` identifies the original table by filename and SHA-256 of its bytes; annual imports also carry the edition, entry number and published companion note. Keep the original table to inspect the publication. The selected UTC and geographic seed are sufficient to rerun the local calculation.
+The project carries the adopted stellar solution with its catalogue source. For a published path it also identifies the original file by its SHA-256 digest and, for an annual table, the selected entry. Keep the original table if you want to check the published path.
 
 In the station report, **Model and accuracy → Download prediction inputs and software record** gives the issued array, the ray model and the calculation date. The record includes numerical software versions, a code fingerprint, and known source URLs for the reference files and lunar DEM.
 
 For historical replay, archive the scientific files named in the project (terrain crop, optional error grid, kernels and IERS data) with the software build. Their digests verify recovered copies if a provider moves or revises a file. The saved aperture coordinates suffice to repeat the contact calculation. Keep the original Earth survey and geoid to repeat a height lookup. The obstruction check fingerprints the sampled surface heights along its three sightlines. The field sheet preserves the map geometry used for scouting and its source credits.
+
+To adopt updated astronomical inputs, choose **Recalculate with installed astronomy** and save the resulting project.
 
 ## File placement and cleanup
 
@@ -54,11 +56,3 @@ A height lookup uses the local bare-ground survey where available. Elsewhere it 
 The table rounds degrees to five decimal places. Half a unit is about 0.56 m in latitude and 0.56 cos(latitude) m in longitude. This is display rounding. Survey accuracy depends on how the instrument position was obtained.
 
 Stellarium Web receives the ellipsoidal height used for the prediction. Where a local ground model covers the pin, PeakFinder receives the instrument offset above that ground in whole metres. KML records the ellipsoidal height and its source in the pin description and places the pin at the derived offset relative to the viewer's terrain if available. A pin labelled **event reference** uses the event author's fallback height. A saved numeric height is reused on reopening. Moving the pin resamples local ground. A scouting configuration can give an ordered list of ground rasters to cover separate parts of an array. [Stellarium observer height](https://github.com/Stellarium/stellarium-web-engine/blob/master/src/observer.h) · [KML altitude modes](https://developers.google.com/kml/documentation/altitudemode)
-
-## Transfer a plan
-
-Give field observers the HTML for their station. For exact replay, transfer the saved project and its fingerprinted scientific files, including matching IERS data. If the astronomical inputs have changed, **Recalculate with installed astronomy** adopts the verified reference kernels and installed Earth-orientation tables. Save the project to record that choice. To move pins, also supply the local surveys used for station height and obstruction checks.
-
-## Published predictions
-
-Open the publisher’s text file to browse its paths. The selected file determines the year and coverage. **Scout this stretch** prepares astronomy inputs. **Plan here** prepares lunar terrain.

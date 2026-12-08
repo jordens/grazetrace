@@ -7,18 +7,16 @@
   <main>
     <h1>Plan a graze</h1>
     <p><a href="/new">New project</a></p>
-    <form action="/plan" method="post" data-open-plan>
+    <form action="/plan?import" method="post" enctype="multipart/form-data">
       {% if native %}
-        <button formaction="/plan?open">Open event or project…</button>
-      {% endif %}
-      <div id="upload"{% if native %} hidden{% endif %}>
+        <button formaction="/plan?open" name="open" value="1">Open event or project…</button>
+      {% else %}
         <label for="event-file">Open a project or published prediction</label>
         <input id="event-file"
                type="file"
+               name="file"
                accept=".json,.txt,application/json,text/plain">
-        <input type="hidden" name="plan">
-        <input type="hidden" name="filename">
-      </div>
+      {% endif %}
       <small>Mooncult JSON · Occult path or RASC annual graze table (.txt) · <a href="https://occultations.org/observing/occultation-predictions/">IOTA prediction sources ↗</a></small>
     </form>
     <output class="progress" aria-live="polite"></output>

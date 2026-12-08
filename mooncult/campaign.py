@@ -6,7 +6,12 @@ import math
 
 def event_definition(document):
     """The editable input of an event, station plan or prepared prediction."""
-    return document["inputs"]["event"] if "inputs" in document else document
+    if isinstance(document, dict) and "inputs" in document:
+        inputs = document["inputs"]
+        document = inputs.get("event") if isinstance(inputs, dict) else None
+    if isinstance(document, dict):
+        return document
+    raise ValueError("Choose a Mooncult event, project or prediction JSON.")
 
 
 def editable_project(document):
@@ -49,7 +54,7 @@ def sampling_settings(event, **overrides):
 
 
 def load_campaign(path):
-    document = json.loads(path.read_text(encoding="utf-8"))
+    document = json.loads(path.read_bytes())
     plan = event_definition(document)
     sidecar = path.with_suffix(".scouting.json")
     if "scouting" not in plan and sidecar.is_file():

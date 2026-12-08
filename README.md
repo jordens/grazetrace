@@ -39,11 +39,12 @@ The desktop file chooser saves work on `event.json` beside it as `event.project.
 
 ## Prepare your own event
 
-For a known graze, choose **New project**. Enter the approximate UTC and a position near the limit you intend to scout. Select a loaded target or enter an exact Gaia DR3 source ID. The lookup retrieves epoch, position, space motion and covariance once. The saved project carries the solution. A missing radial velocity is modelled as zero. [Gaia DR3 catalogue fields](https://irsa.ipac.caltech.edu/data/Gaia/dr3/gaia_dr3_source_colDescriptions.html)
+Choose **New project** if you know the approximate UTC, a position near the graze limit and the target. Select a loaded target or enter its Gaia DR3 source ID.
 
-Open a published RASC annual graze table to browse the events in that edition. Click a search centre on the map, set the travel radius and visibility cuts, then select an event. A single-event Occult text file opens at its published path. To scout either prediction, choose the target and component from a loaded event, enter its Gaia DR3 source ID, or load its Mooncult JSON. [IOTA prediction sources](https://occultations.org/observing/occultation-predictions/) · [Example annual table](https://occultations.org/publications/rasc/2026/nam26grz.htm) · [Single-event Spica path](https://occultations.org/publications/rasc/2024/20241127SpicaSlimit.txt) · [Spica catalogue solution](benchmarks/spica-2024.json)
+Otherwise open a file:
 
-To supply an existing project, open its JSON. A project with stations opens in the editor; an event without stations opens in the scout.
+- **Mooncult JSON** opens the scout or, if stations are present, the station planner. A saved prediction reopens at its issued station positions.
+- **Published text (.txt)** opens the Occult path or RASC annual event browser. Choose a stretch and confirm the stellar solution. Published multiple-star notes help identify which component to use. [Example annual table](https://occultations.org/publications/rasc/2026/nam26grz.htm) · [Single-event Spica path](https://occultations.org/publications/rasc/2024/20241127SpicaSlimit.txt) · [Spica catalogue solution](benchmarks/spica-2024.json)
 
 ### Preparing lunar terrain offline
 

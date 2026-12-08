@@ -7,7 +7,7 @@ from astropy.time import Time
 from rasterio.coords import BoundingBox
 from rasterio.windows import from_bounds
 
-from .campaign import event_definition, load_campaign, sampling_settings
+from .campaign import editable_project, load_campaign, sampling_settings
 from .corridor import closest_approach, mean_limit, smooth_track
 from .fetch import KERNELS, astronomy_inputs, digest, fetch, verify_astronomy
 from .geometry import (
@@ -219,7 +219,7 @@ def prepare_event(directory, path, *, height_errors=False):
     import spiceypy as spice
     from astropy.utils import iers
 
-    event = event_definition(load_campaign(path))
+    event = editable_project(load_campaign(path))
     verify_astronomy(event, astronomy_inputs(directory))
     with (
         iers.conf.set_temp("auto_download", False),

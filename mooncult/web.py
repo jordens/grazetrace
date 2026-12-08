@@ -22,7 +22,7 @@ from flask import (
     url_for,
 )
 
-from .campaign import editable_project, event_definition, load_campaign
+from .campaign import editable_project, load_campaign
 from .catalogue import gaia_star
 from .fetch import KERNELS, AstronomyChanged
 from .ground import instrument_offset
@@ -70,12 +70,14 @@ class Workbench:
             if path.stem in self.events:
                 raise ValueError("campaign filenames must have distinct stems")
             document = load_campaign(path)
-            event = event_definition(document)
+            event = editable_project(document)
             binding = None
             if desktop and sources:
                 binding = desktop.source(path.resolve())
             self.events[path.stem] = LoadedEvent(
-                event, document if "inputs" in document else None, binding
+                event,
+                document if "inputs" in document and "stations" in document else None,
+                binding,
             )
             for export in (
                 path,
@@ -163,7 +165,9 @@ def check_local_request():
         if request.headers.get("Origin") not in {f"http://{host}" for host in hosts}:
             abort(403)
         limit = (
-            4 * 2**20 if request.path == "/plan" and "path" in request.args else 65536
+            64 * 2**20
+            if request.path == "/plan" and "import" in request.args
+            else 65536
         )
         if not 0 < (request.content_length or 0) <= limit:
             abort(413)
@@ -328,11 +332,7 @@ def loaded_event(name):
         return scout(loaded.event)
     if loaded.editor_html is None:
         with project_input():
-            g.event = (
-                editable_project(loaded.prediction)
-                if loaded.prediction
-                else loaded.event
-            )
+            g.event = loaded.event
             campaign = bench.session.predict(loaded.prediction, g.event)
         loaded.editor_html = render_editor(campaign)
     return loaded.editor_html
@@ -349,10 +349,15 @@ def project(key):
     return open_event(event)
 
 
-def open_event(event, campaign=None):
+def open_event(document, campaign=None):
+    with project_input():
+        event = editable_project(document)
+        missing = [
+            key for key in ("title", "epoch", "reference", "star") if key not in event
+        ]
+        if missing:
+            raise ValueError("Missing Mooncult project fields: " + ", ".join(missing))
     g.event = event
-    if not isinstance(event, dict):
-        abort(400, description="Expected a Mooncult event or station project.")
     if "scout" in request.args or "stations" not in event:
         return scout(event)
     with project_input():
@@ -409,7 +414,7 @@ def open_native():
         if is_project(source):
             event, g.binding = bench.desktop.open(g.binding["key"])
         else:
-            event = editable_project(load_campaign(source))
+            event = load_campaign(source)
     bench.desktop.directories.add(source.parent)
     return open_event(event)
 
@@ -466,11 +471,18 @@ def plan():
     if "star" in request.args:
         with project_input():
             return gaia_star(request.form["id"])
-    if "path" in request.args:
-        upload = request.files.get("path_file")
-        if upload is None:
-            abort(400, description="Choose a published graze path file.")
-        return published_path(upload.read(), Path(upload.filename or "path.txt").name)
+    if "import" in request.args:
+        upload = request.files.get("file")
+        if not upload:
+            abort(
+                400, description="Choose a Mooncult JSON or published path text file."
+            )
+        name = Path(upload.filename).name
+        if Path(name).suffix.lower() == ".txt":
+            return published_path(upload.read(), name)
+        with project_input():
+            event = json.load(upload)
+        return open_event(event)
     if "open" in request.args and workbench().dialogs:
         return open_native()
     return edit()
@@ -505,8 +517,10 @@ def edit(campaign=None):
             g.binding = json.loads(form["desktop"])
             if not isinstance(g.binding, dict):
                 abort(400, description="Expected a desktop project binding.")
-        event = event_definition(json.loads(form["plan"]))
+        event = json.loads(form["plan"])
     if "selected" in request.args:
+        with project_input():
+            event = editable_project(event)
         g.event = event
         model = form["model"]
         try:

@@ -31,10 +31,10 @@ class DesktopRequests(unittest.TestCase):
         app = create_app(SimpleNamespace(data_directory=ROOT), [], None, None, ROOT)
         client = app.test_client()
         invalid = client.post(
-            "/plan?path",
+            "/plan?import",
             base_url=LOCAL,
             headers={"Origin": LOCAL},
-            data={"path_file": (BytesIO(b"not a published path"), "path.txt")},
+            data={"file": (BytesIO(b"not a published path"), "path.txt")},
         )
         self.assertEqual(invalid.status_code, 400)
         self.assertEqual(invalid.mimetype, "text/plain")

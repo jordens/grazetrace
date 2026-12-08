@@ -13,7 +13,7 @@ from astropy.time import Time
 from astropy.utils import iers
 
 from .astrometry import contact_modes, cut_errors, stellar_cut
-from .campaign import event_definition, load_campaign, sampling_settings
+from .campaign import editable_project, load_campaign, sampling_settings
 from .comparison import observed_profiles
 from .corridor import closest_approach, ground_point, mean_limit, planning_corridor
 from .crests import crest_raster
@@ -497,7 +497,7 @@ def main():
     )
     args = parser.parse_args()
     args.data = args.data or default_data_directory()
-    event = event_definition(load_campaign(args.event))
+    event = editable_project(load_campaign(args.event))
     event["instrument_offset_m"] = instrument_offset(event)
     checksums = astronomy_inputs(args.data)
     verify_astronomy(event, checksums)
