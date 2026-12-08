@@ -43,6 +43,7 @@ def observed_profiles(observations, star, terrain, step, pressure_scale=1.0):
             reports.append(
                 {
                     "observer": record["observer"],
+                    **({"method": record["method"]} if record.get("method") else {}),
                     "indices": indices.tolist(),
                 }
             )
@@ -66,14 +67,20 @@ def comparison_figure(profiles):
         edge = np.asarray(profile["edge_m"])
         records = profile["records"]
         shared_site = len(records) > 1
-        label = profile["site"] if shared_site else records[0]["observer"]
-        (curve,) = limb.plot(angle, edge, linewidth=1, label=label)
+        (curve,) = limb.plot(
+            angle, edge, linewidth=1, label=profile["site"] if shared_site else None
+        )
         colour = curve.get_color()
         ray = profile.get("ray_m")
         if ray is not None:
             ray = np.asarray(ray)
             limb.plot(angle, ray, "--", linewidth=1.2, color=colour)
         for record in records:
+            label = record["observer"]
+            if record.get("method"):
+                label += " · " + record["method"]
+            if not shared_site:
+                curve.set_label(label)
             indices = np.asarray(record["indices"])
             # Earlier predictions saved ray heights only at reported contacts.
             height = ray[indices] if ray is not None else np.asarray(record["height_m"])
@@ -88,7 +95,7 @@ def comparison_figure(profiles):
                     marker,
                     fillstyle="none",
                     color=marker_colour,
-                    label=record["observer"] if shared_site and side == 0 else None,
+                    label=label if shared_site and side == 0 else None,
                     zorder=3,
                 )
                 marker_colour = points.get_color()

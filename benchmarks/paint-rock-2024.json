@@ -12,7 +12,7 @@
     {
       "latitude": 31.49531, "longitude": -99.91815, "height": 474.83,
       "epoch": "2024-11-27T10:56:00Z",
-      "records": [{"observer": "Dunham1", "dark": [
+      "records": [{"observer": "Dunham1", "method": "video", "dark": [
         [-88.6961, -87.1645], [-85.9780, -62.3632], [9.5055, 60.0714],
         [77.2212, 87.2838], [87.6316, 108.3268]
       ]}]
@@ -20,7 +20,7 @@
     {
       "latitude": 31.49570, "longitude": -99.91792, "height": 474.23,
       "epoch": "2024-11-27T10:56:00Z",
-      "records": [{"observer": "Dunham2", "dark": [
+      "records": [{"observer": "Dunham2", "method": "video", "dark": [
         [-88.8220, -86.7319], [-86.0299, -61.9887], [9.2413, 60.2204],
         [76.7772, 108.2962]
       ]}]

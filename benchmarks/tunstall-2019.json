@@ -10,9 +10,9 @@
     "latitude": 52.112839, "longitude": 1.532450, "height": 55,
     "epoch": "2019-03-26T03:30:00Z",
     "records": [
-      {"observer": "James Appleton", "dark": [[-46, -12], [14, 108]]},
-      {"observer": "Andy Gibbs", "dark": [[-46, -10], [15, 109]]},
-      {"observer": "Alan Smith", "dark": [[-46, -11], [14.5, 108]]}
+      {"observer": "James Appleton", "method": "video", "dark": [[-46, -12], [14, 108]]},
+      {"observer": "Andy Gibbs", "method": "visual, voice recording", "dark": [[-46, -10], [15, 109]]},
+      {"observer": "Alan Smith", "method": "visual, voice recording", "dark": [[-46, -11], [14.5, 108]]}
     ]
   }],
   "sampling": {"half_window": 180},
