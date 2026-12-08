@@ -7,7 +7,6 @@
     "height": 80
   },
   "instrument_offset_m": 1,
-  "pressure_scatter_hpa": 12,
   "star": {
     "source": "Gaia DR3 3599492076508072704",
     "epoch_year": 2016,
@@ -38,7 +37,6 @@
     ]
   },
   "references": {
-    "DWD Potsdam · December 02 UTC station pressure, 1996–2025": "https://opendata.dwd.de/climate_environment/CDC/observations_germany/climate/hourly/pressure/historical/stundenwerte_P0_03987_19750701_20251231_hist.zip",
     "E. Riedel · VdS 2026 graze 9": "https://journal.sternfreunde.de/html/j99.html",
     "SAO 138464 identification": "https://vizier.cfa.harvard.edu/viz-bin/asu-tsv?-source=I/131A/sao&SAO=138464",
     "Gaia DR3 astrometry · VizieR": "https://vizier.cfa.harvard.edu/viz-bin/asu-tsv?-source=I/355/gaiadr3&Source=3599492076508072704"
