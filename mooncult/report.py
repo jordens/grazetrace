@@ -78,8 +78,6 @@ def station_map_data(campaign, road_file, editable, guide, road_error, landmarks
     plan = campaign.get("inputs", {}).get("event")
     if plan is not None:
         plan = dict(plan, timeline_epoch=campaign["epoch"])
-        if road_file and roads is not None:
-            plan["scouting"] = {**plan.get("scouting", {}), "roads": road_file.name}
     return {
         "epoch": campaign["epoch"],
         "stations": campaign["stations"],

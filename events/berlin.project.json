@@ -41,9 +41,6 @@
     "SAO 138464 identification": "https://vizier.cfa.harvard.edu/viz-bin/asu-tsv?-source=I/131A/sao&SAO=138464",
     "Gaia DR3 astrometry · VizieR": "https://vizier.cfa.harvard.edu/viz-bin/asu-tsv?-source=I/355/gaiadr3&Source=3599492076508072704"
   },
-  "scouting": {
-    "roads": "1327_5225_1334_5230-roads.geojson"
-  },
   "station_count": 6,
   "array_reference": {
     "latitude": 52.281441310478094,

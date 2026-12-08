@@ -70,9 +70,6 @@ class Workbench:
                 raise ValueError("campaign filenames must have distinct stems")
             document = load_campaign(path)
             event = event_definition(document)
-            roads = session.data_directory / (path.stem + "-roads.geojson")
-            if "scouting" not in event and roads.is_file():
-                event["scouting"] = {"roads": roads.name}
             binding = None
             if desktop and sources:
                 binding = desktop.source(path.resolve())
@@ -271,7 +268,6 @@ def event_json(name):
         "published_path",
         "station_report",
         "observations",
-        "pressure_scatter_hpa",
         "crest_prominence_m",
         "sampling",
     )

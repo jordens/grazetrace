@@ -532,12 +532,7 @@ def main():
         )
         campaign["corridor"] = event_corridor(event, terrain, sampling)
     event["terrain_error_sha256"] = campaign["terrain_error_sha256"]
-    campaign["inputs"] = {
-        "event": event,
-        "kernels": KERNELS,
-        "dem": dem,
-        "grid_seconds": sampling["step"],
-    }
+    campaign["inputs"] = {"event": event}
     args.output.write_text(
         json.dumps(campaign, indent=2, allow_nan=False), encoding="utf-8"
     )

@@ -63,7 +63,7 @@ python -m mooncult.predict station-plan.json build/prediction.json
 python -m mooncult.planner build/prediction.json build/field.html
 ```
 
-Run `python -m mooncult.predict --help` for array placement and plot options. To supply local surveys, roads or aerial imagery, see the [example scouting configuration](events/berlin.scouting.json).
+Run `python -m mooncult.predict --help` for array placement and plot options. [Local surveys, maps and offline data](docs/data-acquisition.md)
 
 [Published observations and forecast comparisons](benchmarks/README.md) · [Planner design](docs/design.md) · [Geometry and numerical methods](docs/graze_geometry.md) · [BSD 2-Clause licence](LICENSE) · [Third-party notices](NOTICE.md)
 

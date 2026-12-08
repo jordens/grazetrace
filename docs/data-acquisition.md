@@ -5,7 +5,7 @@ Use the station HTML to observe, the project JSON to resume planning, and the sc
 | Artifact | Owner and lifetime |
 |---|---|
 | Project JSON | Starts with the target, UTC and nearby reference. Saving in the scout adds the selected stretch, array size and terrain choice. Saving the array adds station positions, heights, sampling and scientific input fingerprints. |
-| Scouting JSON | The organiser may place `<stem>.scouting.json` beside a startup event or prediction. It names local road, ground and surface products and an optional imagery service. File names refer to the shared data directory. |
+| Local scouting overrides | A project’s optional `scouting` object can name a preferred road extract, ground or surface survey, or imagery service. For example, `{"scouting":{"ground":"survey-ground.tif"}}` selects a survey in the data directory. A startup file can also take these settings from an adjacent `<stem>.scouting.json`. Field exports automatically select roads covering the stations. |
 | Field sheet HTML | One file contains the map engine, available road extract, project, station coordinates, figures, timings and source notices. Open it from disk for offline viewing. **Save project** recovers the editable inputs. |
 
 ## File placement and cleanup

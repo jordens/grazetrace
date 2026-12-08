@@ -122,35 +122,17 @@ def model_sources(campaign, predicted):
                 f"{abs(tangent):.1f} m {'clockwise' if tangent >= 0 else 'counterclockwise'} "
                 "about the lunar centre, celestial north up and east left)."
             )
-            pressure = event.get("pressure_scatter_hpa")
             if reading:
                 text += (
                     f" Measured {reading['hpa']:g} hPa at {reading['latitude']:.5f}°, "
                     f"{reading['longitude']:.5f}°, {reading['height']:g} m ({reading['utc']})."
                 )
-            elif (
-                isinstance(pressure, (int, float))
-                and math.isfinite(pressure)
-                and pressure > 0
-            ):
-                text += (
-                    f" Local event pressure scatter {pressure:g} hPa gives about "
-                    f"{amplitude * pressure / c['model_pressure_hpa']:.2g} m RMS in the intercept offset."
-                )
-            else:
+            elif c.get("model_pressure_hpa"):
                 text += f" Raising aperture pressure by 10 hPa adds {amplitude * 10 / c['model_pressure_hpa']:.2g} m toward projected zenith."
             if altitude is not None and altitude < 10:
                 text += " Near the horizon the first-order atmosphere is poorly constrained."
-        elif altitude is not None and altitude >= 15:
-            a = math.radians(altitude)
-            scale = math.cos(a) / math.sin(a) ** 2
-            text += (
-                f" Atmosphere omitted. At {altitude:.1f}°, the ray reaching this aperture passes "
-                f"about {2.3 * scale:.1f} m toward the projected zenith at the Moon relative to the vacuum ray "
-                "(plane atmosphere, representative refractivity column 2.3 m)."
-            )
-        elif altitude is not None:
-            text += f" Atmosphere omitted. At {altitude:.1f}°, a curved-atmosphere estimate is needed."
+        elif campaign["ray_model"] == "solar-monopole-midpoint":
+            text += " This prediction used a vacuum ray."
         rows.append(ModelNote("Light path", text))
     terrain = campaign["source"]
     terrain_links = ()
