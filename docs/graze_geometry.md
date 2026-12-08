@@ -150,7 +150,7 @@ For one instrument and reception time let \(p>0\) be the ray's impact distance, 
 
 Each occupied depth interval has an Earthward edge (blue) and a starward edge (red). The map shows every crossing bracketed by adjacent known samples. Only a transition between an empty and an occupied cut changes stellar visibility. At a tangency the two edges coincide.
 
-The map samples each meridian at up to 60 m spacing in depth and interpolates its crossings linearly in angle. Successive meridians target the same spacing along the scan. Each stroke spans one time cell at its sampled depth angle. The black stroke locates the maximum projected height, even during a bright interval. Its depth can switch ridges while both sets of edges persist. The contact markers use the station solver’s crest at the contact epoch.
+The map samples each meridian at up to 60 m spacing in depth and interpolates its crossings linearly in angle. Successive meridians target the same spacing along the scan. Each stroke spans one time cell at its sampled depth angle. The black stroke locates the maximum projected height, even during a bright interval. A dashed connector at the shared time-cell boundary shows the change between consecutive winning depths. The winner can switch ridges while both sets of edges persist; the exact switch time lies between the samples. The contact markers use the station solver’s crest at the contact epoch.
 
 ## From the shadow plane to the ground
 

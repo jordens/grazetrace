@@ -227,6 +227,19 @@ def lunar_map(
             )
         )
 
+    # Each cut supplies one winning depth. Join successive winners at their
+    # shared time-cell boundary, independently of the number of surface crossings.
+    ax.add_collection(
+        LineCollection(
+            np.stack((ends[:-1], starts[1:]), axis=1),
+            colors="#444444",
+            linewidths=0.6,
+            linestyles=(0, (3, 3)),
+            zorder=2.5,
+            label="Crest depth change",
+        )
+    )
+
     if len(gaps):
         mark_extremum(ax, *crest_xy[gaps].T, "clearance")
     for label, marker in (("D", "v"), ("R", "^")):
