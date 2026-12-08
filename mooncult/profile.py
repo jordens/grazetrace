@@ -2,7 +2,7 @@
 
 import base64
 import zlib
-from datetime import UTC, datetime, timedelta
+from datetime import UTC, datetime
 
 import numpy as np
 from astropy import units as u
@@ -39,7 +39,7 @@ def depth_colormap():
     return ListedColormap(srgb, name="lunar_depth")
 
 
-def draw_sunlight(ridge, campaign, time, trace_time, relief, fractional_second):
+def draw_sunlight(ridge, campaign, time, trace_time, relief):
     if "skyline_sunlight" not in campaign:
         return
     light = np.asarray(campaign["skyline_sunlight"])
@@ -54,7 +54,7 @@ def draw_sunlight(ridge, campaign, time, trace_time, relief, fractional_second):
         overlay[lit] = (1, 0.73, 0.20, 0.53)
         overlay[missing] = (0.55, 0.55, 0.58, 0.32)
         mesh = ridge.pcolormesh(
-            np.asarray(face["time"]) + fractional_second,
+            face["time"],
             levels,
             overlay,
             shading="nearest",
@@ -94,7 +94,7 @@ def draw_sunlight(ridge, campaign, time, trace_time, relief, fractional_second):
         ridge.legend(handles=keys, loc="best", framealpha=0.9)
 
 
-def draw_limb(ridge, timeline_axis, campaign, time, fractional_second):
+def draw_limb(ridge, timeline_axis, campaign, time):
     relief = np.asarray(campaign["relief"]) / 1000
     trace_time = np.linspace(time[0], time[-1], relief.size)
     floor = np.min(campaign.get("side_relief", campaign["relief"])) / 1000
@@ -113,7 +113,6 @@ def draw_limb(ridge, timeline_axis, campaign, time, fractional_second):
     depth = np.asarray(campaign.get("limb_depth_km", []))
     if field := campaign.get("crests"):
         extent = np.asarray(field["extent"]) * [1, 1, 0.001, 0.001]
-        extent[:2] += fractional_second
         pixels = crest_pixels(field)
         cmap = None
         if "depth_unit" in field:
@@ -196,7 +195,7 @@ def draw_limb(ridge, timeline_axis, campaign, time, fractional_second):
     if cut:
         sigma = np.asarray(cut["sigma_m"]) / 1000
         ridge.fill_between(
-            np.array(cut["time"]) + fractional_second,
+            cut["time"],
             -sigma,
             sigma,
             color="#845e95",
@@ -217,7 +216,7 @@ def draw_limb(ridge, timeline_axis, campaign, time, fractional_second):
         ticks = ticks[(ticks >= arc[0]) & (ticks <= arc[-1])]
         upper = ridge.secondary_xaxis("top")
         upper.set_xticks(
-            np.interp(ticks, arc, sample_time) + fractional_second,
+            np.interp(ticks, arc, sample_time),
             labels=[f"{tick:g}" for tick in ticks],
         )
         upper.set_xlabel("Along-scan sky angle (arcsec)")
@@ -234,16 +233,16 @@ def draw_limb(ridge, timeline_axis, campaign, time, fractional_second):
                 continue
             mark_extremum(
                 ridge,
-                np.asarray(site[kind + "_time"]) + fractional_second,
+                site[kind + "_time"],
                 sign * np.asarray(site[kind + "_m"]) / 1000,
                 kind,
             )
-    draw_sunlight(ridge, campaign, time, trace_time, relief, fractional_second)
+    draw_sunlight(ridge, campaign, time, trace_time, relief)
     ridge.spines[["top", "right"]].set_visible(False)
     reading_grid(ridge)
 
 
-def draw_timeline(ax, ridge, campaign, time, reference, fractional_second):
+def draw_timeline(ax, ridge, campaign, time, reference):
     bounds = [time[0], time[-1]]
     labels = []
     recordings = campaign.get("inputs", {}).get("event", {}).get("observations", [])
@@ -251,20 +250,20 @@ def draw_timeline(ax, ridge, campaign, time, reference, fractional_second):
         i = len(labels)
         labels.append(site["name"])
         if "window" in site:
-            start, end = np.asarray(site["window"]) + fractional_second
+            start, end = site["window"]
             bounds.extend((start, end))
             ax.hlines(i, start, end, color="#a6b0a7", linewidth=1)
             for clipped, x, marker in zip(site["clipped"], (start, end), ("<", ">")):
                 if clipped:
                     ax.plot(x, i, marker, color="#214a42")
-        intervals = [(a + fractional_second, b - a) for a, b in site["dark"]]
+        intervals = [(a, b - a) for a, b in site["dark"]]
         colour = (
             "#983d26" if site["name"] == campaign.get("active_station") else "#214a42"
         )
         ax.broken_barh(intervals, (i - 0.26, 0.52), facecolors=colour)
         if ridge is not None and site["name"] == campaign.get("active_station"):
             left, right = site.get("clipped", (False, False))
-            contacts = np.ravel(site["dark"]) + fractional_second
+            contacts = np.ravel(site["dark"])
             for j in range(int(left), len(contacts) - int(right)):
                 for panel, axis, y in (("limb", ridge, 0), ("timeline", ax, i)):
                     axis.plot(
@@ -317,19 +316,15 @@ def profile_figure(campaign, *, timeline=False, placement_only=False, standalone
     if reference.utcoffset() is None:
         raise ValueError("the profile epoch needs a time zone")
     reference = reference.astimezone(UTC)
-    fractional_second = reference.microsecond / 1e6
-    time = time + fractional_second
-    reference -= timedelta(seconds=fractional_second)
-    time_label = (
-        f"Seconds from {reference:%Y-%m-%d %H:%M:%S} UTC" if standalone else "Time (s)"
-    )
+    clock = reference.replace(tzinfo=None).isoformat(sep=" ")
+    time_label = f"Seconds from {clock} UTC" if standalone else "Time (s)"
     sites = campaign["stations"]
     figure = report_figure(2.7 if placement_only else 6.3)
     if timeline and all("dark" in site for site in sites):
         ridge = None
         if "relief" in campaign:
             ridge, ax = figure.subplots(2, 1, sharex=True, height_ratios=(1.4, 1))
-            draw_limb(ridge, ax, campaign, time, fractional_second)
+            draw_limb(ridge, ax, campaign, time)
         else:
             ax = figure.subplots()
         draw_timeline(
@@ -338,7 +333,6 @@ def profile_figure(campaign, *, timeline=False, placement_only=False, standalone
             campaign,
             time,
             reference,
-            fractional_second,
         )
         ax.set_xlabel(time_label)
         return figure

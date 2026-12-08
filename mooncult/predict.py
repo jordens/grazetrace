@@ -2,6 +2,7 @@
 
 import argparse
 import json
+from datetime import datetime, timedelta
 from importlib.metadata import version
 from pathlib import Path
 
@@ -83,13 +84,21 @@ def scan_tangent(radial, starward):
     return tangent
 
 
-def campaign_axes(origin, origin_time, star, pressure_scale, *, include_axes):
+def nearest_utc_minute(instant):
+    """Choose the nearer civil minute boundary, including across a leap second."""
+    utc = instant.utc.ymdhms
+    minute = datetime(utc.year, utc.month, utc.day, utc.hour, utc.minute)
+    start, end = Time([minute, minute + timedelta(minutes=1)])
+    length = round((end - start).sec)
+    return start if utc.second < length / 2 else end
+
+
+def campaign_axes(origin, origin_time, star, *, include_axes):
     # Both coordinate systems use closest approach at the campaign's WGS84 origin.
     ref_track = shadow_track(
         origin,
         origin_time + np.arange(-1, 2) * u.s,
         star,
-        pressure_scale=pressure_scale,
     )
     ref_radial, ref_ray = depth_meridians(*ref_track)
     receive = (origin_time.tdb - Time("J2000", scale="tdb")).to_value(u.s)
@@ -162,10 +171,14 @@ def predict(
     if expected_error_hash != error_hash:
         error_warning = "The lunar height-error grid differs from the saved plan."
     star = propagated_star(event["star"], epoch)
+    seed = location(event.get("array_reference", event["reference"]))
+    # Standard air fixes the campaign axes across edits to measured pressure.
+    origin, origin_time, normal = mean_limit(seed, epoch, star)
     if reference is None:
-        seed = event.get("array_reference", event["reference"])
-        site, centre, axis = mean_limit(
-            location(seed), epoch, star, pressure_scale=pressure_scale
+        site, centre, axis = (
+            (origin, origin_time, normal)
+            if pressure_scale == 1
+            else mean_limit(seed, epoch, star, pressure_scale=pressure_scale)
         )
     else:
         site = location(reference)
@@ -197,13 +210,8 @@ def predict(
                 circumstances["ut1_site_error_m"] = (
                     7.292115e-5 * np.hypot(site.x, site.y).to_value(u.m) * ut1_error
                 )
-    anchor = Time(timeline_epoch) if timeline_epoch else epoch
+    anchor = Time(timeline_epoch) if timeline_epoch else nearest_utc_minute(origin_time)
     anchor.precision = 6
-    origin = location(event["reference"])
-    origin_time = closest_approach(origin, epoch, star, pressure_scale=pressure_scale)
-    normal = ground_transect(
-        origin, origin_time.reshape(1), star, pressure_scale=pressure_scale
-    )
     lon = origin.lon.rad
     east = np.array([-np.sin(lon), np.cos(lon), 0.0])
     up = np.array(
@@ -232,7 +240,7 @@ def predict(
     stations = []
     stride = subdivisions if reference is not None else 1
     cut, tangent, lunar_basis = campaign_axes(
-        origin, origin_time, star, pressure_scale, include_axes=draw_crests
+        origin, origin_time, star, include_axes=draw_crests
     )
     if draw_crests:
         receive = (times.tdb - Time("J2000", scale="tdb")).to_value(u.s)
@@ -342,6 +350,7 @@ def predict(
         )
         record.update(diagnostics)
         if draw_crests and reference:
+            cut["lunar_map_epoch"] = anchor.utc.isot + "Z"
             cut.update(
                 lunar_map(
                     terrain,
@@ -350,7 +359,7 @@ def predict(
                     star,
                     timeline.dark,
                     half_window,
-                    shift + anchor.utc.ymdhms.second % 1,
+                    shift,
                     skyline=np.column_stack((timeline.seconds, relief, depth)),
                     stride=stride,
                     gaps=gaps,
@@ -389,7 +398,9 @@ def predict(
         "placement": placement,
         "station_step_seconds": 2 * half_window / (intervals * subdivisions),
         "offset_reference": {
-            **event["reference"],
+            "latitude": origin.lat.deg,
+            "longitude": origin.lon.deg,
+            "height": origin.height.to_value(u.m),
             "azimuth_deg": float(azimuth),
             "local_zero_m": float(local_zero),
             "offset_scale": float(offset_scale),

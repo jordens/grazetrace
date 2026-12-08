@@ -286,7 +286,7 @@ def profile_caption(campaign):
 def observing_summary(campaign, table_sites, epoch):
     fraction = epoch.microsecond / 1e6
     field_station = campaign.get("active_station")
-    note = f"Time zero {epoch:%Y-%m-%d %H:%M:%S} UTC"
+    note = f"Time zero {epoch.replace(tzinfo=None).isoformat(sep=' ')} UTC"
     if frame := campaign.get("offset_reference"):
         note += f" · WGS84 origin (lat, lon) {frame['latitude']:.5f}°, {frame['longitude']:.5f}°, height {frame['height']:g} m · Cross-track azimuth {frame['azimuth_deg']:.1f}°"
     elif transect := campaign.get("transect"):

@@ -43,6 +43,7 @@
       </div>
       <figcaption>
         Contours give elevation in km above the lunar reference sphere.
+        {% if terrain_clock %}This map counts seconds from {{ terrain_clock }} UTC.{% endif %}
         {% if has_contact_coordinates %}
           Dashed segments connect successive sampled positions across changes in depth.
         {% else %}

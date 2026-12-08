@@ -20,10 +20,20 @@ from mooncult.geometry import (
     shadow_track,
     unit,
 )
-from mooncult.predict import predict
+from mooncult.predict import nearest_utc_minute, predict
 from mooncult.terrain import load_terrain
 
 DATA = default_data_directory()
+
+
+class CampaignClock(unittest.TestCase):
+    def test_round_across_midnight_and_leap_second(self):
+        for utc, minute in (
+            ("2026-12-30T23:59:30", "2026-12-31T00:00"),
+            ("2016-12-31T23:59:30.4", "2016-12-31T23:59"),
+            ("2016-12-31T23:59:60", "2017-01-01T00:00"),
+        ):
+            self.assertEqual(nearest_utc_minute(Time(utc)), Time(minute))
 
 
 class AtmosphericPath(unittest.TestCase):
@@ -139,7 +149,7 @@ class StationWindows(unittest.TestCase):
                     terrain,
                     reference=active,
                     sites=sites,
-                    timeline_epoch=event["epoch"],
+                    timeline_epoch=event["epoch"] if active is sites[0] else None,
                     step=1,
                     station_step=1,
                     half_window=150,
@@ -147,6 +157,8 @@ class StationWindows(unittest.TestCase):
                 for active in sites
             ]
         east, west = views[0]["stations"]
+        self.assertEqual(views[1]["epoch"], "2026-12-30T02:19:00.000000Z")
+        rebase = (Time(views[1]["epoch"]) - Time(views[0]["epoch"])).sec
         for view in views:
             c = view["circumstances"]
             seconds, angle = np.asarray(view["sky_scan"]).T
@@ -178,5 +190,9 @@ class StationWindows(unittest.TestCase):
         self.assertGreater(len(west["dark"]), 1)
         for a, b in zip(views[0]["stations"], views[1]["stations"]):
             self.assertEqual(a["offset"], b["offset"])
-            np.testing.assert_array_equal(a["dark"], b["dark"])
-            np.testing.assert_array_equal(a["window"], b["window"])
+            np.testing.assert_allclose(
+                a["dark"], np.asarray(b["dark"]) + rebase, atol=1e-8, rtol=0
+            )
+            np.testing.assert_allclose(
+                a["window"], np.asarray(b["window"]) + rebase, atol=1e-8, rtol=0
+            )

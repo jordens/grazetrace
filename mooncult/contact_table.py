@@ -39,10 +39,9 @@ def timing_with_uncertainty(value, *components):
     )
 
 
-def contact_table(predicted, epoch, *, active_station=None, fresnel_length_m=None):
+def contact_table(predicted, *, active_station=None, fresnel_length_m=None):
     if not predicted:
         return ""
-    fraction = epoch.microsecond / 1e6
     terrain_terms = [
         entry["shift_s"]
         for site in predicted
@@ -109,9 +108,7 @@ def contact_table(predicted, epoch, *, active_station=None, fresnel_length_m=Non
             kind = "R" if side else "D"
             row = {
                 "kind": kind,
-                "time": timing_with_uncertainty(
-                    times[contact_index] + fraction, *terms
-                ),
+                "time": timing_with_uncertainty(times[contact_index], *terms),
                 "index": contact_index,
                 "duration": "",
                 "peak": "",

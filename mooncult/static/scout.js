@@ -58,32 +58,6 @@ const marker = L.circleMarker(points[0], {
   fillOpacity: 1,
 }).addTo(map);
 const utc = (secs) => new Date(secs * 1000).toISOString().slice(11, 19);
-const zeroTime = Math.floor(
-  Date.parse(campaign.timeline_epoch ?? campaign.epoch) / 1000,
-);
-const zeroEnd = nodes.findIndex((node) => node[2] >= zeroTime);
-let zeroIndex;
-if (zeroEnd > 0 || nodes[0][2] === zeroTime) {
-  zeroIndex =
-    zeroEnd === 0
-      ? 0
-      : zeroEnd -
-        1 +
-        (zeroTime - nodes[zeroEnd - 1][2]) /
-          (nodes[zeroEnd][2] - nodes[zeroEnd - 1][2]);
-  L.circleMarker(interpolate(zeroIndex).slice(0, 2), {
-    radius: 3,
-    color: "white",
-    fillColor: "#265972",
-    fillOpacity: 1,
-  })
-    .addTo(map)
-    .bindTooltip("0 s · " + utc(zeroTime) + " UTC", {
-      permanent: true,
-      direction: "top",
-      className: "track-tick",
-    });
-}
 L.circleMarker([campaign.reference.latitude, campaign.reference.longitude], {
   radius: 5,
   color: "#263d37",
@@ -92,9 +66,8 @@ L.circleMarker([campaign.reference.latitude, campaign.reference.longitude], {
   fillOpacity: 1,
 })
   .addTo(map)
-  .bindTooltip("Campaign origin · 0 m");
+  .bindTooltip("Event search location");
 for (let i = 10; i < nodes.length; i += 20) {
-  if (zeroIndex !== undefined && Math.abs(i - zeroIndex) < 10) continue;
   L.tooltip({ permanent: true, direction: "top", className: "track-tick" })
     .setLatLng(points[i])
     .setContent(utc(nodes[i][2]))

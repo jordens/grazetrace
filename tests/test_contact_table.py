@@ -1,5 +1,4 @@
 import unittest
-from datetime import UTC, datetime
 from xml.etree import ElementTree
 
 from mooncult.contact_table import contact_table, timing_with_uncertainty
@@ -22,7 +21,7 @@ class ContactTable(unittest.TestCase):
             "stellar_contact_modes_s": [[[0.001], [0.001]]],
             "terrain_contact_errors": [[{"shift_s": 0.0004}, {"shift_s": "turn"}]],
         }
-        table = contact_table([site], datetime(2026, 1, 1, tzinfo=UTC))
+        table = contact_table([site])
         rows = ElementTree.fromstring(table).findall(".//tbody/tr")
         self.assertEqual(
             [[td.text for td in row.findall("td")] for row in rows],
@@ -40,7 +39,7 @@ class ContactTable(unittest.TestCase):
             "penetration_m": [4, 6],
             "clearance_m": [2.5],
         }
-        table = contact_table([site], datetime(2026, 1, 1, tzinfo=UTC))
+        table = contact_table([site])
         rows = ElementTree.fromstring(table).findall(".//tbody/tr")
         self.assertEqual(
             [[td.text for td in row.findall("td")] for row in rows],
@@ -52,7 +51,7 @@ class ContactTable(unittest.TestCase):
 
     def test_entirely_dark_window_has_bounds_without_contacts(self):
         site = {"name": "A", "dark": [[-5, 6]], "clipped": [True, True]}
-        table = contact_table([site], datetime(2026, 1, 1, tzinfo=UTC))
+        table = contact_table([site])
         self.assertIn("Dark throughout this window · duration ≥ 11.00 s", table)
         self.assertNotIn("<td>D</td>", table)
         self.assertNotIn("<td>R</td>", table)
@@ -66,9 +65,7 @@ class ContactTable(unittest.TestCase):
             "penetration_m": [4, 10, 3],
             "clearance_m": [2, 12],
         }
-        table = contact_table(
-            [site], datetime(2026, 1, 1, tzinfo=UTC), fresnel_length_m=10
-        )
+        table = contact_table([site], fresnel_length_m=10)
         self.assertIn("<th>Fresnel time (s)</th>", table)
         self.assertIn("<td>0.038</td>", table)
         for value in ("+4.0 †", "-2.0 †", "+10.0", "-12.0", "≥ +3.0"):

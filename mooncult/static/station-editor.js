@@ -152,6 +152,7 @@ function bindPlacementControls() {
       next.station_count = count.valueAsNumber;
       delete next.stations;
       delete next.active_station;
+      delete next.timeline_epoch;
       next.array_reference = {
         latitude: lat,
         longitude: lng,

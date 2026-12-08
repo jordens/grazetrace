@@ -208,7 +208,7 @@ The upper axis gives the station's along-scan sky angle on a fixed tangent defin
 
 | View | Preferred axis labels | Geometry and reading |
 |---|---|---|
-| Limb and station timeline | **Time (s)** for the shared horizontal axis. **Station** for the timeline rows. | Seconds elapsed from the whole-second UTC epoch in the page header. Include the epoch on standalone exports. Each station row is categorical. Its vertical separation carries no distance information. |
+| Limb and station timeline | **Time (s)** for the shared horizontal axis. **Station** for the timeline rows. | Seconds elapsed from the UTC epoch in the page header. Standalone exports give the same epoch. Each row represents one instrument. |
 | Limb | **Height above stellar ray (km)** on the left, **Height above stellar ray (arcsec)** on the right, **Along-scan sky angle (arcsec)** above. Colour scale **Ray depth (km, + starward)**. | Height is signed projected radial separation, positive into occultation. Both height axes share the stellar zero. The top axis tracks motion across the sky. Colour locates a crest along the instantaneous ray. |
 | Lunar terrain | **Along-scan distance (km)** horizontally, **Reference depth (km, + starward)** vertically, **Time on zero-depth trace (s)** above. | Equal metric scales on the orthographic map of the reference sphere. Elevation belongs to the contours, in km above the 1737.4 km sphere. The upper ticks locate successive cuts and share the timeline's epoch. Read contact times on the timeline. |
 | Array placement and transect export | **Cross-track offset (m)** and **Contact count**. The transect adds **Time (s)**. | Offset is a signed terrestrial distance along the campaign azimuth. Give the origin and positive azimuth once on the page and on standalone exports. Use integer count ticks. The step trace estimates multiplicity along the transect; station points count contacts at actual apertures. |
@@ -216,6 +216,8 @@ The upper axis gives the station's along-scan sky angle on a fixed tangent defin
 | Terrestrial maps | Metric ground scale. **UTC** while scouting, signed **s** from the campaign epoch on the station map. | A track tick marks local closest approach at its geographic position. The ground offset origin and campaign time zero can occur at different positions. |
 
 ## Contact timing and observed topography
+
+A common reference sphere makes profiles from different stations comparable in limb angle. For projected ray radius \(b_i(t)\) and skyline radius \(L_i(t)\), plot both \(b_i-R_0\) and \(L_i-R_0\) against axis angle. Their intersections give the same contacts as the time plot of \(L_i-b_i\). A nearly straight pass at speed \(v\) and minimum radius \(b_0\) gives \(b_i(t)\simeq b_0+v^2(t-t_*)^2/(2b_0)\), hence the curved stellar track in radial coordinates. Equal axis angles at two stations can sample different crests because the apparent lunar orientation changes. Each station therefore needs its own projected skyline. The benchmark comparison uses this sphere-relative height for the DEM and recorded contacts.
 
 For instrument i, centre the sampling window on its own closest approach. Solve for intervals in local elapsed seconds, then add the site's centre epoch minus the common chart epoch. This translation preserves every contact in UTC when the active site changes. A negative clearance at a window endpoint marks an interval continuing beyond the sampled range. Its displayed duration is a lower bound.
 

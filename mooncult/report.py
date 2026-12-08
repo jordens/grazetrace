@@ -192,12 +192,15 @@ def prediction_view(campaign, *, editable=False):
     light_time = campaign.get("circumstances", {}).get("light_time_s")
     contacts = contact_table(
         table_sites,
-        epoch,
         active_station=active_station_name if "relief" in campaign else None,
         fresnel_length_m=fresnel_length(light_time) if light_time else None,
     )
     rings = []
+    terrain_clock = None
     if locator := campaign.get("lunar_map_png"):
+        # Older embedded maps count seconds from the whole UTC second.
+        if epoch.microsecond and "lunar_map_epoch" not in campaign:
+            terrain_clock = epoch.strftime("%H:%M:%S")
         navigation.append(("lunar-terrain", "Lunar terrain"))
         coordinates = campaign.get("lunar_contact_latlon_deg", {})
         for key, (x, y) in campaign.get("lunar_contact_positions", {}).items():
@@ -233,6 +236,7 @@ def prediction_view(campaign, *, editable=False):
         caption=profile_caption(campaign),
         contacts=contacts,
         terrain_image=locator,
+        terrain_clock=terrain_clock,
         rings=rings,
         has_contact_coordinates="lunar_contact_latlon_deg" in campaign,
         comparison=comparison,

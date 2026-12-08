@@ -230,7 +230,7 @@ function drawTimes() {
             (longest.start + longest.end) / 2,
           ],
         ];
-  const epoch = Math.floor(Date.parse(initial.epoch) / 1000) * 1000;
+  const epoch = Date.parse(initial.epoch);
   const crossing = segments.find(
     (s) => s.start <= epoch && epoch <= s.end && s.end > s.start,
   );
