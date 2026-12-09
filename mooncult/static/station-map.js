@@ -1,6 +1,6 @@
 const initial = JSON.parse(document.getElementById("map-data").textContent);
 const { roads, editable } = initial;
-let { stations, active, event: eventPlan } = initial;
+let { stations, labels, active, event: eventPlan } = initial;
 const fixedStation = !editable && active != null;
 const map = L.map("map", { scrollWheelZoom: true, maxZoom: 22 });
 // Draw the regional geometry in the same Leaflet world copy at the date line.
@@ -494,9 +494,11 @@ function drawStations() {
       stations[Math.floor(stations.length / 2)],
   );
   coordinates.replaceChildren();
+  const named = stations.some((site) => labels[site.name] !== site.name);
+  document.querySelector("#station-name-column").hidden = !named;
   for (const site of stations) {
     const label = document.createElement("b");
-    label.textContent = site.name;
+    label.textContent = labels[site.name];
     const icon = L.divIcon({
       className: "station-pin" + (site.name === active ? " active" : ""),
       html: label,
@@ -519,12 +521,12 @@ function drawStations() {
     const row = coordinates.insertRow();
     const nameCell = row.insertCell();
     if (fixedStation) {
-      nameCell.textContent = site.name;
+      nameCell.textContent = labels[site.name];
       if (site.name === active) nameCell.setAttribute("aria-current", "true");
     } else {
       const link = document.createElement("a");
       link.href = "#site=" + encodeURIComponent(site.name);
-      link.textContent = site.name;
+      link.textContent = labels[site.name];
       if (site.name === active) link.setAttribute("aria-current", "true");
       link.onclick = async (e) => {
         if (e.ctrlKey || e.metaKey || e.shiftKey || e.altKey) return;
@@ -537,6 +539,9 @@ function drawStations() {
       nameCell.append(link);
     }
 
+    if (named)
+      row.insertCell().textContent =
+        labels[site.name] === site.name ? "—" : site.name;
     if (editing) editing.fillCells(row, site);
     else {
       for (const value of [site.latitude, site.longitude])
@@ -564,7 +569,7 @@ function apertureLabel(site) {
 }
 
 function showPrediction(result, fitArray) {
-  ({ stations, active, event: eventPlan, transect, guide } = result);
+  ({ stations, labels, active, event: eventPlan, transect, guide } = result);
   drawPlacementAxis();
   drawCorridor(result.corridor);
   if (fitArray)

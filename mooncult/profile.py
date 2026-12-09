@@ -13,7 +13,6 @@ from matplotlib.patches import Patch, Polygon
 from matplotlib.ticker import MaxNLocator
 from scipy.ndimage import minimum_filter
 
-from .comparison import draw_station_limb, matched_angle_clock
 from .crests import crest_pixels
 from .figures import (
     height_axis,
@@ -21,8 +20,15 @@ from .figures import (
     reading_grid,
     report_figure,
     station_colours,
+    station_labels,
 )
 from .geometry import location
+from .station_tracks import (
+    contact_times,
+    draw_station_limb,
+    mark_contacts,
+    matched_angle_clock,
+)
 from .transect import crossing_bands
 
 
@@ -46,10 +52,33 @@ def depth_colormap():
     return ListedColormap(srgb, name="lunar_depth")
 
 
-def draw_sunlight(ridge, campaign, time, trace_time, relief):
+def limb_key(ridge):
+    """Caption key for marks actually drawn on the report axes."""
+    notes = []
+    if ridge.images and ridge.images[0].get_cmap().name == "lunar_depth":
+        limit = ridge.images[0].get_clim()[1]
+        notes.append(
+            f"Crest depth runs from blue ({limit:g} km earthward) through grey (lunar centre plane) to red ({limit:g} km starward)."
+        )
+    if any(line.get_gid() == "reference-sphere" for line in ridge.lines):
+        notes.append("The dotted curve is the reference sphere.")
+    marks = {c.get_gid() for c in ridge.collections}
+    if "max-penetration" in marks:
+        notes.append("Filled dots mark maximum penetration.")
+    if "max-clearance" in marks:
+        notes.append("Open dots mark maximum clearance.")
+    if "sunlight" in marks:
+        notes.append(
+            "Gold marks directly sunlit terrain. Grey shading marks unresolved solar visibility."
+        )
+    return " ".join(notes)
+
+
+def draw_sunlight(ridge, campaign, trace_time, relief):
     if "skyline_sunlight" not in campaign:
         return []
     light = np.asarray(campaign["skyline_sunlight"])
+    time = np.linspace(trace_time[0], trace_time[-1], len(light))
     face = campaign["crests"]["face_sunlight"]
     levels = np.asarray(face["levels_m"]) / 1000
     states = np.frombuffer(
@@ -67,6 +96,7 @@ def draw_sunlight(ridge, campaign, time, trace_time, relief):
             shading="nearest",
             rasterized=True,
             zorder=1,
+            gid="sunlight",
         )
         bottom = min(levels[0] - (levels[1] - levels[0]), relief.min())
         outline = np.vstack(
@@ -89,6 +119,7 @@ def draw_sunlight(ridge, campaign, time, trace_time, relief):
                 linewidths=0,
                 zorder=1.8,
                 rasterized=True,
+                gid="sunlight",
             )
     keys = []
     if lit.any() or np.any(light == 1):
@@ -100,50 +131,7 @@ def draw_sunlight(ridge, campaign, time, trace_time, relief):
     return keys
 
 
-def draw_station_cuts(ridge, counts, campaign, scan):
-    """Compare station impact radii at common limb angles on the selected clock."""
-    heights = -np.asarray(campaign["sphere_height_km"])
-    colours = station_colours(campaign)
-    low, high = ridge.get_ylim()
-    for site in campaign["stations"]:
-        name = site["name"]
-        if name == campaign["active_station"]:
-            cut = np.zeros(len(scan))
-        else:
-            track = np.asarray(campaign["station_limb_tracks"][name])
-            if track[-1, 1] < track[0, 1]:
-                track = track[::-1]
-            angles, ray_height = track[:, 1:].T
-            if not np.all(np.diff(angles) > 0):
-                continue
-            cut = (
-                np.interp(scan[:, 1], angles, ray_height, left=np.nan, right=np.nan)
-                - heights
-            )
-            ridge.plot(scan[:, 0], cut, "--", linewidth=0.65, color=colours[name])
-            if np.isfinite(cut[-1]):
-                counts.axhline(
-                    cut[-1],
-                    linestyle="--",
-                    linewidth=0.65,
-                    color=colours[name],
-                    zorder=1,
-                )
-        visible = np.flatnonzero((cut >= low) & (cut <= high))
-        if visible.size:
-            i = visible[-1]
-            count = 2 * len(site["dark"]) - sum(site["clipped"])
-            ridge.annotate(
-                f"{name} · {count}",
-                (scan[i, 0], cut[i]),
-                xytext=(-2, 1),
-                textcoords="offset points",
-                ha="right",
-                fontsize=8,
-            )
-
-
-def draw_limb(ridge, counts, campaign, time):
+def draw_limb(ridge, counts, campaign, time, *, standalone):
     relief = np.asarray(campaign["relief"]) / 1000
     trace_time = np.linspace(time[0], time[-1], relief.size)
     floor = np.min(campaign.get("side_relief", campaign["relief"])) / 1000
@@ -211,7 +199,7 @@ def draw_limb(ridge, counts, campaign, time):
             zorder=1.5,
             gid="terrain-crests",
         )
-        if "depth_unit" in field:
+        if standalone and "depth_unit" in field:
             figure_height = ridge.figure.get_figheight()
             key = ridge.figure.colorbar(
                 image,
@@ -270,8 +258,6 @@ def draw_limb(ridge, counts, campaign, time):
             labels=[f"{tick:g}" for tick in ticks],
         )
         upper.set_xlabel("Axis angle east of lunar north (°)")
-        if campaign.get("station_limb_tracks"):
-            draw_station_cuts(ridge, counts, campaign, scan)
         for value, tick in zip(ticks, upper.xaxis.get_major_ticks()):
             if value == 0:
                 tick.label2.set_weight("bold")
@@ -289,9 +275,9 @@ def draw_limb(ridge, counts, campaign, time):
                 sign * np.asarray(site[kind + "_m"]) / 1000,
                 kind,
             )
-    sunlight = draw_sunlight(ridge, campaign, time, trace_time, relief)
+    sunlight = draw_sunlight(ridge, campaign, trace_time, relief)
     handles, _ = ridge.get_legend_handles_labels()
-    if handles or sunlight:
+    if standalone and (handles or sunlight):
         ridge.figure.legend(
             handles=[*handles, *sunlight],
             loc="lower center",
@@ -303,15 +289,20 @@ def draw_limb(ridge, counts, campaign, time):
     reading_grid(ridge)
 
 
-def draw_timeline(ax, ridge, campaign, time, reference):
+def draw_timeline(ax, ridge, campaign, time, reference, *, standalone):
     bounds = [time[0], time[-1]]
     labels = []
     colours = station_colours(campaign)
+    codes = station_labels(campaign["stations"])
     recordings = campaign.get("inputs", {}).get("event", {}).get("observations", [])
     for site in campaign["stations"]:
         colour = colours[site["name"]]
         i = len(labels)
-        labels.append(site["name"])
+        name = site["name"] if standalone else codes[site["name"]]
+        count = 2 * len(site["dark"]) - sum(site.get("clipped", ()))
+        labels.append(
+            f"{name} · {count}" if campaign.get("station_limb_tracks") else name
+        )
         if "window" in site:
             start, end = site["window"]
             bounds.extend((start, end))
@@ -395,11 +386,11 @@ def profile_figure(campaign, *, timeline=False, standalone=False):
             independent = synoptic and clock is None
             heights = [
                 4.8,
-                *([3.2] if synoptic else []),
-                *([0.55] if independent else []),
+                *([3.2, 0.55] if independent else []),
                 timeline_height,
             ]
-            figure_height = sum(heights) + 1.65
+            bottom = 1.2 if standalone else 0.53
+            figure_height = sum(heights) + bottom + 0.45
             figure.set_figheight(figure_height)
             figure.set_layout_engine(None)
             grid = figure.add_gridspec(
@@ -411,19 +402,25 @@ def profile_figure(campaign, *, timeline=False, standalone=False):
             ridge = figure.add_subplot(grid[0, 0])
             ax = figure.add_subplot(grid[-1, 0], sharex=ridge)
             counts = figure.add_subplot(grid[0, 1], sharey=ridge)
+            draw_limb(ridge, counts, campaign, time, standalone=standalone)
             if synoptic:
-                panel = figure.add_subplot(
-                    grid[1, 0], sharex=None if independent else ridge
+                panel = figure.add_subplot(grid[1, 0]) if independent else ridge
+                draw_station_limb(
+                    panel, campaign, clock, inspect=not standalone, counts=counts
                 )
-                draw_station_limb(panel, campaign, clock, inspect=not standalone)
-                if independent:
-                    panel.set_xlabel(
-                        "Axis angle east of lunar north (°, independent scale)"
-                    )
-                else:
-                    reading_grid(panel)
-            draw_limb(ridge, counts, campaign, time)
-            if synoptic:
+            elif campaign.get("active_station"):
+                site = next(s for s in sites if s["name"] == campaign["active_station"])
+                contacts = contact_times(site)
+                mark_contacts(
+                    ridge,
+                    contacts,
+                    np.zeros_like(contacts),
+                    station_colours(campaign)[site["name"]],
+                )
+            if independent:
+                panel.set_xlabel(
+                    "Axis angle east of lunar north (°, independent scale)"
+                )
                 # GridSpec apportions the available height in these ratios.
                 # Preserve both physical origins and give one kilometre equal ink.
                 spans = np.array([np.ptp(axis.get_ylim()) for axis in (ridge, panel)])
@@ -432,10 +429,10 @@ def profile_figure(campaign, *, timeline=False, standalone=False):
             figure.subplots_adjust(
                 hspace=0,
                 wspace=0,
-                left=0.145,
+                left=0.17,
                 right=0.98,
                 top=1 - 0.45 / figure_height,
-                bottom=1.2 / figure_height,
+                bottom=bottom / figure_height,
             )
             bands = crossing_bands(np.asarray(campaign["relief"]) / 1000)
             if bands:
@@ -463,9 +460,20 @@ def profile_figure(campaign, *, timeline=False, standalone=False):
             campaign,
             time,
             reference,
+            standalone=standalone,
         )
         if ridge is not None:
             ax.set_ylabel("")
+            # Recorded observer names can extend beyond the two height rulers.
+            width = max(
+                (label.get_window_extent().width for label in ax.get_yticklabels()),
+                default=0,
+            )
+            margin = width / figure.dpi + 0.16
+            if margin > figure.subplotpars.left * figure.get_figwidth():
+                extra = margin - figure.subplotpars.left * figure.get_figwidth()
+                figure.set_figwidth(figure.get_figwidth() + extra)
+                figure.subplots_adjust(left=margin / figure.get_figwidth())
         ax.set_xlabel("Reception time (s)" if not standalone else time_label)
         return figure
 

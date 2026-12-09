@@ -277,7 +277,6 @@ def lunar_map(
         xlabel="Projected along-scan distance (km)",
         ylabel="Reference depth (km, + starward)",
     )
-    ax.legend(loc="upper center", bbox_to_anchor=(0.5, -0.10), ncols=4, frameon=False)
     if incomplete:
         fig.supxlabel(
             "Some terrain crossings are unresolved.",
@@ -286,7 +285,7 @@ def lunar_map(
     output = io.BytesIO()
     fig.set_dpi(125)
     fig.savefig(output, format="png", dpi=125)
-    # Use the final constrained layout, including the legend and secondary axis.
+    # Contact highlights use the final rendered axis position.
     to_figure = ax.transData + fig.transFigure.inverted()
     return {
         "lunar_map_png": base64.b64encode(output.getvalue()).decode("ascii"),

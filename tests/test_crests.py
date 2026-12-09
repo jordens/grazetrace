@@ -6,8 +6,10 @@ from unittest.mock import patch
 import numpy as np
 
 from mooncult.crests import crest_columns, crest_raster
+from mooncult.figures import report_figure
 from mooncult.geometry import unit
 from mooncult.lighting import front_surface_angles, sunlight
+from mooncult.profile import draw_sunlight
 
 
 class ProjectedCrests(unittest.TestCase):
@@ -40,6 +42,14 @@ class ProjectedCrests(unittest.TestCase):
         self.assertTrue(np.all(states[levels < boundary - 5] == 0))
         self.assertTrue(np.all(states[(levels > boundary + 5) & (levels < 0)] == 1))
         self.assertTrue(np.all(states[levels > 0] == -2))
+
+        # Sunlit crests use the illumination clock; the contact grid can be finer.
+        axis = report_figure(3).subplots()
+        fine = np.linspace(0, 2, 11)
+        draw_sunlight(
+            axis, {"skyline_sunlight": [0, 1, 0], "crests": field}, fine, fine
+        )
+        np.testing.assert_allclose(axis.collections[-1].get_offsets(), [[1, 1]])
 
     def test_foreground_hides_the_lower_part_of_a_distant_ridge(self):
         heights = np.array([0, 5, 1, 9, 0.0])

@@ -13,9 +13,10 @@ from .campaign import editable_project
 from .comparison import comparison_figure
 from .contact_table import contact_table
 from .corridor import ground_point
+from .figures import station_labels
 from .geometry import fresnel_length, location, unit
 from .landmarks import station_landmarks
-from .profile import profile_figure
+from .profile import limb_key, profile_figure
 from .projects import project_stem
 from .report_notes import (
     elevation_credits,
@@ -80,6 +81,7 @@ def station_map_data(campaign, road_file, editable, guide, road_error, landmarks
     return {
         "epoch": campaign["epoch"],
         "stations": campaign["stations"],
+        "labels": station_labels(campaign["stations"]),
         "active": campaign.get("active_station"),
         "transect": campaign.get("transect"),
         "guide": guide,
@@ -214,7 +216,7 @@ def prediction_view(campaign, *, editable=False):
     comparison = None
     if profiles := campaign.get("observed_profiles"):
         navigation.append(("comparison", "Observed limb"))
-        comparison = inline_svg(comparison_figure(profiles))
+        comparison = inline_svg(comparison_figure(profiles, standalone=False))
     navigation.append(("inputs", "Model and accuracy"))
     report_html = render_page(
         "report.html",
@@ -223,6 +225,7 @@ def prediction_view(campaign, *, editable=False):
         station=active_station_name,
         title=prediction_title,
         timeline=timeline,
+        limb_key=limb_key(plot.axes[0]),
         caption=profile_caption(campaign),
         contacts=contacts,
         terrain_image=locator,
@@ -247,6 +250,7 @@ def prediction_view(campaign, *, editable=False):
         "note": observing_summary(campaign, table_sites, epoch),
         "title": campaign["title"],
         "stations": campaign["stations"],
+        "labels": station_labels(campaign["stations"]),
         "event": campaign.get("inputs", {}).get("event"),
         "active": campaign.get("active_station"),
         "transect": campaign.get("transect"),

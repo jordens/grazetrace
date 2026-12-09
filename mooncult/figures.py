@@ -1,13 +1,32 @@
 """Drawing scale for figures displayed at the same report width."""
 
+from itertools import count
+from string import ascii_uppercase
+
 from matplotlib import colormaps
 from matplotlib.figure import Figure
 from matplotlib.ticker import AutoMinorLocator
 
 
+def station_labels(stations):
+    """Keep existing array letters and assign unused labels to named instruments."""
+    names = [s["name"] for s in stations]
+    reserved = {
+        name
+        for name in names
+        if (len(name) == 1 and name in ascii_uppercase) or name.isdecimal()
+    }
+    codes = (ascii_uppercase[i] if i < 26 else str(i + 1) for i in count())
+    available = (code for code in codes if code not in reserved)
+    return {name: name if name in reserved else next(available) for name in names}
+
+
 def station_colours(campaign):
     """Keep instrument colours in array order across plots and station selections."""
     palette = colormaps["Dark2"].colors
+    if len(campaign["stations"]) > len(palette):
+        shades = colormaps["tab20"].colors
+        palette = shades[::2] + shades[1::2]
     return {
         site["name"]: palette[i % len(palette)]
         for i, site in enumerate(campaign["stations"])
@@ -27,7 +46,7 @@ def height_axis(axis, arcsec_per_km, *, above):
         "left",
         functions=(lambda km: km * arcsec_per_km, lambda arc: arc / arcsec_per_km),
     )
-    angle.spines["left"].set_position(("outward", 46))
+    angle.spines["left"].set_position(("outward", 60))
     angle.set_ylabel("≈ arcsec")
 
 

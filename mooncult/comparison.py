@@ -4,10 +4,8 @@ import numpy as np
 from astropy import units as u
 from astropy.time import Time
 from matplotlib.lines import Line2D
-from matplotlib.markers import TICKDOWN, TICKUP
-from matplotlib.transforms import ScaledTranslation
 
-from .figures import height_axis, report_figure, station_colours
+from .figures import report_figure
 from .geometry import REFERENCE_KM, location, shadow_track
 from .shadow import axis_angle, depth_meridians
 
@@ -60,127 +58,7 @@ def observed_profiles(observations, star, terrain, step, pressure_scale=1.0):
     return profiles
 
 
-def matched_angle_clock(campaign):
-    """Selected-station (time, angle) samples in increasing angle order, or None."""
-    scan = np.asarray(campaign["axis_angle_track"])
-    if scan[-1, 1] < scan[0, 1]:
-        scan = scan[::-1]
-    if not np.all(np.diff(scan[:, 1]) > 0):
-        return None
-    low, high = scan[[0, -1], 1]
-    for site in campaign["stations"]:
-        t, angle, _ = np.asarray(campaign["station_limb_tracks"][site["name"]]).T
-        left, right = site["clipped"]
-        contacts = np.ravel(site["dark"])
-        angles = np.interp(contacts[int(left) : len(contacts) - int(right)], t, angle)
-        if (
-            angle.max() < low
-            or angle.min() > high
-            or np.any((angles < low) | (angles > high))
-        ):
-            return None
-    return scan
-
-
-def synoptic_skyline(campaign):
-    """Selected skyline samples in seconds, lunar axis degrees and km above the sphere."""
-    time, angle = np.asarray(campaign["axis_angle_track"]).T
-    relief = np.asarray(campaign["relief"]) / 1000
-    sample_time = np.linspace(time[0], time[-1], relief.size)
-    sphere = np.asarray(campaign["sphere_height_km"])
-    edge = relief - np.interp(sample_time, time, sphere)
-    return sample_time, np.interp(sample_time, time, angle), edge
-
-
-def contact_edge_difference_m(campaign):
-    """Largest displayed height discrepancy at other stations' comparable contacts."""
-    _, angles, edge = synoptic_skyline(campaign)
-    if angles[-1] < angles[0]:
-        angles, edge = angles[::-1], edge[::-1]
-    if not np.all(np.diff(angles) > 0):
-        return None
-    largest = None
-    for site in campaign["stations"]:
-        if site["name"] == campaign["active_station"]:
-            continue
-        t, angle, height = np.asarray(campaign["station_limb_tracks"][site["name"]]).T
-        contacts = np.ravel(site["dark"])
-        left, right = site["clipped"]
-        i = np.searchsorted(t, contacts[int(left) : len(contacts) - int(right)])
-        reference = np.interp(angle[i], angles, edge, left=np.nan, right=np.nan)
-        delta = np.abs(height[i] - reference)
-        if np.any(np.isfinite(delta)):
-            largest = max(largest or 0, 1000 * np.nanmax(delta))
-    return largest
-
-
-def draw_station_limb(ax, campaign, clock, *, inspect):
-    """Use the selected scan's clock for aligned geometry, or each track's native angle."""
-    time, angle, edge = synoptic_skyline(campaign)
-    edge_x = time if clock is not None else angle
-    ax.plot(edge_x, edge, color="0.22", linewidth=0.75)
-    terrain_bounds = ax.dataLim.frozen()
-
-    colours = station_colours(campaign)
-    for site in campaign["stations"]:
-        t, a, height = np.asarray(campaign["station_limb_tracks"][site["name"]]).T
-        x = (
-            a
-            if clock is None
-            else np.interp(a, clock[:, 1], clock[:, 0], left=np.nan, right=np.nan)
-        )
-        (track,) = ax.plot(
-            x,
-            height,
-            linewidth=0.65,
-            color=colours[site["name"]],
-        )
-        intervals = np.asarray(site["dark"]).reshape(-1, 2)
-        for side, marker, sign in ((0, TICKDOWN, -1), (1, TICKUP, 1)):
-            contacts = intervals[:, side]
-            if site["clipped"][side]:
-                contacts = contacts[1:] if side == 0 else contacts[:-1]
-            i = np.searchsorted(t, contacts)
-            terrain_bounds.update_from_data_xy(
-                np.column_stack((x[i], height[i])), ignore=False
-            )
-            # Keep the contact angle exact. A one-point gap exposes the intersection.
-            shift = ScaledTranslation(0, sign / 72, ax.figure.dpi_scale_trans)
-            ax.plot(
-                x[i],
-                height[i],
-                linestyle="none",
-                marker=marker,
-                markersize=3.5,
-                markeredgewidth=0.75,
-                color=track.get_color(),
-                transform=ax.transData + shift,
-            )
-            if inspect and site["name"] == campaign["active_station"]:
-                first = 2 if side == 0 and site["clipped"][0] else side
-                for j, index in enumerate(i):
-                    ax.plot(
-                        x[index],
-                        height[index],
-                        "o",
-                        markersize=9,
-                        fillstyle="none",
-                        color=track.get_color(),
-                        gid=f"inspect-synoptic-{first + 2 * j}",
-                    )
-    # Clear stellar tracks can extend far above the relief. Frame the terrain
-    # and the edge actually sampled at every station's contact.
-    ax.dataLim.set(terrain_bounds)
-    ax.autoscale_view()
-    if ax.get_ylim()[0] <= 0 <= ax.get_ylim()[1]:
-        ax.axhline(0, linewidth=0.6, linestyle=":", color="0.5", zorder=0)
-    height_axis(ax, campaign.get("height_arcsec_per_km"), above="reference sphere")
-    if clock is not None:
-        ax.set_xlim(time[0], time[-1])
-        ax.tick_params(bottom=False, labelbottom=False)
-
-
-def comparison_figure(profiles):
+def comparison_figure(profiles, *, standalone=True):
     figure = report_figure(5)
     limb, residual = figure.subplots(2, 1, sharex=True, height_ratios=(2, 1))
     for profile in profiles:
@@ -244,13 +122,14 @@ def comparison_figure(profiles):
                 label=label,
             )
         )
-    figure.legend(
-        handles=styles,
-        loc="outside lower center",
-        ncols=len(styles),
-        frameon=False,
-        fontsize="small",
-    )
+    if standalone:
+        figure.legend(
+            handles=styles,
+            loc="outside lower center",
+            ncols=len(styles),
+            frameon=False,
+            fontsize="small",
+        )
     limb.set_ylabel("Projected height above\nreference sphere (m)")
     residual.axhline(0, color="0.5", linewidth=0.7, zorder=0)
     residual.set_ylabel("Observed − predicted\nheight (m)")

@@ -10,10 +10,15 @@ test("the station sheet links contacts offline and prints in light", async ({ pa
   await expect(page).toHaveTitle(new RegExp(`Station ${mapData.active} field sheet`));
   await expect(page.locator("#map .station-pin")).toHaveCount(mapData.stations.length);
   await expect(page.locator("#coordinates tr")).toHaveCount(mapData.stations.length);
+  const named = mapData.stations.filter(s => mapData.labels[s.name] !== s.name);
+  if (named.length) {
+    await expect(page.getByRole("columnheader", { name: "Name", exact: true })).toBeVisible();
+    const row = page.locator("#coordinates tr").filter({has: page.getByText(named[0].name, {exact: true})});
+    await expect(row.locator("td").first()).toHaveText(mapData.labels[named[0].name]);
+  }
   await page.locator(".contact-time").first().click();
   await expect(page.locator("#lunar-terrain .selected")).toBeVisible();
-  if (mapData.stations.length > 1)
-    await expect(page.locator('#prediction [id^="inspect-synoptic-"].selected')).toBeVisible();
+  await expect(page.locator('#prediction [id^="inspect-limb-"].selected')).toBeVisible();
   const control = page.getByLabel("Appearance");
   const figure = page.locator("#prediction svg");
   await page.emulateMedia({ colorScheme: "dark" });

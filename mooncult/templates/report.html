@@ -4,7 +4,10 @@
     <div id="station-limb" class="chart" role="img" aria-label="Lunar limb profiles and station visibility timelines">
       {{ timeline | safe }}
     </div>
-    <figcaption>{{ caption }}</figcaption>
+    <figcaption>
+      {% if limb_key %}<p>{{ limb_key }}</p>{% endif %}
+      {{ caption }}
+    </figcaption>
   </figure>
   {% if click_to_place %}<p id="placement-action" class="screen-only" role="status">Click the detailed limb or its count panel to move {{ station }} across track. The limb uses the clicked angle, the count panel the end of the scan.</p>{% endif %}
 </section>
@@ -25,7 +28,8 @@
         {% endfor %}
       </div>
       <figcaption>
-        Contours give elevation above the lunar reference sphere (km). Contact markers locate the crest that intercepts the stellar ray.
+        Contours give elevation above the reference sphere (km). Blue and red mark earthward and starward terrain crossings. Black follows the skyline crest, with dashes across depth changes.
+        Downward and upward triangles locate disappearances and reappearances. A cross marks the mean-limb origin when in view.
         {% if terrain_clock %}This map counts seconds from {{ terrain_clock }} UTC.{% endif %}
         <output id="crest-coordinate"></output>
       </figcaption>
@@ -41,7 +45,7 @@
         {{ comparison | safe }}
       </div>
       <figcaption>
-        At each reported contact time, the residual gives the stellar ray’s height above the predicted skyline at that instrument.
+        Solid curves show the predicted skyline and dashed curves the stellar track. Downward and upward triangles mark reported disappearances and reappearances. The residual is the ray’s height above the instrument’s predicted skyline at the reported UTC.
       </figcaption>
     </figure>
   </section>

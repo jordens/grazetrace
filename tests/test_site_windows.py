@@ -7,15 +7,10 @@ import spiceypy as spice
 from astropy import units as u
 from astropy.time import Time
 from astropy.utils import iers
-from matplotlib.markers import TICKDOWN, TICKUP
+from matplotlib.markers import TICKUP
 from scipy.integrate import quad
 
 from mooncult.astrometry import cut_errors
-from mooncult.comparison import (
-    contact_edge_difference_m,
-    draw_station_limb,
-    matched_angle_clock,
-)
 from mooncult.fetch import KERNELS, default_data_directory
 from mooncult.figures import report_figure
 from mooncult.geometry import (
@@ -29,6 +24,11 @@ from mooncult.geometry import (
 )
 from mooncult.predict import nearest_utc_minute, predict
 from mooncult.profile import profile_figure
+from mooncult.station_tracks import (
+    contact_edge_difference_m,
+    draw_station_limb,
+    matched_angle_clock,
+)
 from mooncult.terrain import load_terrain
 
 DATA = default_data_directory()
@@ -55,15 +55,17 @@ class CampaignClock(unittest.TestCase):
         def display():
             axis = report_figure(3).subplots()
             clock = matched_angle_clock(event)
+            axis.set_ylim(-0.2, 1.1)
             draw_station_limb(axis, event, clock, inspect=False)
-            d, r = [
-                line.get_xdata()[0]
+            contacts = [
+                x
                 for line in axis.lines
-                if line.get_marker() in (TICKDOWN, TICKUP) and len(line.get_xdata())
+                if line.get_marker() == TICKUP
+                for x in line.get_xdata()
             ]
             self.assertLess(axis.get_ylim()[1], 3)
-            self.assertGreater(axis.get_ylim()[1], 2)
-            return clock, [d, r]
+            self.assertGreaterEqual(axis.get_ylim()[1], 2)
+            return clock, contacts
 
         clock, contacts = display()
         self.assertIsNotNone(clock)
@@ -71,22 +73,21 @@ class CampaignClock(unittest.TestCase):
         self.assertAlmostEqual(contact_edge_difference_m(event), 4000 / 3)
         event.update(epoch="2026-01-01T00:00:00Z", profile=[[0, 0], [4, 0]])
         figure = profile_figure(event, timeline=True)
-        limb, timeline, counts, synoptic = figure.axes
+        limb, timeline, counts = figure.axes
         self.assertAlmostEqual(limb.bbox.xmax, counts.bbox.xmin)
         self.assertEqual(counts.get_xlim()[0], 0)
-        self.assertAlmostEqual(limb.bbox.ymin, synoptic.bbox.ymax)
-        self.assertAlmostEqual(synoptic.bbox.ymin, timeline.bbox.ymax)
-        self.assertAlmostEqual(
-            limb.bbox.height / np.ptp(limb.get_ylim()),
-            synoptic.bbox.height / np.ptp(synoptic.get_ylim()),
-        )
-        for axis in (limb, synoptic):
-            self.assertEqual(axis.get_xlim(), timeline.get_xlim())
+        self.assertAlmostEqual(limb.bbox.ymin, timeline.bbox.ymax)
+        self.assertEqual(limb.get_xlim(), timeline.get_xlim())
         self.assertGreaterEqual(timeline.get_xlim()[1], 22)
         event["station_limb_tracks"]["B"][2][1] = 15
         clock, contacts = display()
         self.assertIsNone(clock)
         np.testing.assert_equal(contacts, [11, 15])
+        limb, timeline, counts, synoptic = profile_figure(event, timeline=True).axes
+        self.assertAlmostEqual(
+            limb.bbox.height / np.ptp(limb.get_ylim()),
+            synoptic.bbox.height / np.ptp(synoptic.get_ylim()),
+        )
         event["axis_angle_track"][-1][1] = 16
         self.assertIsNone(matched_angle_clock(event))
         self.assertIsNone(contact_edge_difference_m(event))

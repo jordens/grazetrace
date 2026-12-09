@@ -9,9 +9,9 @@ from urllib.parse import parse_qs, urlsplit
 from astropy import units as u
 from astropy.coordinates import Angle
 
-from .comparison import contact_edge_difference_m
 from .geometry import REFERENCE_KM, fresnel_length
 from .ground import GLO90_NOTICE
+from .station_tracks import contact_edge_difference_m
 
 
 @dataclass(frozen=True)
@@ -237,7 +237,7 @@ def profile_caption(campaign):
         )
         if campaign.get("station_limb_tracks"):
             notes.append(
-                f"Dashed cuts align stations by lunar angle on {field_station}’s clock. Labels give each station’s predicted count."
+                "Stellar tracks align by lunar axis angle. Ticks above each track mark predicted contacts. Timeline labels give contact counts."
             )
         if cut := campaign.get("stellar_cut"):
             notes.append(
@@ -246,13 +246,11 @@ def profile_caption(campaign):
             )
     if campaign.get("station_limb_tracks"):
         notes.append(
-            f"The middle panel shows {field_station}’s skyline above the reference sphere. "
-            "Stations can reach the same lunar angle at different times as the Moon rotates, changing the projected skyline. "
-            "Ticks below and above each track mark its station’s predicted disappearances and reappearances."
+            "The Moon rotates between stations’ passages at the same lunar angle."
         )
         if (difference := contact_edge_difference_m(campaign)) is not None:
             notes.append(
-                f"At other stations’ contacts within the shared scan, the largest height difference from the plotted skyline is {difference:.2g} m."
+                f"At matched contacts, other stations’ rays differ from the displayed skyline by up to {difference:.2g} m."
             )
     if any("dark" in site for site in campaign["stations"]):
         notes.append(
@@ -266,17 +264,7 @@ def profile_caption(campaign):
         notes.append(
             "Observed rows show reported intervals. Recording coverage between them is unknown."
         )
-    sensitive = [
-        site["name"] for site in campaign["stations"] if site.get("sampling_sensitive")
-    ]
-    if sensitive:
-        notes.append(
-            f"Coarser time sampling changes the predicted count at {', '.join(sensitive)}."
-        )
-    field = campaign.get("crests", {})
-    if field and "depth_unit" not in field:
-        notes.append("Crest colours distinguish earthward and starward terrain.")
-    if field.get("partial"):
+    if campaign.get("crests", {}).get("partial"):
         notes.append("The DEM crop covers only part of the crest search.")
     return " ".join(notes)
 
