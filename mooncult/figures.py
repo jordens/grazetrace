@@ -18,13 +18,17 @@ def report_figure(height):
     return Figure(figsize=(10.5, height), layout="constrained")
 
 
-def angular_height_axis(axis, arcsec_per_km, *, above):
-    """Convert projected kilometres at the selected station's reference range."""
-    right = axis.secondary_yaxis(
-        "right",
+def height_axis(axis, arcsec_per_km, *, above):
+    """Pair the two height rulers at the selected station's reference range."""
+    axis.set_ylabel(f"Above {above} (km)")
+    if not arcsec_per_km:
+        return
+    angle = axis.secondary_yaxis(
+        "left",
         functions=(lambda km: km * arcsec_per_km, lambda arc: arc / arcsec_per_km),
     )
-    right.set_ylabel(f"Approx. height above {above} (arcsec)")
+    angle.spines["left"].set_position(("outward", 46))
+    angle.set_ylabel("≈ arcsec")
 
 
 def reading_grid(axis):

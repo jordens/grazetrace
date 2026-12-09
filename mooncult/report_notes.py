@@ -9,6 +9,7 @@ from urllib.parse import parse_qs, urlsplit
 from astropy import units as u
 from astropy.coordinates import Angle
 
+from .comparison import contact_edge_difference_m
 from .geometry import REFERENCE_KM, fresnel_length
 from .ground import GLO90_NOTICE
 
@@ -56,11 +57,6 @@ def model_sources(campaign, predicted):
             )
         else:
             text += " Space motion and stellar parallax included."
-        if cut := campaign.get("stellar_cut"):
-            text += (
-                f" Propagated catalogue 1σ reaches {max(cut['sigma_m']):.2g} m across the cut "
-                f"and {1000 * cut['max_along_seconds']:.2g} ms along it."
-            )
         origin = event.get("star", {}).get("provenance", {})
         links = ()
         if str(origin.get("url", "")).startswith(("https://", "http://")):
@@ -232,10 +228,6 @@ def model_sources(campaign, predicted):
 def profile_caption(campaign):
     field_station = campaign.get("active_station")
     notes = []
-    if campaign.get("station_limb_tracks"):
-        notes.append(
-            f"Above, the grey skyline and angular height scale use {field_station}’s viewpoint. Ticks below and above each stellar track mark that station’s disappearances and reappearances."
-        )
     if "relief" in campaign:
         skyline = (
             f"{field_station}’s skyline" if field_station else "the reference skyline"
@@ -245,10 +237,27 @@ def profile_caption(campaign):
         )
         if campaign.get("station_limb_tracks"):
             notes.append(
-                f"Dashed cuts align stations at the same lunar angle on {field_station}’s clock. Their starting heights extend into the count panel. Labels give each instrument’s predicted count."
+                f"Dashed cuts align stations by lunar angle on {field_station}’s clock. Labels give each station’s predicted count."
+            )
+        if cut := campaign.get("stellar_cut"):
+            notes.append(
+                f"Stellar catalogue uncertainty (1σ) reaches {max(cut['sigma_m']):.2g} m across the cut "
+                f"and {1000 * cut['max_along_seconds']:.2g} ms along it. These shifts are correlated across stations."
+            )
+    if campaign.get("station_limb_tracks"):
+        notes.append(
+            f"The middle panel shows {field_station}’s skyline above the reference sphere. "
+            "Stations can reach the same lunar angle at different times as the Moon rotates, changing the projected skyline. "
+            "Ticks below and above each track mark its station’s predicted disappearances and reappearances."
+        )
+        if (difference := contact_edge_difference_m(campaign)) is not None:
+            notes.append(
+                f"At other stations’ contacts within the shared scan, the largest height difference from the plotted skyline is {difference:.2g} m."
             )
     if any("dark" in site for site in campaign["stations"]):
-        notes.append("Timeline bars give each station’s dark intervals in reception time.")
+        notes.append(
+            "Timeline bars give dark intervals in reception time, calculated with each station’s own skyline."
+        )
     elif placement := campaign.get("placement"):
         notes.append(placement)
     if any(any(site.get("clipped", [])) for site in campaign["stations"]):

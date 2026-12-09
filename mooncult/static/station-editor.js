@@ -46,7 +46,7 @@ document.addEventListener("click", async (e) => {
   const height = height_km[0] + y * (height_km[1] - height_km[0]);
   const index =
     panel.id === "place-counts"
-      ? 0
+      ? ground_m_per_km.length - 1
       : Math.max(0, Math.min(1, x)) * (ground_m_per_km.length - 1);
   const first = Math.floor(index);
   const scale =

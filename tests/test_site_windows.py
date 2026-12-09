@@ -11,7 +11,11 @@ from matplotlib.markers import TICKDOWN, TICKUP
 from scipy.integrate import quad
 
 from mooncult.astrometry import cut_errors
-from mooncult.comparison import draw_station_limb, matched_angle_clock
+from mooncult.comparison import (
+    contact_edge_difference_m,
+    draw_station_limb,
+    matched_angle_clock,
+)
 from mooncult.fetch import KERNELS, default_data_directory
 from mooncult.figures import report_figure
 from mooncult.geometry import (
@@ -24,6 +28,7 @@ from mooncult.geometry import (
     unit,
 )
 from mooncult.predict import nearest_utc_minute, predict
+from mooncult.profile import profile_figure
 from mooncult.terrain import load_terrain
 
 DATA = default_data_directory()
@@ -63,12 +68,28 @@ class CampaignClock(unittest.TestCase):
         clock, contacts = display()
         self.assertIsNotNone(clock)
         np.testing.assert_allclose(contacts, [2, 4 / 3])
+        self.assertAlmostEqual(contact_edge_difference_m(event), 4000 / 3)
+        event.update(epoch="2026-01-01T00:00:00Z", profile=[[0, 0], [4, 0]])
+        figure = profile_figure(event, timeline=True)
+        limb, timeline, counts, synoptic = figure.axes
+        self.assertAlmostEqual(limb.bbox.xmax, counts.bbox.xmin)
+        self.assertEqual(counts.get_xlim()[0], 0)
+        self.assertAlmostEqual(limb.bbox.ymin, synoptic.bbox.ymax)
+        self.assertAlmostEqual(synoptic.bbox.ymin, timeline.bbox.ymax)
+        self.assertAlmostEqual(
+            limb.bbox.height / np.ptp(limb.get_ylim()),
+            synoptic.bbox.height / np.ptp(synoptic.get_ylim()),
+        )
+        for axis in (limb, synoptic):
+            self.assertEqual(axis.get_xlim(), timeline.get_xlim())
+        self.assertGreaterEqual(timeline.get_xlim()[1], 22)
         event["station_limb_tracks"]["B"][2][1] = 15
         clock, contacts = display()
         self.assertIsNone(clock)
         np.testing.assert_equal(contacts, [11, 15])
         event["axis_angle_track"][-1][1] = 16
         self.assertIsNone(matched_angle_clock(event))
+        self.assertIsNone(contact_edge_difference_m(event))
 
     def test_round_across_midnight_and_leap_second(self):
         for utc, minute in (
