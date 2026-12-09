@@ -84,4 +84,6 @@ For station measurements in a portable project, run `python -m grazetrace.predic
 
 ## Development checks
 
+Install the development tools with `python -m pip install --group lint` and `npm ci`. Run `npm run review:complexity` in the activated environment to locate long parameter lists and branching hotspots in the planner.
+
 From the activated Python environment, run `python -m grazetrace.fetch` for the reference kernels and global terrain, then `python -m unittest discover -s tests`. For browser tests run `npm ci`, `npx playwright install --no-shell chromium` and `npm run test:browser`. Set `CHROME_BIN` to use an installed Chromium executable.

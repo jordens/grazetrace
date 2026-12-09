@@ -1,3 +1,6 @@
+/* global L */
+/* exported streetLayer, aerialLayer */
+
 function streetLayer(maxZoom = 22) {
   return L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", {
     maxNativeZoom: 19,

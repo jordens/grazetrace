@@ -1,3 +1,5 @@
+/* global L, streetLayer, candidateStretch, lookupGaia */
+
 const {
   rows,
   paths,
@@ -17,7 +19,7 @@ document.querySelector("h1").textContent = paths
   : "Published path · " + target;
 const row = document.querySelector("#row"),
   catalogue = document.querySelector("#catalogue");
-const status = document.querySelector("output");
+const statusOutput = document.querySelector("output");
 const map = L.map("map");
 streetLayer(19).addTo(map);
 solutions.forEach(addSolution);
@@ -226,9 +228,9 @@ document.querySelector("#solution").onchange = async (e) => {
     addSolution(doc.inputs?.event ?? doc);
     catalogue.selectedIndex = catalogue.length - 1;
     catalogue.onchange();
-    status.textContent = "";
+    statusOutput.textContent = "";
   } catch {
-    status.textContent =
+    statusOutput.textContent =
       "Choose an event JSON containing the target’s catalogue solution.";
   }
 };
@@ -236,7 +238,8 @@ document.querySelector("form").onsubmit = async (e) => {
   e.preventDefault();
   const form = e.target;
   if (!catalogue.value) {
-    status.textContent = "Select the catalogue solution for " + target + ".";
+    statusOutput.textContent =
+      "Select the catalogue solution for " + target + ".";
     return;
   }
   const [latitude, longitude, epoch] = position;
@@ -255,7 +258,7 @@ document.querySelector("form").onsubmit = async (e) => {
   }
   form.inert = true;
   try {
-    status.textContent = "Reading catalogue solution…";
+    statusOutput.textContent = "Reading catalogue solution…";
     const star =
       catalogue.value === "lookup"
         ? await lookupGaia(document.querySelector("#gaia").value)
@@ -271,11 +274,11 @@ document.querySelector("form").onsubmit = async (e) => {
       star,
       published_path: published,
     });
-    status.textContent = "Preparing the scouting map…";
+    statusOutput.textContent = "Preparing the scouting map…";
     form.submit();
   } catch (error) {
     form.inert = false;
-    status.textContent = error.message;
+    statusOutput.textContent = error.message;
   }
 };
 window.addEventListener("pageshow", () => {

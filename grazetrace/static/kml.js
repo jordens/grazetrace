@@ -1,3 +1,6 @@
+/* global L */
+/* exported stationKml */
+
 function stationKml(title, stations, guide, corridor) {
   const ns = "http://www.opengis.net/kml/2.2";
   const xml = document.implementation.createDocument(ns, "kml", null);

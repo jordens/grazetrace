@@ -54,7 +54,7 @@ def track_preview(event):
         pointing = target_pointing(track, times, star)
         return [
             [p.lat.deg, p.lon.deg, t.utc.unix, sky.alt.deg, sky.az.deg]
-            for p, t, sky in zip(track, times, pointing)
+            for p, t, sky in zip(track, times, pointing, strict=True)
             if sky.alt.deg > 0
         ]
     raise ValueError("Could not trace the regional mean limb near this reference.")
@@ -78,7 +78,11 @@ def scan_meridians(event):
         )
         times = centre + np.linspace(-STRETCH_SECONDS, STRETCH_SECONDS, 7) * u.s
         sites.extend(
-            zip(smooth_track(site, times, star, pressure_scale=pressure_scale), times)
+            zip(
+                smooth_track(site, times, star, pressure_scale=pressure_scale),
+                times,
+                strict=True,
+            )
         )
     for station in event.get("stations", []):
         point = location(

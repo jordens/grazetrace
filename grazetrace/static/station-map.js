@@ -1,3 +1,5 @@
+/* global L, addStationLayers, fileSlug, downloadFile, stationKml, saveProject, downloadProject */
+
 const initial = JSON.parse(document.getElementById("map-data").textContent);
 const { roads, editable } = initial;
 let { stations, labels, active, event: eventPlan } = initial;
@@ -375,10 +377,7 @@ function showStationSightline(station) {
 }
 
 let editing;
-function drawStations() {
-  stationPins.clearLayers();
-  editing?.updateButtons(stations.length, active);
-
+function showRoadCoverage() {
   const coverage = document.querySelector("#road-coverage");
   const box = initial.road_extent;
   const outside = box
@@ -399,6 +398,74 @@ function drawStations() {
   else if (!roads && editable)
     coverage.textContent = "Export prepares offline roads for these stations.";
   else coverage.textContent = "";
+}
+
+function drawStationPin(site) {
+  const label = document.createElement("b");
+  label.textContent = labels[site.name];
+  const icon = L.divIcon({
+    className: "station-pin" + (site.name === active ? " active" : ""),
+    html: label,
+    iconSize: [32, 32],
+    iconAnchor: [16, 16],
+  });
+  const pin = L.marker(stationPoint(site), {
+    icon,
+    draggable: editable,
+    interactive: !fixedStation,
+    keyboard: !fixedStation,
+    title: site.name,
+    autoPanOnFocus: false,
+  }).addTo(stationPins);
+  if (!fixedStation) pin.on("click", () => selectStation(site));
+
+  if (editing)
+    pin.on("dragend", () => {
+      const proposed = pin.getLatLng().wrap();
+      pin.setLatLng(stationPoint(site));
+      editing.move(site, proposed);
+    });
+}
+
+function drawStationRow(site, named) {
+  const row = coordinates.insertRow();
+  const nameCell = row.insertCell();
+  if (fixedStation) {
+    nameCell.textContent = labels[site.name];
+    if (site.name === active) nameCell.setAttribute("aria-current", "true");
+  } else {
+    const link = document.createElement("a");
+    link.href = "#site=" + encodeURIComponent(site.name);
+    link.textContent = labels[site.name];
+    if (site.name === active) link.setAttribute("aria-current", "true");
+    link.onclick = async (e) => {
+      if (e.ctrlKey || e.metaKey || e.shiftKey || e.altKey) return;
+      e.preventDefault();
+      await selectStation(site);
+      coordinates
+        .querySelector("a[aria-current]")
+        ?.focus({ preventScroll: true });
+    };
+    nameCell.append(link);
+  }
+
+  if (named)
+    row.insertCell().textContent =
+      labels[site.name] === site.name ? "—" : site.name;
+  if (editing) editing.coordinateCells(row, site);
+  else {
+    for (const value of [site.latitude, site.longitude])
+      row.insertCell().textContent = value.toFixed(5);
+  }
+  showTerrainHeight(row.insertCell(), site.mapped_surface);
+  if (editing) editing.instrumentCells(row, site, apertureBasis(site));
+  else row.insertCell().textContent = apertureLabel(site);
+}
+
+function drawStations() {
+  stationPins.clearLayers();
+  editing?.updateButtons(stations.length, active);
+  showRoadCoverage();
   showStationSightline(
     stations.find((s) => s.name === active) ||
       stations[Math.floor(stations.length / 2)],
@@ -407,63 +474,8 @@ function drawStations() {
   const named = stations.some((site) => labels[site.name] !== site.name);
   document.querySelector("#station-name-column").hidden = !named;
   for (const site of stations) {
-    const label = document.createElement("b");
-    label.textContent = labels[site.name];
-    const icon = L.divIcon({
-      className: "station-pin" + (site.name === active ? " active" : ""),
-      html: label,
-      iconSize: [32, 32],
-      iconAnchor: [16, 16],
-    });
-    const pin = L.marker(stationPoint(site), {
-      icon,
-      draggable: editable,
-      interactive: !fixedStation,
-      keyboard: !fixedStation,
-      title: site.name,
-      autoPanOnFocus: false,
-    }).addTo(stationPins);
-    if (!fixedStation) pin.on("click", () => selectStation(site));
-
-    if (editing)
-      pin.on("dragend", () => {
-        const proposed = pin.getLatLng().wrap();
-        pin.setLatLng(stationPoint(site));
-        editing.move(site, proposed);
-      });
-
-    const row = coordinates.insertRow();
-    const nameCell = row.insertCell();
-    if (fixedStation) {
-      nameCell.textContent = labels[site.name];
-      if (site.name === active) nameCell.setAttribute("aria-current", "true");
-    } else {
-      const link = document.createElement("a");
-      link.href = "#site=" + encodeURIComponent(site.name);
-      link.textContent = labels[site.name];
-      if (site.name === active) link.setAttribute("aria-current", "true");
-      link.onclick = async (e) => {
-        if (e.ctrlKey || e.metaKey || e.shiftKey || e.altKey) return;
-        e.preventDefault();
-        await selectStation(site);
-        coordinates
-          .querySelector("a[aria-current]")
-          ?.focus({ preventScroll: true });
-      };
-      nameCell.append(link);
-    }
-
-    if (named)
-      row.insertCell().textContent =
-        labels[site.name] === site.name ? "—" : site.name;
-    if (editing) editing.coordinateCells(row, site);
-    else {
-      for (const value of [site.latitude, site.longitude])
-        row.insertCell().textContent = value.toFixed(5);
-    }
-    showTerrainHeight(row.insertCell(), site.mapped_surface);
-    if (editing) editing.instrumentCells(row, site, apertureBasis(site));
-    else row.insertCell().textContent = apertureLabel(site);
+    drawStationPin(site);
+    drawStationRow(site, named);
   }
 }
 

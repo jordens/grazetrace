@@ -228,20 +228,19 @@ class StationWindows(unittest.TestCase):
             {"name": "West", "longitude": 10, "latitude": 53.72036, "height": 0},
         ]
         terrain = load_terrain(DATA / "ldem_16.lbl")
+        event["sampling"] = {"step": 1, "station_step": 1, "half_window": 150}
         with (
             iers.conf.set_temp("auto_download", False),
             spice.KernelPool([str(DATA / k) for k in KERNELS]),
         ):
             views = [
                 predict(
-                    event,
+                    dict(event, timeline_epoch=event["epoch"])
+                    if active is sites[0]
+                    else event,
                     terrain,
                     reference=active,
                     sites=sites,
-                    timeline_epoch=event["epoch"] if active is sites[0] else None,
-                    step=1,
-                    station_step=1,
-                    half_window=150,
                 )
                 for active in sites
             ]
@@ -250,7 +249,6 @@ class StationWindows(unittest.TestCase):
         batch_input = dict(
             editable_project(original),
             terrain="ldem_16.lbl",
-            sampling={"step": 1, "station_step": 1, "half_window": 150},
             scouting={"ground": [], "surface": []},
         )
         with PlanningSession(DATA) as session:
@@ -273,7 +271,7 @@ class StationWindows(unittest.TestCase):
             self.assertNotIn("lunar_map_png", project["prediction"])
         panels = [timeline_panels(view) for view in views]
         reference_limits = []
-        for view, axes in zip(views, panels):
+        for view, axes in zip(views, panels, strict=True):
             low, high = axes["limb"].get_ylim()
             edge = np.asarray(view["relief"]) / 1000
             self.assertLess(low, edge.min())
@@ -324,7 +322,7 @@ class StationWindows(unittest.TestCase):
             )
         self.assertGreater(len(east["dark"]), 1)
         self.assertGreater(len(west["dark"]), 1)
-        for a, b in zip(views[0]["stations"], views[1]["stations"]):
+        for a, b in zip(views[0]["stations"], views[1]["stations"], strict=True):
             self.assertEqual(a["offset"], b["offset"])
             np.testing.assert_allclose(
                 a["dark"], np.asarray(b["dark"]) + rebase, atol=1e-8, rtol=0

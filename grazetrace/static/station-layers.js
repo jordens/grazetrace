@@ -1,3 +1,6 @@
+/* global L, streetLayer, aerialLayer */
+/* exported addStationLayers */
+
 function addStationLayers(map, { roads, landmarks, missing_landmarks, event }) {
   const offline = L.layerGroup();
   map.createPane("offlineMap").style.zIndex = 350;

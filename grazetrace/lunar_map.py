@@ -148,7 +148,7 @@ def project_limb(scan, passage, gaps, basis):
     )
     earthward, starward = [], []
     incomplete = False
-    for (a, b), t in zip(edges, midpoints):
+    for (a, b), t in zip(edges, midpoints, strict=True):
         i = np.searchsorted(times, t)
         lo, hi = np.searchsorted(times, [a, b])
         enters, leaves, missing = surface_crossings(
@@ -168,7 +168,9 @@ def project_limb(scan, passage, gaps, basis):
         indices = np.searchsorted(times, [t for _, t in contacts])
         depth = np.empty(len(indices))
         rho = terrain.radii(radial[indices], rays[indices], depth_m=depth)
-        for i, beta, (key, _) in zip(indices, np.arctan2(depth, rho), contacts):
+        for i, beta, (key, _) in zip(
+            indices, np.arctan2(depth, rho), contacts, strict=True
+        ):
             q = radial[i] * np.cos(beta) + rays[i] * np.sin(beta)
             point = REFERENCE_KM * (map_axes @ q)
             contact_latlon[key] = np.degrees(
@@ -208,7 +210,7 @@ def lunar_map(terrain, limb):
     pad = max(0.1, 0.04 * max(high - low))
     low, high = low - pad, high + pad
     step = max(high - low) / 540
-    x, y = [np.arange(a, b + step, step) for a, b in zip(low, high)]
+    x, y = [np.arange(a, b + step, step) for a, b in zip(low, high, strict=True)]
     xx, yy = np.meshgrid(x / REFERENCE_KM, y / REFERENCE_KM)
     zz = np.sqrt(np.maximum(0, 1 - xx**2 - yy**2))
     normal, across, up = limb.basis
@@ -308,7 +310,7 @@ def lunar_map(terrain, limb):
             limb.time_x,
             labels=[f"{seconds:g}" for seconds in limb.time_ticks],
         )
-        for label, t in zip(upper.get_xticklabels(), limb.time_ticks):
+        for label, t in zip(upper.get_xticklabels(), limb.time_ticks, strict=True):
             if t == 0:
                 label.set_weight("bold")
     if np.all(low <= 0) and np.all(high >= 0):

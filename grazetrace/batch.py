@@ -70,7 +70,7 @@ def main():
         parser.error("station count and spacing must be positive")
     grid = {
         "count": args.count,
-        "grid_centre": args.grid_centre,
+        "centre": args.grid_centre,
         "spacing": args.spacing,
         "minimum": args.min_contacts,
     }
@@ -79,7 +79,7 @@ def main():
             None,
             event,
             mean_limb=args.mean_limb or "stations" not in event,
-            grid=grid,
+            grid={key: value for key, value in grid.items() if value is not None},
             project_only=args.project_only,
         )
     args.output.write_text(

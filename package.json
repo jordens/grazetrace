@@ -2,7 +2,9 @@
   "name": "grazetrace-planner",
   "private": true,
   "scripts": {
-    "check:format": "prettier --check \"grazetrace/static/*.{js,css}\" \"tests/browser/*.mjs\" playwright.config.mjs",
+    "lint": "eslint grazetrace/static tests/browser *.mjs",
+    "review:complexity": "ruff check grazetrace --select C901,PLR0913 --config lint.pylint.max-args=5 --output-format concise --exit-zero && eslint grazetrace/static --rule \"complexity: [warn, 10]\"",
+    "check:format": "prettier --check \"grazetrace/static/*.{js,css}\" \"tests/browser/*.mjs\" \"*.mjs\"",
     "test:browser": "playwright test"
   },
   "license": "BSD-2-Clause",
@@ -10,7 +12,10 @@
     "leaflet": "1.9.4"
   },
   "devDependencies": {
+    "@eslint/js": "10.0.1",
     "@playwright/test": "1.65.2",
+    "eslint": "10.16.0",
+    "globals": "17.15.0",
     "prettier": "3.10.2"
   }
 }

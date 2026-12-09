@@ -23,6 +23,15 @@ dependencies = [
 [project.scripts]
 grazetrace = "grazetrace.workbench:main"
 
+[dependency-groups]
+lint = ["ruff==0.16.6"]
+
+[tool.ruff.lint]
+extend-select = ["B", "C4", "I", "PIE", "PLR0913", "RUF100", "UP"]
+
+[tool.ruff.lint.pylint]
+max-args = 8
+
 [build-system]
 requires = ["setuptools>=77.0.3"]
 build-backend = "setuptools.build_meta"

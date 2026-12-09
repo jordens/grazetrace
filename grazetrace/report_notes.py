@@ -60,14 +60,22 @@ def model_sources(campaign, predicted):
     site = next(
         (s for s in predicted if s["name"] == campaign.get("active_station")), None
     )
-    c = campaign.get("circumstances", {})
-    rows = []
+    circumstances = campaign.get("circumstances", {})
+    return [
+        *astrometry_notes(campaign, event, circumstances),
+        *light_path_notes(campaign, event, circumstances),
+        *terrain_notes(campaign, site, circumstances),
+        *event_references(event),
+    ]
+
+
+def astrometry_notes(campaign, event, circumstances):
     if star := campaign.get("star"):
         text = star + "."
-        if "space_motion_m" in c:
+        if "space_motion_m" in circumstances:
             text += (
                 f" At lunar range, space motion since the catalogue epoch shifts the ray "
-                f"{c['space_motion_m']:,.1f} m and stellar parallax shifts it {c['parallax_m']:.2g} m."
+                f"{circumstances['space_motion_m']:,.1f} m and stellar parallax shifts it {circumstances['parallax_m']:.2g} m."
             )
         else:
             text += " Space motion and stellar parallax included."
@@ -79,60 +87,66 @@ def model_sources(campaign, predicted):
             text += " Adopted radial velocity 0 km/s (unavailable in catalogue)."
         if origin.get("unreliable_astrometry"):
             text += " Gaia flags this astrometry as unreliable. Check the target solution before placing stations."
-        rows.append(ModelNote("Star", text, links))
+        yield ModelNote("Star", text, links)
     if orientation := campaign.get("earth_orientation"):
         text = (
             "IAU precession–nutation with Earth rotation and polar motion from "
             f"IERS ({orientation})."
         )
-        if "ut1_error_ms" in c:
-            text += f" Daily UT1 forecast uncertainty {c['ut1_error_ms']:.2g} ms ({c['ut1_site_error_m']:.2g} m east–west at this latitude)."
+        if "ut1_error_ms" in circumstances:
+            text += f" Daily UT1 forecast uncertainty {circumstances['ut1_error_ms']:.2g} ms ({circumstances['ut1_site_error_m']:.2g} m east–west at this latitude)."
         text += " Fixed ground coordinates omit site motion and tides."
-        rows.append(
-            ModelNote(
-                "Observer", text, (("IERS data", "https://datacenter.iers.org/"),)
-            )
+        yield ModelNote(
+            "Observer", text, (("IERS data", "https://datacenter.iers.org/"),)
         )
     if "de440s.bsp" in event.get(
         "astronomy_sha256", campaign.get("inputs", {}).get("kernels", [])
     ):
         text = "DE440s orbit and DE440 orientation at lunar passage, one Moon-centre light time before reception"
-        text += f" ({c['light_time_s']:.3f} s)." if "light_time_s" in c else "."
-        if "light_time_translation_km" in c:
-            text += (
-                f" Over that time the barycentric centre moves {c['light_time_translation_km']:.2g} km across "
-                f"the ray and rotation moves the limb location {c['light_time_rotation_m']:.2g} m on the surface."
-            )
-        rows.append(
-            ModelNote(
-                "Moon",
-                text,
-                (
-                    (
-                        "NAIF kernels",
-                        "https://naif.jpl.nasa.gov/pub/naif/generic_kernels/",
-                    ),
-                ),
-            )
+        text += (
+            f" ({circumstances['light_time_s']:.3f} s)."
+            if "light_time_s" in circumstances
+            else "."
         )
+        if "light_time_translation_km" in circumstances:
+            text += (
+                f" Over that time the barycentric centre moves {circumstances['light_time_translation_km']:.2g} km across "
+                f"the ray and rotation moves the limb location {circumstances['light_time_rotation_m']:.2g} m on the surface."
+            )
+        yield ModelNote(
+            "Moon",
+            text,
+            (
+                (
+                    "NAIF kernels",
+                    "https://naif.jpl.nasa.gov/pub/naif/generic_kernels/",
+                ),
+            ),
+        )
+
+
+def light_path_notes(campaign, event, circumstances):
     if campaign.get("ray_model") in (
         "solar-monopole-midpoint",
         "solar-midpoint-standard-air-v1",
     ):
         text = "First-order solar bending at the Earth–Moon chord midpoint"
         text += (
-            f" shifts the stellar ray {c['solar_bending_m']:.2g} m away from the projected Sun at lunar distance."
-            if "solar_bending_m" in c
+            f" shifts the stellar ray {circumstances['solar_bending_m']:.2g} m away from the projected Sun at lunar distance."
+            if "solar_bending_m" in circumstances
             else "."
         )
-        altitude = c.get("altitude_deg")
-        if "air_offset_radial_m" in c:
-            radial, tangent = c["air_offset_radial_m"], c["air_offset_tangential_m"]
+        altitude = circumstances.get("altitude_deg")
+        if "air_offset_radial_m" in circumstances:
+            radial, tangent = (
+                circumstances["air_offset_radial_m"],
+                circumstances["air_offset_tangential_m"],
+            )
             amplitude = math.hypot(radial, tangent)
             reading = event.get("pressure_reading")
             model = "pressure-scaled atmosphere" if reading else "standard atmosphere"
-            if "model_pressure_hpa" in c:
-                model += f" ({c['model_pressure_hpa']:.0f} hPa at aperture height)"
+            if "model_pressure_hpa" in circumstances:
+                model += f" ({circumstances['model_pressure_hpa']:.0f} hPa at aperture height)"
             text += (
                 f" At closest approach the {model} displaces the ray at the Moon "
                 f"by {amplitude:.1f} m relative to vacuum for this aperture "
@@ -145,13 +159,16 @@ def model_sources(campaign, predicted):
                     f" Measured {reading['hpa']:g} hPa at {reading['latitude']:.5f}°, "
                     f"{reading['longitude']:.5f}°, {reading['height']:g} m ({reading['utc']})."
                 )
-            elif c.get("model_pressure_hpa"):
-                text += f" Raising aperture pressure by 10 hPa adds {amplitude * 10 / c['model_pressure_hpa']:.2g} m toward projected zenith."
+            elif circumstances.get("model_pressure_hpa"):
+                text += f" Raising aperture pressure by 10 hPa adds {amplitude * 10 / circumstances['model_pressure_hpa']:.2g} m toward projected zenith."
             if altitude is not None and altitude < 10:
                 text += " Near the horizon the first-order atmosphere is poorly constrained."
         elif campaign["ray_model"] == "solar-monopole-midpoint":
             text += " This prediction used a vacuum ray."
-        rows.append(ModelNote("Light path", text))
+        yield ModelNote("Light path", text)
+
+
+def terrain_notes(campaign, site, circumstances):
     terrain = campaign["source"]
     terrain_links = ()
     if terrain.startswith(
@@ -185,7 +202,7 @@ def model_sources(campaign, predicted):
         if "prominence_m" in field:
             terrain += f" with minimum prominence {field['prominence_m']:.0f} m"
         terrain += "."
-    rows.append(ModelNote("Terrain", terrain, terrain_links))
+    yield ModelNote("Terrain", terrain, terrain_links)
     timing = []
     if dt := campaign.get("station_step_seconds"):
         timing.append(f"Linear crossings on a {dt:g} s grid.")
@@ -199,20 +216,21 @@ def model_sources(campaign, predicted):
                 timing.append(
                     f"Maximum shift of contacts paired in time order {comparison['max_contact_shift_s']:.3f} s."
                 )
-    if "light_time_s" in c:
-        fresnel = fresnel_length(c["light_time_s"])
+    if "light_time_s" in circumstances:
+        fresnel = fresnel_length(circumstances["light_time_s"])
         timing.append(
             f"Point source, sharp edge. Fresnel length {fresnel:.1f} m at 550 nm. Stellar diameter and exposure can broaden recorded contacts."
         )
     if timing:
-        rows.append(ModelNote("Contact timing", " ".join(timing)))
+        yield ModelNote("Contact timing", " ".join(timing))
     if not site and campaign.get("transect") and not campaign.get("active_station"):
-        rows.append(
-            ModelNote(
-                "Graze limit reference height",
-                f"{campaign['transect'][0]['height']:.1f} m above the reference ellipsoid.",
-            )
+        yield ModelNote(
+            "Graze limit reference height",
+            f"{campaign['transect'][0]['height']:.1f} m above the reference ellipsoid.",
         )
+
+
+def event_references(event):
     links = []
     references = event.get("references", [])
     for label, url in (
@@ -230,15 +248,14 @@ def model_sources(campaign, predicted):
             )
             links.append((label, url))
     if links:
-        rows.append(ModelNote("Event references", "", tuple(links)))
+        yield ModelNote("Event references", "", tuple(links))
     if path := event.get("published_path"):
         label = str(path["filename"])
         if "number" in path:
             label += f" · entry {path['number']}"
         if path.get("companion_note"):
             label += f". Published component information: {path['companion_note']}"
-        rows.append(ModelNote("Published path", label))
-    return rows
+        yield ModelNote("Published path", label)
 
 
 def profile_caption(campaign):

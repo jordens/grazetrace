@@ -1,3 +1,5 @@
+/* exported visibleInterval, nearestFraction, candidateStretch */
+
 // Fractions of the published segment that satisfy both altitude limits.
 function visibleInterval(start, end, cuts) {
   let first = 0;

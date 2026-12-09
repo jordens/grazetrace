@@ -1,3 +1,5 @@
+/* global L, streetLayer, visibleInterval, nearestFraction */
+
 // Track rows: latitude, continuous longitude, Unix UTC, star and Sun altitudes,
 // signed limb illumination and illuminated disc percentage.
 const field = (id) => document.getElementById(id);

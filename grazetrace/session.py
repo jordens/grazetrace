@@ -140,6 +140,7 @@ class PlanningSession:
             terrain = self._lunar_terrain(name, event.get("terrain_sha256"))
             validate_instrument(event["reference"])
             settings = sampling_settings(event)
+            event["sampling"] = settings
             ground = self._survey(event, "ground")
             surfaces = self._survey(event, "surface")
             sites = event.get("stations")
@@ -159,14 +160,12 @@ class PlanningSession:
             updated = predict(
                 event,
                 terrain,
-                **settings,
                 reference=None if mean_limb else active,
                 ground=ground,
                 surfaces=surfaces,
                 sites=sites,
-                timeline_epoch=event.get("timeline_epoch"),
                 draw_crests=not project_only,
-                **(grid or {}),
+                grid=grid,
             )
             inputs = {
                 **event,
@@ -174,7 +173,6 @@ class PlanningSession:
                 "terrain_error_sha256": updated["terrain_error_sha256"],
                 "iers_data_version": version("astropy-iers-data"),
                 "timeline_epoch": updated["epoch"],
-                "sampling": settings,
             }
             updated["inputs"] = {"event": inputs}
             if project_only:

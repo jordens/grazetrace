@@ -111,6 +111,6 @@ def station_landmarks(stations, directory, *, download):
             return None
 
     with ThreadPoolExecutor(max_workers=len(LAYERS)) as pool:
-        layers = dict(zip(LAYERS, pool.map(layer, LAYERS)))
+        layers = dict(zip(LAYERS, pool.map(layer, LAYERS), strict=True))
     missing = [LAYERS[k] for k, v in layers.items() if v is None and download]
     return {k: v for k, v in layers.items() if v and v["features"]}, missing

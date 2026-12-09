@@ -341,7 +341,9 @@ def draw_timeline(ax, ridge, campaign, time, reference, *, standalone):
             start, end = site["window"]
             bounds.extend((start, end))
             ax.hlines(i, start, end, color="#a6b0a7", linewidth=1)
-            for clipped, x, marker in zip(site["clipped"], (start, end), ("<", ">")):
+            for clipped, x, marker in zip(
+                site["clipped"], (start, end), ("<", ">"), strict=True
+            ):
                 if clipped:
                     ax.plot(x, i, marker, color=colour)
         intervals = [(a, b - a) for a, b in site["dark"]]

@@ -1,3 +1,5 @@
+/* exported fileSlug, downloadFile, downloadProject */
+
 function fileSlug(text) {
   return text
     .normalize("NFC")

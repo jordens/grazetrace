@@ -1,3 +1,5 @@
+/* global L, streetLayer, aerialLayer, projectStatus, saveProject */
+
 const {
   event: campaign,
   nodes,
@@ -7,18 +9,18 @@ const {
 } = JSON.parse(document.querySelector("#data").textContent);
 const form = document.querySelector("#plan-stretch");
 const button = form.querySelector("button");
-const model = document.querySelector("#model");
+const terrainModel = document.querySelector("#model");
 const count = document.querySelector("#station-count");
-saveControl.hidden = Boolean(campaign.stations);
+document.querySelector("#save-project").hidden = Boolean(campaign.stations);
 count.value = campaign.stations?.length ?? campaign.station_count ?? 5;
 document.querySelector("h1").textContent = campaign.title;
 const map = L.map("map", { maxZoom: 22 });
-const status = document.querySelector("output");
+const statusOutput = document.querySelector("output");
 const streets = streetLayer()
   .addTo(map)
   .on("tileerror", () => {
-    if (!status.textContent)
-      status.textContent = "Some map tiles are unavailable.";
+    if (!statusOutput.textContent)
+      statusOutput.textContent = "Some map tiles are unavailable.";
   });
 const lights = L.tileLayer(
   "https://gibs.earthdata.nasa.gov/wmts/epsg3857/best/VIIRS_Black_Marble/default/2016-01-01/GoogleMapsCompatible_Level8/{z}/{y}/{x}.png",
@@ -37,10 +39,10 @@ const layers = L.control
     { collapsed: false },
   )
   .addTo(map);
-const aerial = aerialLayer(campaign, status);
+const aerial = aerialLayer(campaign, statusOutput);
 if (aerial) layers.addBaseLayer(aerial, "Aerial imagery");
 lights.on("tileerror", () => {
-  status.textContent = "Night-light imagery is unavailable.";
+  statusOutput.textContent = "Night-light imagery is unavailable.";
 });
 L.control.scale({ imperial: false }).addTo(map);
 const points = nodes.map(([lat, lon]) =>
@@ -132,9 +134,9 @@ function nearest(latlng) {
   }
   return index;
 }
-const origin = campaign.array_reference ?? campaign.reference;
-map.setView([origin.latitude, origin.longitude], 9);
-model.value =
+const mapOrigin = campaign.array_reference ?? campaign.reference;
+map.setView([mapOrigin.latitude, mapOrigin.longitude], 9);
+terrainModel.value =
   chosenModel ?? (campaign.terrain === "ldem_16.lbl" ? "global" : "auto");
 select(nearest(map.getCenter()));
 map.panTo(marker.getLatLng(), { animate: false });
@@ -161,14 +163,14 @@ function project() {
   delete plan.active_station;
   delete plan.terrain_sha256;
   delete plan.terrain_error_sha256;
-  plan.terrain = model.value === "global" ? "ldem_16.lbl" : "auto";
+  plan.terrain = terrainModel.value === "global" ? "ldem_16.lbl" : "auto";
   return plan;
 }
 document.querySelector("#save-project").onclick = async (e) => {
   if (form.reportValidity()) {
     form.inert = true;
     try {
-      await saveProject(project(), status, e.currentTarget);
+      await saveProject(project(), statusOutput, e.currentTarget);
     } finally {
       form.inert = false;
     }
@@ -185,12 +187,12 @@ form.onsubmit = () => {
   form.elements.plan.value = JSON.stringify(project());
   button.disabled = true;
   document.querySelector(".progress").textContent =
-    model.value === "global"
+    terrainModel.value === "global"
       ? "Preparing the global terrain preview…"
       : "Preparing station predictions. A first download of local lunar terrain can take several minutes.";
 };
 window.addEventListener("pageshow", () => {
   button.disabled = false;
   document.querySelector(".progress").textContent = "";
-  status.textContent = error;
+  statusOutput.textContent = error;
 });

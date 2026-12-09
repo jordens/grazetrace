@@ -1,3 +1,5 @@
+/* global projectStatus */
+
 import {
   startStationView,
   showPrediction,

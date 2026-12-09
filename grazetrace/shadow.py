@@ -44,7 +44,9 @@ def clearance(terrain, projected, ray, lunar_epochs, *, sides=False, depth_m=Non
 def dark_intervals(time, distance):
     """Clip the linear clearance interpolant to its negative half-line."""
     intervals = []
-    for t, u_, a, b in zip(time[:-1], time[1:], distance[:-1], distance[1:]):
+    for t, u_, a, b in zip(
+        time[:-1], time[1:], distance[:-1], distance[1:], strict=True
+    ):
         if min(a, b) >= 0:
             continue
         start, end = t, u_

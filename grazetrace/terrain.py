@@ -425,7 +425,7 @@ class CylindricalLola(LolaTerrain):
         )
 
     def patch_intervals(self, radial, starward, tangent, sides):
-        cuts = [self.intervals(a, b) for a, b in zip(radial, starward)]
+        cuts = [self.intervals(a, b) for a, b in zip(radial, starward, strict=True)]
         owner = np.repeat(np.arange(len(cuts)), [len(c) - 1 for c in cuts])
         return (
             owner,

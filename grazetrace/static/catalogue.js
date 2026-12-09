@@ -1,3 +1,5 @@
+/* exported lookupGaia */
+
 async function lookupGaia(id) {
   const response = await fetch("/plan?star", {
     method: "POST",

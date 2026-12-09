@@ -1,3 +1,6 @@
+/* global downloadProject */
+/* exported saveProject, projectStatus */
+
 const storageMeta = document.querySelector('meta[name="desktop-project"]');
 let projectBinding = storageMeta ? JSON.parse(storageMeta.content) : null;
 const saveControl = document.querySelector(

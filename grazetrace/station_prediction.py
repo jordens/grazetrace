@@ -95,31 +95,12 @@ class ContactScan:
             "clearance_m": distance[gaps].tolist(),
             "clearance_time": (seconds[gaps] + passage.shift).tolist(),
         }
-        result["fresnel_s"] = fresnel_times(
-            self.terrain,
-            passage.site,
-            passage.centre,
-            self.star,
-            seconds,
-            distance,
-            dark,
-            rates,
-            pressure_scale=self.pressure_scale,
-        )
+        result["fresnel_s"] = fresnel_times(self, passage, rates)
         if error_warning:
             result["terrain_error_warning"] = error_warning
         elif height_errors:
             try:
-                result["terrain_contact_errors"] = terrain_contact_errors(
-                    self.terrain,
-                    passage.site,
-                    passage.centre,
-                    self.star,
-                    seconds,
-                    distance,
-                    dark,
-                    pressure_scale=self.pressure_scale,
-                )
+                result["terrain_contact_errors"] = terrain_contact_errors(self, passage)
             except (RasterioIOError, ValueError) as exc:
                 result["terrain_error_warning"] = str(exc)
         if modes is not None:
@@ -219,20 +200,23 @@ def station_contacts(
     )[:3]
 
 
-def terrain_contact_errors(
-    terrain, site, epoch, star, time, distance, dark, pressure_scale=1.0
-):
+def terrain_contact_errors(scan, passage):
     """Evaluate the error grid only at unclipped D/R epochs, including ridge changes between samples."""
+    timeline = passage.timeline
+    time, distance, dark = timeline.seconds, timeline.clearance_m, timeline.dark
     roots = np.asarray(dark).ravel()
     indices = np.flatnonzero((roots > time[0]) & (roots < time[-1]))
     estimates = [[None, None] for _ in dark]
     if not len(indices):
         return estimates
     track = shadow_track(
-        site, epoch + roots[indices] * u.s, star, pressure_scale=pressure_scale
+        passage.site,
+        passage.centre + roots[indices] * u.s,
+        scan.star,
+        pressure_scale=scan.pressure_scale,
     )
-    heights, projection = terrain.crest_errors(*depth_meridians(*track))
-    for i, h, factor in zip(indices, heights, projection):
+    heights, projection = scan.terrain.crest_errors(*depth_meridians(*track))
+    for i, h, factor in zip(indices, heights, projection, strict=True):
         if np.isfinite(h) and h >= 0:
             pair, edge = divmod(int(i), 2)
             scale = (
@@ -244,26 +228,28 @@ def terrain_contact_errors(
     return estimates
 
 
-def fresnel_times(
-    terrain, site, epoch, star, time, distance, dark, rates, pressure_scale=1.0
-):
+def fresnel_times(scan, passage, rates):
     """Local straight-edge crossing times at 550 nm for isolated, regular contacts."""
+    timeline = passage.timeline
+    time, distance, dark = timeline.seconds, timeline.clearance_m, timeline.dark
     roots = np.ravel(dark)
     result = [[None, None] for _ in dark]
     indices = np.flatnonzero([v is not None for pair in rates for v in pair])
     if not len(indices):
         return result
-    instants = epoch + roots[indices] * u.s
-    p, ray, passage = shadow_track(site, instants, star, pressure_scale=pressure_scale)
-    radial, direction = depth_meridians(p, ray, passage)
+    instants = passage.centre + roots[indices] * u.s
+    p, ray, lunar_epochs = shadow_track(
+        passage.site, instants, scan.star, pressure_scale=scan.pressure_scale
+    )
+    radial, direction = depth_meridians(p, ray, lunar_epochs)
     tangent = np.cross(direction, radial)
     receive = (instants.tdb - Time("J2000", scale="tdb")).to_value(u.s)
-    length = fresnel_length(receive - passage)
+    length = fresnel_length(receive - lunar_epochs)
     delta = (length / (1000 * np.linalg.norm(p, axis=1)))[:, None]
     # Sample both sides of the limb on the optical length scale.
     try:
         edges = [
-            terrain.radii(
+            scan.terrain.radii(
                 np.cos(k * delta) * radial + np.sin(k * delta) * tangent, direction
             )
             for k in (-1, 0, 1)

@@ -151,7 +151,7 @@ def planning_corridor(
         -half_window, half_window, int(np.ceil(2 * half_window / step)) + 1
     )
     bands = []
-    for point, epoch in zip(track[::per_section], times[::per_section]):
+    for point, epoch in zip(track[::per_section], times[::per_section], strict=True):
         axis = ground_transect(
             point, epoch.reshape(1), star, pressure_scale=pressure_scale
         )
@@ -178,7 +178,7 @@ def planning_corridor(
             "high": [b.lat.deg, b.lon.deg],
             "epoch": t.utc.isot + "Z",
         }
-        for p, a, b, t in zip(track, low, high, times)
+        for p, a, b, t in zip(track, low, high, times, strict=True)
     ]
     return {
         "nodes": nodes,

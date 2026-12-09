@@ -185,20 +185,18 @@ def predict(
     event,
     terrain,
     *,
-    step,
-    half_window,
-    grid_centre=None,
-    spacing=None,
-    count=None,
-    minimum=None,
+    grid=None,
     reference=None,
     sites=None,
-    station_step=0.05,
-    timeline_epoch=None,
     ground=(),
     surfaces=(),
     draw_crests=True,
 ):
+    """Predict an array using the prepared event's sampling and campaign clock."""
+    sampling = event["sampling"]
+    step = sampling["step"]
+    half_window = sampling["half_window"]
+    timeline_epoch = event.get("timeline_epoch")
     pressure_scale = pressure_ratio(event)
     epoch = Time(event["epoch"])
     orientation = earth_orientation(epoch)
@@ -272,7 +270,7 @@ def predict(
     times, (projected, ray, lunar_epochs), scale, delay = transect_geometry(
         site, axis, centre, seconds, star, pressure_scale
     )
-    subdivisions = max(1, int(np.ceil(step / station_step)))
+    subdivisions = max(1, int(np.ceil(step / sampling["station_step"])))
     scan = ContactScan(
         terrain, star, half_window, intervals, subdivisions, pressure_scale
     )
@@ -339,8 +337,8 @@ def predict(
                 error_grid, (centre - anchor).to_value(u.s), modes
             )
     if sites is None:
-        count = event.get("station_count", 5) if count is None else count
-        offsets, placement = station_grid(profile, count, grid_centre, spacing, minimum)
+        grid = {"count": event.get("station_count", 5), **(grid or {})}
+        offsets, placement = station_grid(profile, **grid)
         sites = array_sites(site, axis, offsets, event, ground)
     else:
         placement = "Station timelines use the selected instrument coordinates and ellipsoidal heights."

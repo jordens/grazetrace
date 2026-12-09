@@ -98,7 +98,7 @@ def nearest_radii(terrain, points):
 
 def interpolation_differences(terrain, geometry):
     """Compare sampled projected maxima at the same recorded UTC and depth angles."""
-    for radial, ray in zip(*depth_meridians(*geometry)):
+    for radial, ray in zip(*depth_meridians(*geometry), strict=True):
         tangent = np.minimum(
             terrain.display_radii(radial[None]), nearest_radii(terrain, radial[None])
         ).item()
@@ -131,6 +131,7 @@ def replay(target, args):
                 "rv_km_s",
             ),
             STARS[target],
+            strict=True,
         ),
         epoch_year=2016,
     )
