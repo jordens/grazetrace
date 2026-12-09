@@ -36,6 +36,12 @@ from grazetrace.terrain import load_terrain
 DATA = default_data_directory()
 
 
+def timeline_panels(event):
+    return {
+        axis.get_label(): axis for axis in profile_figure(event, timeline=True).axes
+    }
+
+
 class CampaignClock(unittest.TestCase):
     def test_synoptic_projection_preserves_contacts_and_frames_terrain(self):
         # A scans angles 14, 11, 10 at seconds 0, 2, 4. B reaches 11 at second 21.
@@ -74,8 +80,8 @@ class CampaignClock(unittest.TestCase):
         np.testing.assert_allclose(contacts, [2, 4 / 3])
         self.assertAlmostEqual(contact_edge_difference_m(event), 4000 / 3)
         event.update(epoch="2026-01-01T00:00:00Z", profile=[[0, 0], [4, 0]])
-        figure = profile_figure(event, timeline=True)
-        limb, timeline, counts = figure.axes
+        panels = timeline_panels(event)
+        limb, timeline, counts = panels["limb"], panels["timeline"], panels["counts"]
         self.assertAlmostEqual(limb.bbox.xmax, counts.bbox.xmin)
         self.assertEqual(counts.get_xlim()[0], 0)
         self.assertAlmostEqual(limb.bbox.ymin, timeline.bbox.ymax)
@@ -86,8 +92,8 @@ class CampaignClock(unittest.TestCase):
         event["station_limb_tracks"]["B"][0][1] = 10.5
         self.assertEqual(count_guide_reference(event), (11, 2))
         event["sphere_height_km"] = [-1, -2, -4]
-        counts = profile_figure(event, timeline=True).axes[2]
-        (guide,) = (line for line in counts.lines if line.get_linestyle() == "--")
+        counts = timeline_panels(event)["counts"]
+        (guide,) = (line for line in counts.lines if line.get_label() == "B")
         np.testing.assert_allclose(guide.get_ydata(), 1 - 2)
         event["station_limb_tracks"]["B"][0][1] = 11.5
         event["station_limb_tracks"]["B"][1][1] = 11.75
@@ -98,7 +104,8 @@ class CampaignClock(unittest.TestCase):
         clock, contacts = display()
         self.assertIsNone(clock)
         np.testing.assert_equal(contacts, [11, 15])
-        limb, timeline, counts, synoptic = profile_figure(event, timeline=True).axes
+        panels = timeline_panels(event)
+        limb, synoptic = panels["limb"], panels["synoptic"]
         self.assertAlmostEqual(
             limb.bbox.height / np.ptp(limb.get_ylim()),
             synoptic.bbox.height / np.ptp(synoptic.get_ylim()),
@@ -250,10 +257,10 @@ class StationWindows(unittest.TestCase):
                         len(issued["dark"]), len(issued["radial_rate_m_s"])
                     )
             self.assertNotIn("lunar_map_png", project["prediction"])
-        figures = [profile_figure(view, timeline=True) for view in views]
+        panels = [timeline_panels(view) for view in views]
         reference_limits = []
-        for view, figure in zip(views, figures):
-            low, high = figure.axes[0].get_ylim()
+        for view, axes in zip(views, panels):
+            low, high = axes["limb"].get_ylim()
             edge = np.asarray(view["relief"]) / 1000
             self.assertLess(low, edge.min())
             self.assertGreater(high, edge.max())
@@ -261,7 +268,7 @@ class StationWindows(unittest.TestCase):
             reference_limits.append(np.array([low, high]) - sphere[len(sphere) // 2])
         np.testing.assert_allclose(*reference_limits, atol=1e-6)
         np.testing.assert_allclose(
-            figures[0].axes[2].get_xlim(), figures[1].axes[2].get_xlim()
+            panels[0]["counts"].get_xlim(), panels[1]["counts"].get_xlim()
         )
         self.assertEqual(views[1]["epoch"], "2026-12-30T02:19:00.000000Z")
         rebase = (Time(views[1]["epoch"]) - Time(views[0]["epoch"])).sec

@@ -123,6 +123,7 @@ def prediction_view(campaign, *, editable=False):
     guide = None
     count_reference = count_guide_reference(campaign)
     plot = profile_figure(campaign, timeline=True)
+    panels = {axis.get_label(): axis for axis in plot.axes}
     if "transect" in campaign:
         navigation.append(("sites", "Station map"))
         offsets = np.asarray(campaign["profile"])[:, 1]
@@ -136,7 +137,7 @@ def prediction_view(campaign, *, editable=False):
         ]
         click = None
         if editable and active_station_name and campaign.get("transect_height_scale"):
-            ridge, _, counts = plot.axes[:3]
+            ridge, counts = panels["limb"], panels["counts"]
             height = np.asarray(ridge.get_ylim())
             frame = campaign["offset_reference"]
             zero = frame["local_zero_m"]
@@ -231,7 +232,7 @@ def prediction_view(campaign, *, editable=False):
         station=active_station_name,
         title=prediction_title,
         timeline=timeline,
-        limb_key=limb_key(plot.axes[0]),
+        limb_key=limb_key(panels["limb"]) if "limb" in panels else "",
         caption=profile_caption(campaign),
         contacts=contacts,
         terrain_image=locator,

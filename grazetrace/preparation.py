@@ -186,13 +186,12 @@ def extend_terrain(directory, event):
     )
 
 
-def resolve_terrain(directory, event, selection=None):
+def resolve_terrain(directory, event):
     """Select and prepare the event raster. Automatic selection needs loaded kernels."""
-    name = selection or event.get("terrain")
+    name = event.get("terrain")
     if name in (None, "auto"):
         name = scan_terrain(directory, *scan_meridians(event))
-    expected = event.get("terrain_sha256") if selection is None else None
-    return terrain_file(directory, name, expected).name
+    return terrain_file(directory, name, event.get("terrain_sha256")).name
 
 
 def terrain_file(directory, name, expected=None):

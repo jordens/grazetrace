@@ -2,6 +2,7 @@
 
 import base64
 import io
+from dataclasses import dataclass
 from itertools import pairwise
 
 import numpy as np
@@ -44,7 +45,23 @@ def surface_crossings(terrain, radial, ray, impact, angle):
     )
 
 
-def lunar_map(
+@dataclass
+class ProjectedLimb:
+    """Station geometry in the lunar map plane (km). Contacts use timeline indices."""
+
+    basis: np.ndarray
+    crest_segments: np.ndarray
+    clearance_peaks: np.ndarray
+    earthward: list
+    starward: list
+    contact_points: dict
+    contact_latlon_deg: dict
+    time_ticks: np.ndarray
+    time_x: np.ndarray
+    incomplete: bool
+
+
+def project_limb(
     terrain,
     site,
     centre,
@@ -59,7 +76,7 @@ def lunar_map(
     basis,
     pressure_scale=1.0,
 ):
-    """Render a station locator from the local DEM and its nominal dark intervals."""
+    """Project crest pixels, ray crossings and contact points onto the station map."""
     # At fixed depth angle, u' = n' cos(beta) + s' sin(beta).
     # Estimate the speed of the moving meridian in the lunar body frame.
     epochs = centre + np.array([-half_window, 0, half_window]) * u.s
@@ -81,8 +98,8 @@ def lunar_map(
         edges.extend(pairwise(nodes))
         midpoints.extend((nodes[:-1] + nodes[1:]) / 2)
         contacts.extend(
-            (2 * interval + side, t, label)
-            for side, (t, label) in enumerate(((start, "D"), (end, "R")))
+            (2 * interval + side, t)
+            for side, t in enumerate((start, end))
             if -half_window < t < half_window
         )
     ticks = (
@@ -104,7 +121,7 @@ def lunar_map(
             crest_times[::stride],
             midpoints,
             np.ravel(edges),
-            [t for _, t, _ in contacts],
+            [t for _, t in contacts],
         ]
     )
     track = shadow_track(
@@ -112,13 +129,12 @@ def lunar_map(
     )
     radial, rays = depth_meridians(*track)
     impact = np.linalg.norm(track[0], axis=1) * 1000
-    normal, across, up = basis
-    basis = basis[1:]
+    map_axes = basis[1:]
     # Interpolate the moving meridian, preserving every sampled winning depth.
     weights = unit(
         np.column_stack((np.interp(crest_times, times, impact) + relief, depth))
     )
-    projected_meridians = REFERENCE_KM * (np.stack((radial, rays), axis=1) @ basis.T)
+    projected_meridians = REFERENCE_KM * (np.stack((radial, rays), axis=1) @ map_axes.T)
     meridians = make_interp_spline(times, projected_meridians, k=1)(crest_times)
     crest_xy = np.einsum("ni,nij->nj", weights, meridians)
     # Sweep each winning depth angle over its own half-step on either side.
@@ -148,29 +164,46 @@ def lunar_map(
                 axis=1,
             )
             strokes.extend(segments)
-    markers = {"D": [], "R": []}
     contact_points = {}
     contact_latlon = {}
     if contacts:
-        indices = np.searchsorted(times, [t for _, t, _ in contacts])
+        indices = np.searchsorted(times, [t for _, t in contacts])
         depth = np.empty(len(indices))
         rho = terrain.radii(radial[indices], rays[indices], depth_m=depth)
-        for i, beta, (key, t, label) in zip(indices, np.arctan2(depth, rho), contacts):
+        for i, beta, (key, _) in zip(indices, np.arctan2(depth, rho), contacts):
             q = radial[i] * np.cos(beta) + rays[i] * np.sin(beta)
-            point = REFERENCE_KM * (basis @ q)
+            point = REFERENCE_KM * (map_axes @ q)
             contact_latlon[key] = np.degrees(
                 [np.arctan2(q[2], np.hypot(q[0], q[1])), np.arctan2(q[1], q[0])]
             ).tolist()
             contact_points[key] = point
-            markers[label].append(point)
 
+    scan_x = REFERENCE_KM * (radial @ map_axes[0])
+    steps = np.diff(scan_x)
+    if not (np.all(steps > 0) or np.all(steps < 0)):
+        ticks = np.empty(0)
+    return ProjectedLimb(
+        basis=basis,
+        crest_segments=np.stack((starts, ends), axis=1),
+        clearance_peaks=crest_xy[gaps],
+        earthward=earthward,
+        starward=starward,
+        contact_points=contact_points,
+        contact_latlon_deg=contact_latlon,
+        time_ticks=ticks + clock_offset,
+        time_x=scan_x[np.searchsorted(times, ticks)],
+        incomplete=incomplete,
+    )
+
+
+def lunar_map(terrain, limb):
+    """Render the projected limb and register its contact highlights on the image."""
     frame = np.vstack(
         (
-            starts,
-            ends,
-            np.reshape(earthward, (-1, 2)),
-            np.reshape(starward, (-1, 2)),
-            *contact_points.values(),
+            limb.crest_segments.reshape(-1, 2),
+            np.reshape(limb.earthward, (-1, 2)),
+            np.reshape(limb.starward, (-1, 2)),
+            *limb.contact_points.values(),
         )
     )
     low, high = frame.min(axis=0), frame.max(axis=0)
@@ -180,6 +213,7 @@ def lunar_map(
     x, y = [np.arange(a, b + step, step) for a, b in zip(low, high)]
     xx, yy = np.meshgrid(x / REFERENCE_KM, y / REFERENCE_KM)
     zz = np.sqrt(np.maximum(0, 1 - xx**2 - yy**2))
+    normal, across, up = limb.basis
     q = xx[..., None] * across + yy[..., None] * up + zz[..., None] * normal
     elevation = (
         terrain.display_radii(q.reshape(-1, 3)).reshape(xx.shape) / 1000 - REFERENCE_KM
@@ -189,7 +223,7 @@ def lunar_map(
     fig = report_figure(1)
     fig.set_layout_engine(None)
     width = fig.get_figwidth()
-    left, right, bottom, top = 0.85, 0.2, 0.55 + 0.25 * incomplete, 0.55
+    left, right, bottom, top = 0.85, 0.2, 0.55 + 0.25 * limb.incomplete, 0.55
     map_width = width - left - right
     dx, dy = high - low
     map_height = map_width * dy / dx
@@ -220,9 +254,9 @@ def lunar_map(
         ax.clabel(contours, fmt="%g", fontsize=8, colors="#626262")
 
     for strokes, color, label, width in (
-        (earthward, "#2065ad", "Earthward edge", 1.4),
-        (starward, "#bf3530", "Starward edge", 1.4),
-        (np.stack((starts, ends), axis=1), "#222222", "Skyline crest", 0.9),
+        (limb.earthward, "#2065ad", "Earthward edge", 1.4),
+        (limb.starward, "#bf3530", "Starward edge", 1.4),
+        (limb.crest_segments, "#222222", "Skyline crest", 0.9),
     ):
         if not len(strokes):
             continue
@@ -241,7 +275,7 @@ def lunar_map(
     # shared time-cell boundary, independently of the number of surface crossings.
     ax.add_collection(
         LineCollection(
-            np.stack((ends[:-1], starts[1:]), axis=1),
+            np.stack((limb.crest_segments[:-1, 1], limb.crest_segments[1:, 0]), axis=1),
             colors="#444444",
             linewidths=0.6,
             linestyles=(0, (3, 3)),
@@ -250,12 +284,15 @@ def lunar_map(
         )
     )
 
-    if len(gaps):
-        mark_extremum(ax, *crest_xy[gaps].T, "clearance")
-    for label, marker in (("D", "v"), ("R", "^")):
-        if markers[label]:
+    if len(limb.clearance_peaks):
+        mark_extremum(ax, *limb.clearance_peaks.T, "clearance")
+    for parity, (label, marker) in enumerate((("D", "v"), ("R", "^"))):
+        points = [
+            point for index, point in limb.contact_points.items() if index % 2 == parity
+        ]
+        if points:
             ax.scatter(
-                *np.array(markers[label]).T,
+                *np.array(points).T,
                 marker=marker,
                 s=26,
                 facecolor="white",
@@ -266,17 +303,15 @@ def lunar_map(
             )
     # Time labels follow the zero-depth meridian; exterior ridges can project
     # to different along-scan positions at the same instant.
-    scan_x = REFERENCE_KM * (radial @ across)
-    steps = np.diff(scan_x)
-    if np.all(steps > 0) or np.all(steps < 0):
+    if limb.time_ticks.size:
         upper = ax.secondary_xaxis("top")
         upper.set_xlabel("Time on zero-depth trace (s)")
         upper.set_xticks(
-            scan_x[np.searchsorted(times, ticks)],
-            labels=[f"{t + clock_offset:g}" for t in ticks],
+            limb.time_x,
+            labels=[f"{seconds:g}" for seconds in limb.time_ticks],
         )
-        for label, t in zip(upper.get_xticklabels(), ticks):
-            if t == -clock_offset:
+        for label, t in zip(upper.get_xticklabels(), limb.time_ticks):
+            if t == 0:
                 label.set_weight("bold")
     if np.all(low <= 0) and np.all(high >= 0):
         ax.plot(0, 0, "+", color="#222", ms=9, label="Mean-limb map origin", zorder=5)
@@ -287,7 +322,7 @@ def lunar_map(
         xlabel="Projected along-scan distance (km)",
         ylabel="Reference depth (km, + starward)",
     )
-    if incomplete:
+    if limb.incomplete:
         fig.supxlabel(
             "Some terrain crossings are unresolved.",
             fontsize=8,
@@ -299,9 +334,9 @@ def lunar_map(
     to_figure = ax.transData + fig.transFigure.inverted()
     return {
         "lunar_map_png": base64.b64encode(output.getvalue()).decode("ascii"),
-        "lunar_contact_latlon_deg": contact_latlon,
+        "lunar_contact_latlon_deg": limb.contact_latlon_deg,
         "lunar_contact_positions": {
             key: to_figure.transform(point).tolist()
-            for key, point in contact_points.items()
+            for key, point in limb.contact_points.items()
         },
     }

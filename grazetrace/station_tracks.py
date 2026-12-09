@@ -126,7 +126,13 @@ def draw_station_limb(ax, campaign, clock, *, inspect, counts=None):
             angle, time = reference
             angles, radii = (a, height) if a[0] < a[-1] else (a[::-1], height[::-1])
             cut = np.interp(angle, angles, radii) + np.interp(time, scan[:, 0], sphere)
-            counts.axhline(cut, linestyle="--", linewidth=CUT_WIDTH, color=colour)
+            counts.axhline(
+                cut,
+                linestyle="--",
+                linewidth=CUT_WIDTH,
+                color=colour,
+                label=site["name"],
+            )
         if clock is None:
             ax.plot(x, height, linewidth=CUT_WIDTH, color=colour)
         else:

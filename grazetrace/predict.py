@@ -1,9 +1,6 @@
 """Prepare a nominal terrain transect for an event near a known grazing limit."""
 
-import argparse
-import json
 from datetime import UTC, datetime, timedelta
-from importlib.metadata import version
 from pathlib import Path
 
 import numpy as np
@@ -13,7 +10,6 @@ from astropy.time import Time
 from astropy.utils import iers
 
 from .astrometry import contact_modes, cut_errors, stellar_cut
-from .campaign import editable_project, load_campaign, sampling_settings
 from .comparison import observed_profiles
 from .corridor import (
     closest_approach,
@@ -23,14 +19,7 @@ from .corridor import (
     transect_geometry,
 )
 from .crests import crest_raster
-from .fetch import (
-    FILES,
-    KERNELS,
-    astronomy_inputs,
-    default_data_directory,
-    digest,
-    verify_astronomy,
-)
+from .fetch import FILES, digest
 from .geometry import (
     REFERENCE_KM,
     ground_transect,
@@ -43,17 +32,9 @@ from .geometry import (
     target_pointing,
     unit,
 )
-from .ground import (
-    deployment_rasters,
-    ground_sample,
-    height_rasters,
-    instrument_offset,
-    resolve_stations,
-    surface_record,
-)
+from .ground import ground_sample, surface_record
 from .lighting import skyline_illumination
-from .lunar_map import lunar_map
-from .preparation import resolve_terrain
+from .lunar_map import lunar_map, project_limb
 from .provenance import prediction_software
 from .shadow import (
     axis_angle,
@@ -67,7 +48,6 @@ from .station_prediction import (
     station_epoch,
 )
 from .stations import array_sites, station_grid
-from .terrain import load_terrain
 from .transect import crossing_bands
 
 
@@ -99,7 +79,7 @@ def scan_tangent(radial, starward):
 def nearest_utc_minute(instant):
     """Choose the nearer civil minute boundary, including across a leap second."""
     utc = instant.utc.ymdhms
-    minute = datetime(utc.year, utc.month, utc.day, utc.hour, utc.minute)
+    minute = datetime(utc.year, utc.month, utc.day, utc.hour, utc.minute, tzinfo=UTC)
     start, end = Time([minute, minute + timedelta(minutes=1)])
     length = round((end - start).sec)
     return start if utc.second < length / 2 else end
@@ -146,6 +126,57 @@ def placement_profile(scan, seconds, track, cross_track_scale, reference, centre
     relief = -timeline.clearance_m
     scale = np.interp(timeline.seconds, seconds, cross_track_scale)
     return timeline.seconds, relief, timeline.depth_m, relief / scale
+
+
+class SynopticTracks:
+    """Station ray tracks and shared display ranges in the campaign's lunar frame."""
+
+    def __init__(self, scan, mean_angle):
+        self.scan = scan
+        self.mean_angle = mean_angle
+        self.tracks = {}
+        self.ray_heights = {}
+        self.reference_bounds = []
+        self.sphere_bounds = []
+        self.max_contacts = 1
+
+    def add(self, name, site, epoch, shift, timeline):
+        # Include every contact when sampling the otherwise smooth stellar track.
+        half = self.scan.half_window
+        samples = np.union1d(
+            np.linspace(-half, half, int(np.ceil(half)) + 1), np.ravel(timeline.dark)
+        )
+        track = shadow_track(
+            site,
+            Time(epoch) + samples * u.s,
+            self.scan.star,
+            pressure_scale=self.scan.pressure_scale,
+        )
+        angles = np.degrees(axis_angle(*depth_meridians(*track)))
+        angles += 360 * round((self.mean_angle - angles.mean()) / 360)
+        heights = np.linalg.norm(track[0], axis=1) - REFERENCE_KM
+        self.tracks[name] = np.column_stack((samples + shift, angles, heights)).tolist()
+
+        # Express all skylines in the mean-limit datum before combining extents.
+        edge = -timeline.clearance_m / 1000
+        ray_height = np.interp(0, samples, heights)
+        self.ray_heights[name] = ray_height
+        self.reference_bounds.extend((edge.min() + ray_height, edge.max() + ray_height))
+        above_sphere = edge + np.interp(timeline.seconds, samples, heights)
+        self.sphere_bounds.extend((above_sphere.min(), above_sphere.max()))
+        for _, _, count in crossing_bands(edge):
+            self.max_contacts = max(self.max_contacts, count)
+
+    def plot_limits(self, station):
+        zero = self.ray_heights[station]
+        return {
+            "relief_km": [
+                min(self.reference_bounds) - zero - 0.1,
+                max(self.reference_bounds) - zero + 0.1,
+            ],
+            "sphere_km": [min(self.sphere_bounds) - 0.1, max(self.sphere_bounds) + 0.1],
+            "contacts": self.max_contacts,
+        }
 
 
 def predict(
@@ -311,9 +342,11 @@ def predict(
         sites = array_sites(site, axis, offsets, event, ground)
     else:
         placement = "Station timelines use the selected instrument coordinates and ellipsoidal heights."
-    reference_bounds = []
-    sphere_bounds = []
-    max_count = 0
+    synoptic = (
+        SynopticTracks(scan, angle.mean())
+        if draw_crests and reference and len(sites) > 1
+        else None
+    )
     for selected in sites:
         actual = location(selected)
         record = {k: selected[k] for k in ("name", "latitude", "longitude", "height")}
@@ -340,37 +373,8 @@ def predict(
         shift = (Time(local_epoch) - anchor).to_value(u.s)
         timeline = scan.timeline(coords, local_epoch)
         record.update(timeline.visibility(shift))
-        if draw_crests and reference and len(sites) > 1:
-            # Sample only the smooth stellar track here. Include every contact
-            # explicitly so the plotted interval endpoints keep their own geometry.
-            samples = np.union1d(
-                np.linspace(-half_window, half_window, int(np.ceil(half_window)) + 1),
-                np.ravel(timeline.dark),
-            )
-            sightline_track = shadow_track(
-                actual,
-                Time(local_epoch) + samples * u.s,
-                star,
-                pressure_scale=pressure_scale,
-            )
-            radial, rays = depth_meridians(*sightline_track)
-            angles = np.degrees(axis_angle(radial, rays))
-            angles += 360 * round((angle.mean() - angles.mean()) / 360)
-            heights = np.linalg.norm(sightline_track[0], axis=1) - REFERENCE_KM
-            # The campaign mean-limit ray grazes the reference sphere. Express
-            # each skyline in that datum before combining their display ranges.
-            ray_height = np.interp(0, samples, heights)
-            edge = -timeline.clearance_m / 1000
-            reference_bounds.extend((edge.min() + ray_height, edge.max() + ray_height))
-            if selected["name"] == reference["name"]:
-                selected_ray_height = ray_height
-            above_sphere = edge + np.interp(timeline.seconds, samples, heights)
-            sphere_bounds.extend((above_sphere.min(), above_sphere.max()))
-            bands = crossing_bands(edge)
-            max_count = max(max_count, max((n for _, _, n in bands), default=0))
-            cut.setdefault("station_limb_tracks", {})[selected["name"]] = (
-                np.column_stack((samples + shift, angles, heights)).tolist()
-            )
+        if synoptic:
+            synoptic.add(selected["name"], actual, local_epoch, shift, timeline)
         selected_view = reference is None or reference["name"] == record["name"]
         if selected_view:
             record["sightline"] = sightline(
@@ -391,22 +395,21 @@ def predict(
         record.update(diagnostics)
         if draw_crests and reference and selected_view:
             cut["lunar_map_epoch"] = anchor.utc.isot + "Z"
-            cut.update(
-                lunar_map(
-                    terrain,
-                    site,
-                    centre,
-                    star,
-                    timeline.dark,
-                    half_window,
-                    shift,
-                    skyline=np.column_stack((timeline.seconds, relief, depth)),
-                    stride=stride,
-                    gaps=gaps,
-                    basis=lunar_basis,
-                    pressure_scale=pressure_scale,
-                )
+            projected_limb = project_limb(
+                terrain,
+                site,
+                centre,
+                star,
+                timeline.dark,
+                half_window,
+                shift,
+                skyline=np.column_stack((timeline.seconds, relief, depth)),
+                stride=stride,
+                gaps=gaps,
+                basis=lunar_basis,
+                pressure_scale=pressure_scale,
             )
+            cut.update(lunar_map(terrain, projected_limb))
         modes = stellar_modes(actual, Time(local_epoch))
         if modes is not None:
             if reference and selected_view:
@@ -419,15 +422,9 @@ def predict(
                 *modes,
             )
         stations.append(record)
-    if reference_bounds:
-        cut["plot_limits"] = {
-            "relief_km": [
-                min(reference_bounds) - selected_ray_height - 0.1,
-                max(reference_bounds) - selected_ray_height + 0.1,
-            ],
-            "sphere_km": [min(sphere_bounds) - 0.1, max(sphere_bounds) + 0.1],
-            "contacts": max(1, max_count),
-        }
+    if synoptic:
+        cut["station_limb_tracks"] = synoptic.tracks
+        cut["plot_limits"] = synoptic.plot_limits(reference["name"])
     return {
         "title": event["title"],
         "source": f"{terrain.description}.",
@@ -508,104 +505,7 @@ def event_corridor(event, terrain, sampling):
         return {"nodes": [], "reason": str(error)}
 
 
-def main():
-    parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("event", type=Path)
-    parser.add_argument("output", type=Path)
-    parser.add_argument("--data", type=Path)
-    parser.add_argument(
-        "--terrain", help="select auto or override the event's terrain filename"
-    )
-    parser.add_argument(
-        "--step", type=float, help="nominal time spacing in seconds (default 0.25)"
-    )
-    parser.add_argument(
-        "--station-step",
-        type=float,
-        help="maximum timeline spacing in seconds (default 0.05)",
-    )
-    parser.add_argument(
-        "--half-window",
-        type=float,
-        help="seconds around closest approach (default 150)",
-    )
-    parser.add_argument(
-        "--grid-centre",
-        type=float,
-        help="override array centre relative to mean limit (m)",
-    )
-    parser.add_argument("--spacing", type=float, help="override station spacing (m)")
-    parser.add_argument("--count", type=int)
-    parser.add_argument(
-        "--mean-limb",
-        action="store_true",
-        help="centre the profile on the mean-limb limit",
-    )
-    parser.add_argument(
-        "--min-contacts",
-        type=int,
-        help="minimum nominal contacts in the preferred offset band",
-    )
-    args = parser.parse_args()
-    args.data = args.data or default_data_directory()
-    event = editable_project(load_campaign(args.event))
-    event["instrument_offset_m"] = instrument_offset(event)
-    checksums = astronomy_inputs(args.data)
-    verify_astronomy(event, checksums)
-    event["astronomy_sha256"] = checksums
-    event["iers_data_version"] = version("astropy-iers-data")
-    sampling = sampling_settings(
-        event,
-        step=args.step,
-        station_step=args.station_step,
-        half_window=args.half_window,
-    )
-    if (args.count is not None and args.count < 1) or (
-        args.spacing is not None and args.spacing <= 0
-    ):
-        parser.error("station count and spacing must be positive")
-    event["sampling"] = sampling
-    sites = event.get("stations")
-    with (
-        height_rasters(args.data, "ground") as ground_maps,
-        height_rasters(args.data, "surface") as surface_maps,
-        iers.conf.set_temp("auto_download", False),
-        spice.KernelPool([str(args.data / name) for name in KERNELS]),
-    ):
-        dem = resolve_terrain(args.data, event, args.terrain)
-        event["terrain"] = dem
-        terrain = load_terrain(args.data / dem)
-        ground = deployment_rasters(ground_maps, event, "ground")
-        surfaces = deployment_rasters(surface_maps, event, "surface")
-        if args.terrain is None:
-            terrain.verify(event.get("terrain_sha256"))
-        else:
-            event.pop("terrain_error_sha256", None)
-        event["terrain_sha256"] = terrain.checksums
-        reference = None
-        if sites is not None:
-            sites, reference = resolve_stations(event, sites, ground)
-        campaign = predict(
-            event,
-            terrain,
-            ground=ground,
-            surfaces=surfaces,
-            **sampling,
-            grid_centre=args.grid_centre,
-            spacing=args.spacing,
-            count=args.count,
-            minimum=args.min_contacts,
-            sites=sites,
-            reference=None if args.mean_limb else reference,
-            timeline_epoch=event.get("timeline_epoch"),
-        )
-        campaign["corridor"] = event_corridor(event, terrain, sampling)
-    event["terrain_error_sha256"] = campaign["terrain_error_sha256"]
-    campaign["inputs"] = {"event": event}
-    args.output.write_text(
-        json.dumps(campaign, indent=2, allow_nan=False), encoding="utf-8"
-    )
-
-
 if __name__ == "__main__":
+    from .batch import main
+
     main()

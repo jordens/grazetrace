@@ -19,10 +19,7 @@ from .ground import (
     resolve_stations,
     validate_instrument,
 )
-from .predict import (
-    event_corridor,
-    predict,
-)
+from .predict import event_corridor, predict
 from .preparation import extend_terrain, resolve_terrain, track_preview
 from .station_prediction import station_epoch, station_solution
 from .stations import propose_array
@@ -119,9 +116,11 @@ class PlanningSession:
             self._corridors[key] = saved or event_corridor(event, terrain, settings)
         return self._corridors[key]
 
-    def predict(self, campaign, event, *, estimate_height=False):
+    def predict(
+        self, campaign, event, *, estimate_height=False, mean_limb=False, grid=None
+    ):
         """Resolve the array and return its prediction and reproducible inputs."""
-        if "stations" not in event:
+        if "stations" not in event and not mean_limb:
             count = event.get("station_count", 5)
             if type(count) is not int or not 1 <= count <= 64:
                 raise ValueError("station_count must be an integer between one and 64")
@@ -137,9 +136,11 @@ class PlanningSession:
             ground = self._survey(event, "ground")
             surfaces = self._survey(event, "surface")
             sites = event.get("stations")
-            if sites is None:
+            if sites is None and not mean_limb:
                 sites = propose_array(event, terrain, ground, settings)
-            sites, active = resolve_stations(event, sites, ground)
+            active = None
+            if sites is not None:
+                sites, active = resolve_stations(event, sites, ground)
             if estimate_height:
                 active = estimate_station_height(
                     active, ground, self.data_directory, event["instrument_offset_m"]
@@ -152,11 +153,12 @@ class PlanningSession:
                 event,
                 terrain,
                 **settings,
-                reference=active,
+                reference=None if mean_limb else active,
                 ground=ground,
                 surfaces=surfaces,
                 sites=sites,
                 timeline_epoch=event.get("timeline_epoch"),
+                **(grid or {}),
             )
             inputs = {
                 **event,

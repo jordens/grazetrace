@@ -433,14 +433,18 @@ def profile_figure(campaign, *, timeline=False, standalone=False):
                 width_ratios=(8, 1.15),
                 height_ratios=heights,
             )
-            ridge = figure.add_subplot(grid[0, 0])
-            ax = figure.add_subplot(grid[-1, 0], sharex=ridge)
-            counts = figure.add_subplot(grid[0, 1], sharey=ridge)
+            ridge = figure.add_subplot(grid[0, 0], label="limb")
+            ax = figure.add_subplot(grid[-1, 0], sharex=ridge, label="timeline")
+            counts = figure.add_subplot(grid[0, 1], sharey=ridge, label="counts")
             draw_limb(ridge, counts, campaign, time, standalone=standalone)
             if synoptic:
                 if standalone:
                     time_label += " · shared skyline approximate for other stations"
-                panel = figure.add_subplot(grid[1, 0]) if independent else ridge
+                panel = (
+                    figure.add_subplot(grid[1, 0], label="synoptic")
+                    if independent
+                    else ridge
+                )
                 draw_station_limb(
                     panel, campaign, clock, inspect=not standalone, counts=counts
                 )
@@ -490,7 +494,7 @@ def profile_figure(campaign, *, timeline=False, standalone=False):
             ridge.tick_params(axis="x", bottom=False, labelbottom=False)
             counts.spines[["bottom", "right"]].set_visible(False)
         else:
-            ax = figure.subplots()
+            ax = figure.subplots(subplot_kw={"label": "timeline"})
         draw_timeline(
             ax,
             None if standalone else ridge,
@@ -530,6 +534,8 @@ def profile_figure(campaign, *, timeline=False, standalone=False):
         origin = campaign.get("active_station") or "the smooth grazing limit"
         offset_label = f"Offset from {origin}\nalong cross track {azimuth}° (m)"
     ax, counts = figure.subplots(1, 2, sharey=True, width_ratios=(8, 1.4))
+    ax.set_label("limb")
+    counts.set_label("counts")
     ax.spines[["top", "right"]].set_visible(False)
     if bands:
         counts.stairs(
