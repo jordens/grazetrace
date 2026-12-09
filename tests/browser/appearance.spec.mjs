@@ -10,6 +10,13 @@ test("the station sheet links contacts offline and prints in light", async ({ pa
   await expect(page).toHaveTitle(new RegExp(`Station ${mapData.active} field sheet`));
   await expect(page.locator("#map .station-pin")).toHaveCount(mapData.stations.length);
   await expect(page.locator("#coordinates tr")).toHaveCount(mapData.stations.length);
+  const groups = page.locator("#contacts tbody");
+  await expect(groups).toHaveCount(mapData.stations.length);
+  for (const site of mapData.stations) {
+    const group = groups.filter({ has: page.getByRole("rowheader", { name: site.name, exact: true }) });
+    const count = 2 * site.dark.length - site.clipped.filter(Boolean).length;
+    await expect(group.locator("td").filter({ hasText: /^[DR]$/ })).toHaveCount(count);
+  }
   const named = mapData.stations.filter(s => mapData.labels[s.name] !== s.name);
   if (named.length) {
     await expect(page.getByRole("columnheader", { name: "Name", exact: true })).toBeVisible();

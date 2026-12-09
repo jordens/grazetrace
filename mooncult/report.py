@@ -184,19 +184,16 @@ def prediction_view(campaign, *, editable=False):
     timeline = inline_svg(plot)
     epoch = datetime.fromisoformat(campaign["epoch"]).astimezone(UTC)
     predicted = [site for site in campaign["stations"] if "dark" in site]
-    table_sites = (
-        [s for s in predicted if s["name"] == active_station_name]
-        if active_station_name
-        else predicted
-    )
+    if not editable and active_station_name:
+        predicted.sort(key=lambda s: s["name"] != active_station_name)
     light_time = campaign.get("circumstances", {}).get("light_time_s")
     contacts = contact_table(
-        table_sites,
+        predicted,
         active_station=active_station_name if "relief" in campaign else None,
         fresnel_length_m=fresnel_length(light_time) if light_time else None,
     )
     rings = []
-    if table_sites:
+    if predicted:
         navigation.append(("contacts", "Contact times"))
     terrain_clock = None
     if locator := campaign.get("lunar_map_png"):
@@ -243,7 +240,7 @@ def prediction_view(campaign, *, editable=False):
         terrain_clock=terrain_clock,
         rings=rings,
         comparison=comparison,
-        sources=model_sources(campaign, table_sites),
+        sources=model_sources(campaign, predicted),
         receipt={
             "inputs": {"event": editable_project(campaign)},
             "ray_model": campaign["ray_model"],
@@ -258,7 +255,7 @@ def prediction_view(campaign, *, editable=False):
         "figure": report_html,
         "guide": guide,
         "navigation": render_page("navigation.html", sections=navigation),
-        "note": observing_summary(campaign, table_sites, epoch),
+        "note": observing_summary(campaign, predicted, epoch),
         "title": campaign["title"],
         "stations": campaign["stations"],
         "labels": station_labels(campaign["stations"]),

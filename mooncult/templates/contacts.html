@@ -32,9 +32,11 @@
                 <td>{{ row.time }}</td>
               {% endif %}
               <td{% if row.duration %} class="interval"{% endif %}>{{ row.duration }}</td>
-              {% if slopes %}<td>{{ row.rate }}</td>{% endif %}
-              {% if optical %}<td>{{ row.fresnel }}</td>{% endif %}
-              {% if row.peak %}<td class="interval">{{ row.peak }}</td>{% endif %}
+              {% if group.has_diagnostics %}
+                {% if slopes %}<td>{{ row.rate }}</td>{% endif %}
+                {% if optical %}<td>{{ row.fresnel }}</td>{% endif %}
+                {% if row.peak %}<td class="interval">{{ row.peak }}</td>{% endif %}
+              {% endif %}
             </tr>
           {% else %}
             <tr>

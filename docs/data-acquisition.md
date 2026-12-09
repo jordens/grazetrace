@@ -51,7 +51,7 @@ Mooncult applies no age-based eviction. A saved plan can live outside the cache 
 
 ## Station coordinates and heights in external views
 
-A height lookup uses the local bare-ground survey where available. Elsewhere it estimates WGS84 aperture height by adding the Copernicus GLO-90 surface height, EGM2008 geoid undulation and instrument offset. The table labels this **surface estimate** because roofs and tree canopy can raise the mapped surface above ground. A measured aperture height can be entered directly. For offline lookup, place the Copernicus and NGA rasters under their upstream names in the data directory. [Copernicus tile coverage](https://copernicus-dem-30m.s3.amazonaws.com/readme.html) · [NGA geoid](https://github.com/OSGeo/PROJ-data/blob/master/us_nga/us_nga_README.txt)
+A height lookup uses the local bare-ground survey where available. Elsewhere it estimates WGS84 aperture height by adding the Copernicus GLO-90 surface height, EGM2008 geoid undulation and instrument offset. Roofs and tree canopy can raise the mapped surface above ground. A measured aperture height can be entered directly. For offline lookup, place the Copernicus and NGA rasters under their upstream names in the data directory. [Copernicus tile coverage](https://copernicus-dem-30m.s3.amazonaws.com/readme.html) · [NGA geoid](https://github.com/OSGeo/PROJ-data/blob/master/us_nga/us_nga_README.txt)
 
 The table rounds degrees to five decimal places. Half a unit is about 0.56 m in latitude and 0.56 cos(latitude) m in longitude. This is display rounding. Survey accuracy depends on how the instrument position was obtained.
 

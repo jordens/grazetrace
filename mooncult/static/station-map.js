@@ -562,10 +562,12 @@ function isGlobalSurface(surface) {
   return surface?.source?.startsWith("Copernicus GLO-90");
 }
 function showTerrainHeight(cell, surface) {
+  const source = surface?.source ?? "";
+  const label = source.match(/\b(?:GLO-90|DGM\d+)\b/i)?.[0] ?? source;
   cell.textContent = surface
-    ? surface.height.toFixed(1) + (isGlobalSurface(surface) ? " · GLO-90" : "")
+    ? [surface.height.toFixed(1), label].filter(Boolean).join(" · ")
     : "—";
-  cell.title = surface?.source ?? "";
+  cell.title = source;
 }
 function apertureBasis(site) {
   return site.height_source === "reference" ? " (event reference)" : "";

@@ -167,6 +167,15 @@ def contact_table(predicted, *, active_station=None, fresnel_length_m=None):
         groups.append(
             {
                 "name": site["name"],
+                "has_diagnostics": any(
+                    key in site
+                    for key in (
+                        "limb_response_s_per_m",
+                        "fresnel_s",
+                        "penetration_m",
+                        "clearance_m",
+                    )
+                ),
                 "warning": warning,
                 "rows": rows,
                 "empty": opening or "No occultation in this window",
