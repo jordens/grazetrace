@@ -470,19 +470,6 @@ def save_project():
         return bench.desktop.save(event, binding)
 
 
-def selected_stretch(event, model):
-    if model not in ("auto", "fine", "global"):
-        raise ValueError("Choose a supported lunar terrain model.")
-    event = dict(
-        event,
-        track_half_seconds=STRETCH_SECONDS,
-        terrain="ldem_16.lbl" if model == "global" else "auto",
-    )
-    for key in ("terrain_sha256", "terrain_error_sha256", "active_station", "stations"):
-        event.pop(key, None)
-    return event
-
-
 @routes.post("/stellar-solution")
 def stellar_solution():
     with project_input():
@@ -564,7 +551,7 @@ def edit(campaign=None):
         g.event = event
         model = form["model"]
         try:
-            campaign = bench.session.predict(campaign, selected_stretch(event, model))
+            campaign = bench.session.predict(campaign, event)
         except AstronomyChanged:
             raise
         except URLError as error:

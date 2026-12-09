@@ -148,6 +148,7 @@ function project() {
   const position = marker.getLatLng().wrap();
   const plan = {
     ...campaign,
+    track_half_seconds: half,
     station_count: count.valueAsNumber,
     array_reference: {
       latitude: position.lat,

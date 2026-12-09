@@ -13,121 +13,8 @@ function stationPoint(site) {
 }
 map.fitBounds(stations.map(stationPoint), { padding: [35, 25], maxZoom: 17 });
 L.control.scale({ imperial: false }).addTo(map);
-const offline = L.layerGroup();
-map.createPane("offlineMap").style.zIndex = 350;
-const renderer = L.canvas({ pane: "offlineMap" });
-const styles = {
-  land_use: ["Fields", "#e7ddb7", "#cfc39a"],
-  land: ["Woodland", "#a9c99a", "#7d9e71"],
-  water: ["Water", "#9dcbdf", "#508fae"],
-  building: ["Buildings", "#cbb4ab", "#92796f"],
-};
-const key = document.querySelector("#offline-key");
-const hasLandmarks = Object.keys(initial.landmarks).length > 0;
-for (const [kind, collection] of Object.entries(initial.landmarks)) {
-  const [label, fill, stroke] = styles[kind];
-  L.geoJSON(collection, {
-    pane: "offlineMap",
-    renderer,
-    style: {
-      color: stroke,
-      weight: kind === "water" ? 1.5 : 0.8,
-      opacity: 1,
-      fillColor: fill,
-      fillOpacity: 0.9,
-    },
-    onEachFeature(feature, layer) {
-      const { name, class: detail } = feature.properties;
-      const text = document.createElement("span");
-      text.textContent = [
-        name,
-        detail?.replaceAll("_", " ") ||
-          (kind === "building" ? "Building" : label),
-      ]
-        .filter(Boolean)
-        .join(" · ");
-      layer.bindTooltip(text);
-    },
-  }).addTo(offline);
-  const item = document.createElement("span");
-  const swatch = document.createElement("i");
-  swatch.style.backgroundColor = fill;
-  swatch.style.borderColor = stroke;
-  item.append(swatch, label);
-  key.append(item);
-}
-offline.on("add remove", (e) => {
-  key.hidden = e.type === "remove" || !hasLandmarks;
-});
-if (roads) {
-  L.geoJSON(roads, {
-    pane: "offlineMap",
-    renderer,
-    style(feature) {
-      const { subtype, class: kind } = feature.properties;
-      if (subtype === "rail")
-        return { color: "#636573", weight: 2, dashArray: "8 3 2 3" };
-      if (subtype === "water")
-        return { color: "#4982a1", weight: 2, dashArray: "6 4" };
-      if (kind === "track")
-        return { color: "#897252", weight: 2, dashArray: "5 3" };
-      if (["path", "footway", "cycleway", "bridleway", "steps"].includes(kind))
-        return { color: "#796e59", weight: 1.6, dashArray: "2 3" };
-      return { color: "#a78f70", weight: 2.5 };
-    },
-    onEachFeature(feature, layer) {
-      const { name, subtype, class: kind } = feature.properties;
-      const description =
-        subtype === "rail"
-          ? "Railway"
-          : kind && kind !== "unknown"
-            ? kind.replaceAll("_", " ")
-            : subtype;
-      if (name || description) {
-        const label = document.createElement("span");
-        label.textContent = [name, description].filter(Boolean).join(" · ");
-        layer.bindTooltip(label);
-      }
-    },
-  }).addTo(offline);
-}
-if (roads || hasLandmarks) {
-  const credit = document
-    .querySelector("#offline-attribution")
-    .innerHTML.trim();
-  offline.getAttribution = () => credit;
-}
-const status = document.getElementById("map-status");
-if (location.protocol === "http:" || location.protocol === "https:") {
-  const osm = streetLayer().addTo(map);
-  osm.on("tileerror", () => {
-    status.textContent = roads
-      ? "Some street tiles are unavailable. Offline roads are available in Layers."
-      : "Some street tiles are unavailable.";
-  });
-  const layers = L.control
-    .layers({ OpenStreetMap: osm }, {}, { collapsed: false })
-    .addTo(map);
-  if (roads || hasLandmarks)
-    layers.addBaseLayer(offline, "Offline station area");
-  const aerial = aerialLayer(eventPlan, status);
-  if (aerial) layers.addBaseLayer(aerial, "Aerial imagery");
-  else if (!roads && !hasLandmarks) layers.remove();
-  map.on("baselayerchange", () => {
-    status.textContent = "";
-  });
-} else {
-  offline.addTo(map);
-  if (!roads && !hasLandmarks)
-    status.textContent =
-      "Station overlay only. Open this sheet over HTTP for the street map.";
-}
-if (initial.missing_landmarks.length) {
-  const note = document.createElement("p");
-  note.textContent =
-    "Offline layers unavailable: " + initial.missing_landmarks.join(", ") + ".";
-  key.after(note);
-}
+addStationLayers(map, initial);
+
 const stationPins = L.layerGroup().addTo(map);
 const placementAxis = L.layerGroup().addTo(map);
 let { transect, guide } = initial;
@@ -325,19 +212,42 @@ document.querySelector("#array-view").onclick = () =>
   map.fitBounds(stations.map(stationPoint), { padding: [35, 25], maxZoom: 17 });
 drawCorridor(initial.corridor);
 
+function placementPoint(panel, event) {
+  if (!guide?.click) return;
+  const box = panel.getBoundingClientRect();
+  const x = (event.clientX - box.left) / box.width,
+    y = 1 - (event.clientY - box.top) / box.height;
+  const { height_km, zero_m, ground_m_per_km } = guide.click;
+  const height = height_km[0] + y * (height_km[1] - height_km[0]);
+  const fractionAcrossScan =
+    panel.id === "place-counts" ? guide.click.count_fraction : x;
+  const index =
+    Math.max(0, Math.min(1, fractionAcrossScan)) * (ground_m_per_km.length - 1);
+  const first = Math.floor(index);
+  const scale =
+    ground_m_per_km[first] +
+    (index - first) *
+      (ground_m_per_km[Math.ceil(index)] - ground_m_per_km[first]);
+  const offset = zero_m + height * scale;
+  if (Math.abs(offset - zero_m) < 0.01) return;
+  const { offsets, points } = guide;
+  const hiIndex = offsets.findIndex((v) => v >= offset);
+  if (hiIndex < 0 || offset < offsets[0]) return;
+  const loIndex = Math.max(0, hiIndex - 1);
+  const fraction =
+    hiIndex === loIndex
+      ? 0
+      : (offset - offsets[loIndex]) / (offsets[hiIndex] - offsets[loIndex]);
+  const a = localPoint(...points[loIndex]),
+    b = localPoint(...points[hiIndex]);
+  return L.latLng(a.map((v, i) => v + fraction * (b[i] - v))).wrap();
+}
+
 function plan() {
   const { prediction, ...inputs } = eventPlan;
   return structuredClone(inputs);
 }
 
-function fileSlug(text) {
-  return text
-    .normalize("NFC")
-    .toLowerCase()
-    .replace(/[^\p{L}\p{M}\p{N}]+/gu, "-")
-    .slice(0, 60)
-    .replace(/^-+|-+$/g, "");
-}
 function download(blob, suffix, site) {
   const date = eventPlan.epoch.slice(0, 10);
   const target = fileSlug(eventPlan.title.split(" · ")[0]) || "graze";
@@ -348,14 +258,13 @@ function download(blob, suffix, site) {
     Math.abs(centre.lat).toFixed(3) + (centre.lat < 0 ? "S" : "N");
   const longitude =
     Math.abs(centre.lng).toFixed(3) + (centre.lng < 0 ? "W" : "E");
-  const link = document.createElement("a");
-  link.href = URL.createObjectURL(blob);
   const station = site
     ? "station-" + (fileSlug(site.name) || stations.indexOf(site) + 1) + "_"
     : "";
-  link.download = `${date}_${target}_${station}${latitude}-${longitude}_${suffix}`;
-  link.click();
-  setTimeout(() => URL.revokeObjectURL(link.href), 5000);
+  downloadFile(
+    blob,
+    `${date}_${target}_${station}${latitude}-${longitude}_${suffix}`,
+  );
 }
 if (eventPlan) {
   const kml = document.querySelector("#save-kml");
@@ -517,7 +426,11 @@ function drawStations() {
     if (!fixedStation) pin.on("click", () => selectStation(site));
 
     if (editing)
-      pin.on("dragend", () => editing.move(site, pin.getLatLng().wrap()));
+      pin.on("dragend", () => {
+        const proposed = pin.getLatLng().wrap();
+        pin.setLatLng(stationPoint(site));
+        editing.move(site, proposed);
+      });
 
     const row = coordinates.insertRow();
     const nameCell = row.insertCell();
@@ -543,15 +456,14 @@ function drawStations() {
     if (named)
       row.insertCell().textContent =
         labels[site.name] === site.name ? "—" : site.name;
-    if (editing) editing.fillCells(row, site);
+    if (editing) editing.coordinateCells(row, site);
     else {
       for (const value of [site.latitude, site.longitude])
         row.insertCell().textContent = value.toFixed(5);
-      const surface = row.insertCell();
-      showTerrainHeight(surface, site.mapped_surface);
-      const aperture = row.insertCell();
-      aperture.textContent = apertureLabel(site);
     }
+    showTerrainHeight(row.insertCell(), site.mapped_surface);
+    if (editing) editing.instrumentCells(row, site, apertureBasis(site));
+    else row.insertCell().textContent = apertureLabel(site);
   }
 }
 
@@ -571,13 +483,26 @@ function apertureLabel(site) {
 }
 
 function showPrediction(result, fitArray) {
+  const previous = stations.find((site) => site.name === result.active);
   ({ stations, labels, active, event: eventPlan, transect, guide } = result);
+  const selected = stations.find((site) => site.name === active);
+  drawStations();
   drawPlacementAxis();
   drawCorridor(result.corridor);
   if (fitArray)
     map.fitBounds(stations.map(stationPoint), {
       padding: [35, 25],
       maxZoom: 17,
+    });
+  else if (
+    previous &&
+    selected &&
+    (selected.latitude !== previous.latitude ||
+      selected.longitude !== previous.longitude)
+  )
+    map.panInside(stationPoint(selected), {
+      padding: [20, 20],
+      animate: false,
     });
 }
 
@@ -596,6 +521,8 @@ function focusSite() {
 
 function startStationView(controls) {
   editing = controls;
+  if (editing)
+    map.on("click", (event) => editing.placeOnMap(event.latlng.wrap()));
   drawStations();
   if (!fixedStation) {
     window.addEventListener("hashchange", focusSite);
@@ -604,16 +531,4 @@ function startStationView(controls) {
 }
 if (!editable) startStationView();
 
-export {
-  startStationView,
-  showPrediction,
-  drawStations,
-  download,
-  plan,
-  localPoint,
-  apertureBasis,
-  showTerrainHeight,
-  map,
-  stationPins,
-  guide,
-};
+export { startStationView, showPrediction, download, plan, placementPoint };

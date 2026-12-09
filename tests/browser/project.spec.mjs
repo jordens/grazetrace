@@ -159,6 +159,17 @@ test("a saved scouting choice reopens and produces a reusable station project", 
   await stations.getByRole("button", { name: "Cancel" }).click();
   await expect(longitude).toHaveValue(initialLongitude);
   await longitude.fill(editedLongitude);
+  await page.route(
+    new URL(page.url()).pathname,
+    (route) => route.fulfill({ status: 502, body: "Terrain unavailable" }),
+    { times: 1 },
+  );
+  await stations.getByRole("button", { name: "Move" }).click();
+  await expect(
+    page.getByText(/Could not update prediction.*Terrain unavailable/),
+  ).toBeVisible();
+  await expect(longitude).toHaveValue(editedLongitude);
+  await expect(page.locator("#plan-exports")).toHaveJSProperty("inert", true);
   await stations.getByRole("button", { name: "Move" }).click();
   await expect(page.locator("#sites-table")).not.toHaveAttribute("inert", "", {
     timeout: 45_000,
