@@ -19,7 +19,6 @@ from .figures import (
     CUT_WIDTH,
     SKYLINE_WIDTH,
     height_axis,
-    mark_extremum,
     reading_grid,
     report_figure,
     station_colours,
@@ -67,10 +66,6 @@ def limb_key(ridge):
     if any(line.get_gid() == "reference-sphere" for line in ridge.lines):
         notes.append("The dotted curve is the reference sphere.")
     marks = {c.get_gid() for c in ridge.collections}
-    if "max-penetration" in marks:
-        notes.append("Filled dots mark maximum penetration.")
-    if "max-clearance" in marks:
-        notes.append("Open dots mark maximum clearance.")
     if "sunlight" in marks:
         notes.append(
             "Gold marks directly sunlit terrain. Grey shading marks unresolved solar visibility."
@@ -111,19 +106,29 @@ def draw_sunlight(ridge, campaign, trace_time, relief):
             )
         )
         mesh.set_clip_path(Polygon(outline, transform=ridge.transData))
-    height = np.interp(time, trace_time, relief)
+    # Each illumination sample colours its half-step interval on the fine skyline.
+    edges = np.r_[time[0], (time[:-1] + time[1:]) / 2, time[-1]]
     for state, colour in [(1, "#f5b52e"), (-1, "#a6a6af")]:
-        mask = light == state
-        if mask.any():
-            ridge.scatter(
-                time[mask],
-                height[mask],
-                s=9,
-                color=colour,
-                linewidths=0,
-                zorder=1.8,
-                rasterized=True,
-                gid="sunlight",
+        runs = np.flatnonzero(np.diff(np.r_[False, light == state, False]))
+        segments = []
+        for start, stop in runs.reshape(-1, 2):
+            left, right = edges[[start, stop]]
+            inside = trace_time[
+                np.searchsorted(trace_time, left, side="right") : np.searchsorted(
+                    trace_time, right
+                )
+            ]
+            x = np.r_[left, inside, right]
+            segments.append(np.column_stack((x, np.interp(x, trace_time, relief))))
+        if segments:
+            ridge.add_collection(
+                LineCollection(
+                    segments,
+                    colors=colour,
+                    linewidths=3 * SKYLINE_WIDTH,
+                    zorder=1.8,
+                    gid="sunlight",
+                )
             )
     keys = []
     if lit.any() or np.any(light == 1):
@@ -202,6 +207,18 @@ def draw_limb(ridge, counts, campaign, time, *, standalone):
             zorder=1.5,
             gid="terrain-crests",
         )
+        # A crest within one raster height bin of the envelope is unresolved
+        # from the skyline at this display resolution. Give the line that bin.
+        bin_height = (extent[3] - extent[2]) / pixels.shape[0]
+        floor = min(extent[2], relief.min() - bin_height)
+        outline = np.vstack(
+            (
+                (trace_time[0], floor),
+                np.column_stack((trace_time, relief - bin_height)),
+                (trace_time[-1], floor),
+            )
+        )
+        image.set_clip_path(Polygon(outline, transform=ridge.transData))
         if standalone and "depth_unit" in field:
             figure_height = ridge.figure.get_figheight()
             key = ridge.figure.colorbar(
@@ -280,19 +297,6 @@ def draw_limb(ridge, counts, campaign, time, *, standalone):
                     + ScaledTranslation(-5 / 72, 0, ridge.figure.dpi_scale_trans)
                 )
             tick.tick2line.set_markersize(6)
-    station = campaign.get("active_station")
-    for site in campaign["stations"]:
-        if site["name"] != station:
-            continue
-        for kind, sign in (("penetration", 1), ("clearance", -1)):
-            if not site.get(kind + "_time"):
-                continue
-            mark_extremum(
-                ridge,
-                site[kind + "_time"],
-                sign * np.asarray(site[kind + "_m"]) / 1000,
-                kind,
-            )
     sunlight = draw_sunlight(ridge, campaign, trace_time, relief)
     handles, _ = ridge.get_legend_handles_labels()
     if standalone and (handles or sunlight):

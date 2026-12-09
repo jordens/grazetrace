@@ -49,7 +49,8 @@ class ProjectedCrests(unittest.TestCase):
         draw_sunlight(
             axis, {"skyline_sunlight": [0, 1, 0], "crests": field}, fine, fine
         )
-        np.testing.assert_allclose(axis.collections[-1].get_offsets(), [[1, 1]])
+        (segment,) = axis.collections[-1].get_segments()
+        np.testing.assert_allclose(segment[[0, -1]], [[0.5, 0.5], [1.5, 1.5]])
 
     def test_foreground_hides_the_lower_part_of_a_distant_ridge(self):
         heights = np.array([0, 5, 1, 9, 0.0])
