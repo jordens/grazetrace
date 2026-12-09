@@ -1,0 +1,107 @@
+"""Compare a generated calendar with published Occult/RASC annual path rows.
+
+Run with the installed Mooncult environment:
+python benchmarks/survey.py calendar.html nam26grz.txt
+"""
+
+import argparse
+import json
+import re
+from collections import defaultdict
+from datetime import datetime
+from pathlib import Path
+
+import erfa
+import numpy as np
+
+from mooncult.occult import annual_paths
+
+
+def compare(calendar, publication):
+    html = calendar.read_text(encoding="utf-8")
+
+    def payload(name):
+        return json.loads(re.search(f'id="{name}">(.*?)</script>', html, re.DOTALL)[1])
+
+    survey = payload("survey")
+    paths = defaultdict(list)
+    for path in payload("paths"):
+        rows = np.array(path["rows"])
+        xyz = erfa.gd2gc(1, np.radians(rows[:, 1]), np.radians(rows[:, 0]), 0) / 1000
+        for name in path["star"]["identifiers"]:
+            paths[name, path["limit"]].append((rows[:, 2], xyz))
+    west, south, east, north = survey["bbox"]
+    first, last = (
+        datetime.fromisoformat(survey[k] + "Z").timestamp() for k in ("start", "end")
+    )
+    errors, missed, eligible = [], [], 0
+    events, omitted = annual_paths(publication.read_text())
+    for event in events:
+        if event["magnitude"] > survey["faintest"]:
+            continue
+        matches = []
+        for name in event["identifiers"]:
+            matches.extend(paths[name.replace("X ", "XZ "), event["limit"][0].upper()])
+        checked = recovered = 0
+        for lat, lon, utc, *_ in event["rows"]:
+            t = datetime.fromisoformat(utc).timestamp()
+            if not (
+                first <= t < last
+                and south <= lat <= north
+                and (lon - west) % 360 <= east - west
+            ):
+                continue
+            checked += 1
+            point = erfa.gd2gc(1, np.radians(lon), np.radians(lat), 0) / 1000
+            nearby = []
+            for times, xyz in matches:
+                # Permit catalogue and published-clock differences. This also
+                # distinguishes repeated passages of the same star.
+                use = (np.minimum(times[1:], times[:-1]) < t + 300) & (
+                    np.maximum(times[1:], times[:-1]) > t - 300
+                )
+                if not use.any():
+                    continue
+                start = xyz[:-1][use]
+                segment = np.diff(xyz, axis=0)[use]
+                f = np.clip(
+                    np.sum((point - start) * segment, axis=1)
+                    / np.maximum(np.sum(segment**2, axis=1), 1e-20),
+                    0,
+                    1,
+                )
+                distance = np.linalg.norm(point - start - f[:, None] * segment, axis=1)
+                i = distance.argmin()
+                nearby.append(
+                    (
+                        distance[i],
+                        abs((times[:-1][use] + f * np.diff(times)[use])[i] - t),
+                    )
+                )
+            if nearby:
+                error = min(nearby)
+                errors.append(error)
+                recovered += int(error[0] <= 20)
+        if checked:
+            eligible += 1
+            if recovered != checked:
+                missed.append((event["number"], event["target"], recovered, checked))
+    print(
+        f"{eligible} eligible published limits; {len(omitted)} omitted by the stellar table reader"
+    )
+    if errors:
+        print("Matched rows:", len(errors))
+        print("Median / p95 / max (cross-track chord km, |UTC difference| seconds):")
+        print(np.percentile(errors, [50, 95, 100], axis=0))
+    print(
+        "Limits with missing or >20 km rows (number, target, recovered, eligible):",
+        missed,
+    )
+
+
+if __name__ == "__main__":
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("calendar", type=Path)
+    parser.add_argument("publication", type=Path)
+    args = parser.parse_args()
+    compare(args.calendar, args.publication)

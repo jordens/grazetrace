@@ -1,0 +1,50 @@
+{% extends "base.html" %}
+{% block title %}Lunar graze calendar{% endblock %}
+{% block styles %}
+  {{ stylesheet("vendor/leaflet/leaflet.css", standalone) }}
+  <style>
+    main { max-width: 90rem; margin: auto }
+    #map { height: 48vh; min-height: 18rem; margin: .6rem 0 }
+    table { border-collapse: collapse; width: 100%; font-variant-numeric: tabular-nums }
+    th, td { padding: .25rem .55rem; text-align: left; white-space: nowrap; border-bottom: 1px solid #89958a66 }
+    tr[aria-selected="true"] { background: light-dark(#dcebe5,#254235) }
+    .listing { overflow: auto; max-height: 48vh }
+    th { position: sticky; top: 0; background: light-dark(white,#171717) }
+    input[type=number] { width: 4.5rem }
+  </style>
+{% endblock %}
+{% block content %}
+<main>
+  <h1>Lunar graze calendar</h1>
+  <p>{{ survey.start.removesuffix('T00:00:00.000') }} to {{ survey.end.removesuffix('T00:00:00.000') }} UTC (end exclusive) · WGS84 mean-limb limits at 0 m · XZ80Q to magnitude {{ survey.faintest }}</p>
+  <div class="controls">
+    <label>UTC month <select id="month"><option value="">All months</option></select></label>
+    <label>Faintest magnitude <input id="mag" type="number" step="any" value="{{ survey.faintest }}"></label>
+    <label>Min. star altitude (°) <input id="alt" type="number" value="0"></label>
+    <label>Max. Sun altitude (°) <input id="sun" type="number" value="90"></label>
+    <label>Max. Moon lit (%) <input id="lit" type="number" value="100" min="0" max="100"></label>
+    <label><input id="dark" type="checkbox"> Dark limb only</label>
+    <label><input id="observing" type="checkbox" checked> Star altitude ≥ magnitude and Sun altitude ≤ −magnitude</label>
+    <label>Within <input id="radius" type="number" value="100" min="0"> km of map click</label>
+    <button id="clear" hidden>Clear location</button>
+  </div>
+  <div id="map" aria-label="Regional grazing limits"></div>
+  <p>Solid · dark limb at night. Dashed · bright limb at night. Dotted · daylight. Heavy lines · magnitude 1.5 or brighter.</p>
+  <p id="position" aria-live="polite">Select a track on the map or in the calendar.</p>
+  <button id="scout" disabled>Download selected event for Scout</button>
+  <p id="count"></p>
+  <div class="listing"><table><thead><tr>
+    <th>Track</th><th>Date UTC</th><th>From–to UTC</th><th>Star</th><th>Mag.</th><th>Limit</th><th>Moon lit</th><th>Distance</th><th>Catalogue flags</th>
+  </tr></thead><tbody></tbody></table></div>
+  <button id="csv">Download filtered path rows (CSV)</button>
+  <p><small>Open the event JSON in Mooncult to scout the selected position. The radius selects tracks passing within reach. CSV includes their qualifying stretches. The street tiles use OpenStreetMap online. Illumination is geometric and excludes lunar eclipses. Earth orientation uses bundled IERS data through {{ survey.eop_end }}{% if survey.end[:10] > survey.eop_end %} and the last available UT1 correction beyond that date{% endif %}. <a href="https://cdsarc.cds.unistra.fr/viz-bin/cat/I/291">XZ80Q catalogue</a> · <a href="https://occultations.org/publications/rasc/2026/nam26grz.htm">IOTA map conventions</a></small></p>
+</main>
+<script type="application/json" id="survey">{{ survey | tojson }}</script>
+<script type="application/json" id="paths">{{ paths | tojson }}</script>
+{% endblock %}
+{% block scripts %}
+  {{ script("vendor/leaflet/leaflet.js", standalone) }}
+  {{ script("static/basemaps.js", standalone) }}
+  {{ script("static/annual.js", standalone) }}
+  {{ script("static/survey.js", standalone) }}
+{% endblock %}

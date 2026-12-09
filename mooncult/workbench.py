@@ -3,6 +3,7 @@
 import argparse
 import errno
 import socket
+import sys
 import sysconfig
 import webbrowser
 from pathlib import Path
@@ -32,7 +33,14 @@ class DesktopRequestHandler(WSGIRequestHandler):
 
 
 def main(argv=None):
-    parser = argparse.ArgumentParser(description=__doc__)
+    argv = sys.argv[1:] if argv is None else argv
+    if argv[:1] == ["search"]:
+        from .survey import main as search
+
+        return search(argv[1:])
+    parser = argparse.ArgumentParser(
+        description=__doc__, epilog="Regional calendar: mooncult search --help"
+    )
     parser.add_argument(
         "campaigns",
         type=Path,

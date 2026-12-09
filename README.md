@@ -2,6 +2,18 @@
 
 During a lunar graze, a star skims the Moon’s apparent edge (the limb). Lunar ridges can hide and reveal the star several times. Mooncult helps you place telescopes and predict those contacts at each station.
 
+## Find a graze
+
+```sh
+mooncult search --year 2027 --bbox=-12,35,45,72 --output europe-2027.html
+```
+
+Open the HTML to browse by UTC month. Click a location to list nearby grazes, or click a line to select that position and time. **Download selected event for Scout** produces a JSON file you can open in Mooncult. The map and calendar work from a file, with an internet connection for street tiles. **Download filtered path rows** exports the selected calendar's coordinates, UTCs and observing circumstances as CSV.
+
+The box is west, south, east, north in degrees. Use `--start` and `--end` for a shorter UTC interval (end exclusive). The default catalogue limit is **V ≤ 6.5**. Set `--max-vmag` to change it. The initial display applies magnitude-dependent star and Sun altitude cuts inspired by the North American maps. Clear the checkbox to include daylight and horizon stretches. Dark-limb, altitude and illumination filters apply along each line. Stellar magnitudes are the catalogue values, including estimates for some entries. Illumination omits Earth’s shadow during lunar eclipses. [IOTA maps and selection conventions](https://occultations.org/publications/rasc/2026/nam26grz.htm)
+
+The first search caches the DE440s ephemeris and a fixed edition of the XZ80Q zodiacal star catalogue (about 74 MiB together). Later searches reuse those files and the installed Earth-orientation table. Use `--data` for another cache or `--catalogue` for a local CDS-format `xz80q.dat`. The calculated limits use a spherical lunar limb and zero WGS84 ellipsoidal height for regional scouting. Check flagged double stars and the chosen component before station planning. [Catalogue and field definitions](https://cdsarc.cds.unistra.fr/viz-bin/cat/I/291) · [Regional benchmark](benchmarks/README.md#regional-graze-search)
+
 ## First use
 
 **If you received a field sheet**, open the HTML named for your station. It works offline. The timeline shows the array on one UTC scale. Select a contact time to highlight the crossing on the limb, timeline and terrain map. [Report axes](docs/graze_geometry.md#reading-the-report-axes) · [Timing uncertainties](docs/graze_geometry.md#uncertainty-on-the-stellar-cut)

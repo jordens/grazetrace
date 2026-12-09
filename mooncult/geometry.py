@@ -69,6 +69,18 @@ def atmospheric_offset(site, times, station, ray, pressure_scale=1.0):
 
 
 def propagated_star(catalogue, epoch):
+    """Finite barycentric XYZ (km), or RA/Dec (rad) for angular-only astrometry."""
+    if not catalogue.get("parallax_mas"):
+        # A direction-only solution has angular motion and no annual parallax.
+        ra, dec = np.radians([catalogue["ra_deg"], catalogue["dec_deg"]])
+        years = epoch.tcb.jyear - catalogue["epoch_year"]
+        direction = erfa.s2c(ra, dec)
+        east = np.array([-np.sin(ra), np.cos(ra), 0])
+        motion = (
+            east * catalogue["pm_ra_cosdec_mas_yr"]
+            + np.cross(direction, east) * catalogue["pm_dec_mas_yr"]
+        )
+        return np.array(erfa.c2s(direction + motion * years * u.mas.to(u.rad)))
     star = SkyCoord(
         ra=catalogue["ra_deg"] * u.deg,
         dec=catalogue["dec_deg"] * u.deg,
@@ -95,6 +107,13 @@ def unit(vector):
     return vector / np.linalg.norm(vector, axis=-1, keepdims=True)
 
 
+def stellar_ray(star, observer):
+    """Observer-to-star ICRF unit vector for a finite position or sky direction."""
+    if len(star) == 2:
+        return np.broadcast_to(erfa.s2c(*star), np.shape(observer))
+    return unit(star - observer)
+
+
 def shadow_track(site, times, star_position, pressure_scale=1.0):
     """Return station's projected offset from the Moon, stellar ray, lunar epoch.
 
@@ -105,7 +124,7 @@ def shadow_track(site, times, star_position, pressure_scale=1.0):
     earth, _ = spice.spkpos("EARTH", seconds, "J2000", "NONE", "SSB")
     station, _ = site.get_gcrs_posvel(times)
     observer = earth + station.xyz.to_value(u.km).T
-    direction = unit(star_position - observer)
+    direction = stellar_ray(star_position, observer)
     emission = seconds.copy()
     for _ in range(3):
         moon, _ = spice.spkpos("MOON", emission, "J2000", "NONE", "SSB")
@@ -138,7 +157,10 @@ def shadow_track(site, times, star_position, pressure_scale=1.0):
 
 def target_pointing(site, instant, star):
     """Airless altitude and true-north azimuth of a barycentric stellar position."""
-    sky = SkyCoord(*star * u.km, representation_type="cartesian", frame="icrs")
+    if len(star) == 2:
+        sky = SkyCoord(*star * u.rad, frame="icrs")
+    else:
+        sky = SkyCoord(*star * u.km, representation_type="cartesian", frame="icrs")
     return sky.transform_to(AltAz(obstime=instant, location=site))
 
 
@@ -239,7 +261,8 @@ def observing_circumstances(site, instant, star, catalogue, pressure_scale=1.0):
     moon, _ = spice.spkpos("MOON", et[0], "J2000", "NONE", "SSB")
     moon_now, _ = spice.spkpos("MOON", reception, "J2000", "NONE", "SSB")
     rotation_now = spice.pxform("J2000", "MOON_ME_DE440_ME421", reception)
-    geometric = unit(star - (moon + observer))
+    geometric = stellar_ray(star, moon + observer)
+    barycentric = stellar_ray(star, np.zeros(3))
     ra, dec = np.radians([catalogue["ra_deg"], catalogue["dec_deg"]])
     catalogue_ray = np.array(
         [np.cos(dec) * np.cos(ra), np.cos(dec) * np.sin(ra), np.sin(dec)]
@@ -255,8 +278,8 @@ def observing_circumstances(site, instant, star, catalogue, pressure_scale=1.0):
         "light_time_rotation_m": 1000
         * REFERENCE_KM
         * np.linalg.norm(rotation_now @ normal - radial),
-        "space_motion_m": range_m * np.linalg.norm(unit(star) - catalogue_ray),
-        "parallax_m": range_m * np.linalg.norm(geometric - unit(star)),
+        "space_motion_m": range_m * np.linalg.norm(barycentric - catalogue_ray),
+        "parallax_m": range_m * np.linalg.norm(geometric - barycentric),
         "solar_bending_m": range_m * np.linalg.norm(ray[0] - geometric),
         "altitude_deg": pointing.alt.deg,
         "azimuth_deg": pointing.az.deg,

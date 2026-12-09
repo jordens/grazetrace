@@ -87,9 +87,9 @@ def digest(path):
         return hashlib.file_digest(source, "sha256").hexdigest()
 
 
-def fetch(directory, names=None):
+def fetch(directory, names=None, *, files=FILES):
     directory.mkdir(exist_ok=True, parents=True)
-    for url, expected in FILES.items():
+    for url, expected in files.items():
         target = directory / url.rsplit("/", 1)[1]
         if names is not None and target.name not in names:
             continue

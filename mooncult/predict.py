@@ -39,6 +39,7 @@ from .geometry import (
     pressure_ratio,
     propagated_star,
     shadow_track,
+    stellar_ray,
     target_pointing,
     unit,
 )
@@ -115,7 +116,7 @@ def campaign_axes(origin, origin_time, star, *, include_axes):
     receive = (origin_time.tdb - Time("J2000", scale="tdb")).to_value(u.s)
     earth, _ = spice.spkpos("EARTH", receive, "J2000", "NONE", "SSB")
     site_offset, _ = origin.get_gcrs_posvel(origin_time)
-    _, ra, dec = spice.recrad(star - earth - site_offset.xyz.to_value(u.km))
+    _, ra, dec = spice.recrad(stellar_ray(star, earth + site_offset.xyz.to_value(u.km)))
     sky = target_pointing(origin, origin_time, star)
     cut = {
         "reference_closest_approach": origin_time.utc.isot + "Z",

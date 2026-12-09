@@ -30,3 +30,12 @@ GRAZPREP uses tabulated lunar profiles. Mooncult projects the terrain along each
 Tunstall shows the limit of a geometric contact prediction. Standard air introduced a 0.043 s dip in the refined replay. The modelled skyline covered the ray by just 0.50 m, against a 10.3 m Fresnel length. At that scale, diffraction and camera exposure matter for whether a geometric crossing registers on video. [Atmosphere, sampling and exposure](tunstall.md#what-changes-the-prediction)
 
 [Replay a fixed-site comparison](observations.md#replay-a-fixed-site-comparison) · [Spica path and component checks](observations.md#spica)
+
+## Regional graze search
+
+For North America in 2026, the magnitude-6.5 survey recovered all **146** eligible published stellar limits. At **3,487** tabulated positions within 170° W to 50° W and 15° N to 75° N, the median distance to the computed mean-limb track was **0.85 km**, the 95th percentile **1.73 km** and the largest **5.44 km**. The median absolute UTC difference at the nearest point was 1.1 s. The comparison matches catalogue identifiers and N/S limit and measures distance to a computed segment near the published UTC. It tests recovery of the published selection, whose observing cuts and eclipse exceptions differ from a magnitude-limited geometric search. [IOTA/RASC reference and path data](https://occultations.org/publications/rasc/2026/nam26grz.htm)
+
+```sh
+mooncult search --year 2026 --bbox=-170,15,-50,75 --output north-america.html
+python benchmarks/survey.py north-america.html nam26grz.txt
+```
