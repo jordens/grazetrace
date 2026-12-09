@@ -144,7 +144,9 @@ class DesktopProjects:
                 number += 1
                 path = self.directory / f"{base}-{number}.project.json"
         path.parent.mkdir(parents=True, exist_ok=True)
-        with TemporaryDirectory(dir=path.parent, prefix=".grazetrace-save-") as directory:
+        with TemporaryDirectory(
+            dir=path.parent, prefix=".grazetrace-save-"
+        ) as directory:
             pending = Path(directory) / "project"
             pending.touch(mode=0o600)
             pending.write_bytes(data)

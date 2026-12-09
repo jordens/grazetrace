@@ -122,7 +122,9 @@ def raster_rows(src, window, checkpoint, *, strips_per_read=1):
             decoded = src.read(1, window=batch, masked=True).filled(np.nan)
         pixels = decoded[row - read_start : row - read_start + height]
         if path:
-            with TemporaryDirectory(dir=path.parent, prefix=".grazetrace-part-") as stage:
+            with TemporaryDirectory(
+                dir=path.parent, prefix=".grazetrace-part-"
+            ) as stage:
                 pending = Path(stage) / "rows.npy"
                 np.save(pending, pixels, allow_pickle=False)
                 pending.replace(path)
