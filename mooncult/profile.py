@@ -11,6 +11,7 @@ from matplotlib.collections import LineCollection
 from matplotlib.colors import ListedColormap
 from matplotlib.patches import Patch, Polygon
 from matplotlib.ticker import MaxNLocator
+from matplotlib.transforms import ScaledTranslation
 from scipy.ndimage import minimum_filter
 
 from .crests import crest_pixels
@@ -28,6 +29,7 @@ from .geometry import location
 from .station_tracks import (
     contact_times,
     draw_station_limb,
+    last_shared_angle,
     mark_contacts,
     matched_angle_clock,
 )
@@ -254,15 +256,29 @@ def draw_limb(ridge, counts, campaign, time, *, standalone):
         ticks = ticks[(ticks >= arc[0]) & (ticks <= arc[-1])]
         upper = ridge.secondary_xaxis("top")
         tick_times = np.interp(ticks, arc, sample_time)
+        reference = last_shared_angle(campaign)
+        labels = [f"{tick:g}" for tick in ticks]
+        if reference is not None:
+            angle, instant = reference
+            # The count ruler starts at the right spine. Keep its zero and the
+            # reference label legible even when the shared scan ends there.
+            keep = np.abs(tick_times - instant) > 0.09 * np.ptp(sample_time)
+            tick_times = np.append(tick_times[keep], instant)
+            labels = [f"{tick:g}" for tick in ticks[keep]] + [f"{angle:.3f}"]
         upper.set_xticks(
             tick_times,
-            labels=[f"{tick:g}" for tick in ticks],
+            labels=labels,
         )
         upper.set_xlabel("Axis angle east of lunar north (°)")
-        for value, tick in zip(ticks, upper.xaxis.get_major_ticks()):
-            if value == 0:
-                tick.label2.set_weight("bold")
-                tick.tick2line.set_markersize(6)
+        if reference is not None:
+            tick = upper.xaxis.get_major_ticks()[-1]
+            tick.label2.set_weight("bold")
+            tick.label2.set_ha("right")
+            tick.label2.set_transform(
+                tick.label2.get_transform()
+                + ScaledTranslation(-5 / 72, 0, ridge.figure.dpi_scale_trans)
+            )
+            tick.tick2line.set_markersize(6)
     station = campaign.get("active_station")
     for site in campaign["stations"]:
         if site["name"] != station:

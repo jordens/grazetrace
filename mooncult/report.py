@@ -123,7 +123,7 @@ def prediction_view(campaign, *, editable=False):
     active_station_name = campaign.get("active_station")
     navigation = []
     guide = None
-    count_reference = None
+    count_reference = last_shared_angle(campaign)
     plot = profile_figure(campaign, timeline=True)
     if "transect" in campaign:
         navigation.append(("sites", "Station map"))
@@ -153,7 +153,6 @@ def prediction_view(campaign, *, editable=False):
                 max(limits[1], projected_offsets.max()),
             ]
             times = np.asarray(campaign["profile"])[:, 0]
-            count_reference = last_shared_angle(campaign)
             count_time = times[-1] if count_reference is None else count_reference[1]
             click = {
                 "height_km": height.tolist(),
