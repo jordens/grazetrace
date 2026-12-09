@@ -101,7 +101,7 @@ def station_limb_figure(campaign):
     if ax.get_ylim()[0] <= 0 <= ax.get_ylim()[1]:
         ax.axhline(0, linewidth=0.6, linestyle=":", color="0.5", zorder=0)
     if scale := campaign.get("height_arcsec_per_km"):
-        angular_height_axis(ax, scale)
+        angular_height_axis(ax, scale, above="reference sphere")
     ax.set(
         xlabel="Axis angle east of lunar north (°)",
         ylabel="Projected height above reference sphere (km)",

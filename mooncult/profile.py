@@ -269,7 +269,7 @@ def draw_limb(ridge, counts, timeline_axis, campaign, time):
     ridge.set_ylim(bottom=low, top=high)
     ridge.set_ylabel("Projected height above stellar ray (km)")
     if scale := campaign.get("height_arcsec_per_km"):
-        angular_height_axis(ridge, scale)
+        angular_height_axis(ridge, scale, above="stellar ray")
     scan = np.asarray(campaign.get("axis_angle_track", [])).reshape(-1, 2)
     if len(scan) > 1 and (
         np.all(np.diff(scan[:, 1]) > 0) or np.all(np.diff(scan[:, 1]) < 0)
