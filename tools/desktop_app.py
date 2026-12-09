@@ -10,6 +10,6 @@ if __name__ == "__main__":
 
         cli(args=sys.argv[2:], prog_name="overturemaps")
     else:
-        from mooncult.workbench import main
+        from grazetrace.workbench import main
 
         main()

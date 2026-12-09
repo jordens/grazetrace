@@ -85,7 +85,7 @@ async function submitPlan(next, keepView = true, query = "") {
     const result = await response.json();
     projectStatus(true);
     document.querySelector("header h1").textContent = result.title;
-    document.title = result.title + " · Mooncult";
+    document.title = result.title + " · Grazetrace";
     document.querySelector("header p").textContent = result.note;
     document.querySelector("#sections").innerHTML = result.navigation;
     document.querySelector("#report").innerHTML = result.figure;
@@ -116,7 +116,7 @@ async function downloadFieldSheet(site) {
     });
     if (!response.ok) throw new Error(await response.text());
     download(await response.blob(), "field-sheet.html", site);
-    editStatus.textContent = response.headers.get("X-Mooncult-Offline-Roads")
+    editStatus.textContent = response.headers.get("X-Grazetrace-Offline-Roads")
       ? "Field sheet downloaded without offline roads."
       : "Field sheet ready.";
   } catch (error) {

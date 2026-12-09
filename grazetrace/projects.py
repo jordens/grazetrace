@@ -128,7 +128,7 @@ class DesktopProjects:
                 and all(isinstance(event.get(k), dict) for k in ("reference", "star"))
             )
         ):
-            raise ValueError("Expected a Mooncult event or station project.")
+            raise ValueError("Expected a Grazetrace event or station project.")
         data = (
             json.dumps(event, indent=2, ensure_ascii=False, allow_nan=False) + "\n"
         ).encode()
@@ -144,7 +144,7 @@ class DesktopProjects:
                 number += 1
                 path = self.directory / f"{base}-{number}.project.json"
         path.parent.mkdir(parents=True, exist_ok=True)
-        with TemporaryDirectory(dir=path.parent, prefix=".mooncult-save-") as directory:
+        with TemporaryDirectory(dir=path.parent, prefix=".grazetrace-save-") as directory:
             pending = Path(directory) / "project"
             pending.touch(mode=0o600)
             pending.write_bytes(data)

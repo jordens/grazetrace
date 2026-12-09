@@ -8,9 +8,9 @@ from tempfile import TemporaryDirectory
 from types import SimpleNamespace
 from unittest.mock import patch
 
-from mooncult.projects import DesktopProjects
-from mooncult.templating import render_page
-from mooncult.web import create_app
+from grazetrace.projects import DesktopProjects
+from grazetrace.templating import render_page
+from grazetrace.web import create_app
 
 ROOT = Path(__file__).resolve().parents[1]
 LOCAL = "http://127.0.0.1:8765"
@@ -46,16 +46,16 @@ class DesktopRequests(unittest.TestCase):
             b"source_id,angular_distance,magnitude_difference,probable_match\n"
             b"42,2.1,0.01,true\n43,80.1,1.5,false\n"
         )
-        with patch("mooncult.catalogue.urlopen", return_value=BytesIO(neighbours)):
+        with patch("grazetrace.catalogue.urlopen", return_value=BytesIO(neighbours)):
             choices = client.post("/stellar-solution", data=data, **local)
         self.assertEqual(choices.status_code, 200)
         for candidate in ("Gaia DR4 42", "Gaia DR4 43"):
             self.assertIn(candidate, choices.get_data(as_text=True))
         with (
             patch(
-                "mooncult.web.gaia_star", return_value={"source": "Gaia DR4 43"}
+                "grazetrace.web.gaia_star", return_value={"source": "Gaia DR4 43"}
             ) as lookup,
-            patch("mooncult.web.open_event", return_value="new prediction") as opened,
+            patch("grazetrace.web.open_event", return_value="new prediction") as opened,
         ):
             result = client.post(
                 "/plan?stellar", data=dict(data, designation="Gaia DR4 43"), **local
@@ -76,7 +76,7 @@ class DesktopRequests(unittest.TestCase):
             SimpleNamespace(data_directory=ROOT), [], None, None, ROOT
         ).test_client()
         orbit = b"source_id,astrometry_origin\n42,nss_two_body_orbit\n"
-        with patch("mooncult.catalogue.urlopen", return_value=BytesIO(orbit)):
+        with patch("grazetrace.catalogue.urlopen", return_value=BytesIO(orbit)):
             result = client.post(
                 "/plan?star",
                 base_url=LOCAL,
@@ -97,7 +97,7 @@ class DesktopRequests(unittest.TestCase):
         )
         self.assertEqual(invalid.status_code, 400)
         self.assertEqual(invalid.mimetype, "text/plain")
-        with patch("mooncult.web.update_stations", return_value="updated") as update:
+        with patch("grazetrace.web.update_stations", return_value="updated") as update:
             event = {"title": "Portable project"}
             edited = client.post(
                 "/plan",
@@ -107,7 +107,7 @@ class DesktopRequests(unittest.TestCase):
             )
             self.assertEqual(edited.status_code, 200)
             update.assert_called_once_with(event, None)
-        with patch("mooncult.web.open_event", return_value="scouting") as opened:
+        with patch("grazetrace.web.open_event", return_value="scouting") as opened:
             plan = '{"title":"' + "x" * 510_000 + '"}'
             rescout = client.post(
                 "/plan?scout",
@@ -125,7 +125,7 @@ class DesktopRequests(unittest.TestCase):
         )
         self.assertEqual(malformed.status_code, 400)
         with (
-            patch("mooncult.web.render_page", side_effect=KeyError("renderer defect")),
+            patch("grazetrace.web.render_page", side_effect=KeyError("renderer defect")),
             self.assertLogs(app.logger, "ERROR") as errors,
         ):
             broken = client.get("/new", base_url=LOCAL)

@@ -8,9 +8,9 @@ import rasterio
 from rasterio.coords import BoundingBox
 from rasterio.transform import from_origin
 
-from mooncult.polar_cache import cached_crops, polar_crop, raster_rows
-from mooncult.preparation import depth_window, resolve_terrain, scan_terrain
-from mooncult.terrain import PolarLola, terrain_checksums
+from grazetrace.polar_cache import cached_crops, polar_crop, raster_rows
+from grazetrace.preparation import depth_window, resolve_terrain, scan_terrain
+from grazetrace.terrain import PolarLola, terrain_checksums
 
 
 class NativeCrop(unittest.TestCase):

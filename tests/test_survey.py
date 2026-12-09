@@ -7,10 +7,10 @@ import spiceypy as spice
 from astropy.time import Time
 from astropy.utils import iers
 
-from mooncult.fetch import default_data_directory
-from mooncult.geometry import location, propagated_star, stellar_ray, target_pointing
-from mooncult.preparation import track_preview
-from mooncult.survey import clipped_parts, map_rows, search
+from grazetrace.fetch import default_data_directory
+from grazetrace.geometry import location, propagated_star, stellar_ray, target_pointing
+from grazetrace.preparation import track_preview
+from grazetrace.survey import clipped_parts, map_rows, search
 
 
 class RegionalSearch(unittest.TestCase):

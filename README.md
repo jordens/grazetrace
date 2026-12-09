@@ -1,16 +1,16 @@
-# Mooncult
+# Grazetrace
 
-During a lunar graze, a star skims the Moon’s apparent edge (the limb). Lunar ridges can hide and reveal the star several times. Mooncult helps you place telescopes and predict those contacts at each station.
+During a lunar graze, a star skims the Moon’s apparent edge (the limb). Lunar ridges can hide and reveal the star several times. Grazetrace helps you place telescopes and predict those contacts at each station.
 
 ## Find a graze
 
 Browse the [2027 regional lunar graze calendars](https://jordens.github.io/grazetrace/calendars/). You can also generate a calendar for your own region and interval.
 
 ```sh
-mooncult search --year 2027 --bbox=-12,35,45,72 --output europe-2027.html
+grazetrace search --year 2027 --bbox=-12,35,45,72 --output europe-2027.html
 ```
 
-Open the HTML to browse by UTC month and faintest magnitude. Click a location to list tracks within 100 km. Select a star in the calendar to see its closest qualifying position, or click a line to pick your own. The marker shows local graze time in UTC. **Download event for Scout** saves the selected position, time and stellar solution as a Mooncult event. Street tiles require internet.
+Open the HTML to browse by UTC month and faintest magnitude. Click a location to list tracks within 100 km. Select a star in the calendar to see its closest qualifying position, or click a line to pick your own. The marker shows local graze time in UTC. **Download event for Scout** saves the selected position, time and stellar solution as a Grazetrace event. Street tiles require internet.
 
 The box is west, south, east, north in degrees. Use `--start` and `--end` for a shorter UTC interval (end exclusive). The default catalogue limit is **V ≤ 6.5**. Set `--max-vmag` to change it. The initial display applies magnitude-dependent star and Sun altitude cuts inspired by the North American maps. Clear **Apply observing cuts** to include daylight and horizon stretches. Stellar magnitudes are catalogue values, including estimates for some entries. Illumination omits Earth’s shadow during lunar eclipses. [IOTA maps and selection conventions](https://occultations.org/publications/rasc/2026/nam26grz.htm)
 
@@ -22,16 +22,16 @@ The first search caches the DE440s ephemeris and a fixed edition of the XZ80Q zo
 
 Preview the [station B field sheet](https://jordens.github.io/grazetrace/) for the Berlin graze on 30 December 2026. The preview uses the coarse global lunar terrain. Open the [Berlin station project](events/berlin.project.json) to explore all six instrument sites.
 
-**To organise an array on Windows**, run the [Windows x64 installer](https://github.com/jordens/mooncult/releases/latest/download/Mooncult-windows-x64.exe), then open Mooncult from Start. Before the first release, the installer and Linux wheel are available as temporary downloads from successful [manual package builds](https://github.com/jordens/mooncult/actions/workflows/test.yml?query=event%3Aworkflow_dispatch).
+**To organise an array on Windows**, run the [Windows x64 installer](https://github.com/jordens/grazetrace/releases/latest/download/Grazetrace-windows-x64.exe), then open Grazetrace from Start. Before the first release, the installer and Linux wheel are available as temporary downloads from successful [manual package builds](https://github.com/jordens/grazetrace/actions/workflows/test.yml?query=event%3Aworkflow_dispatch).
 
-**On Linux**, install the [wheel](https://github.com/jordens/mooncult/releases/latest) with `pipx install ./mooncult-0.1.0-py3-none-any.whl` from the download directory, using the downloaded version. Start or reopen the planner from any directory with `mooncult --open`. This requires pipx and Python 3.11 or later.
+**On Linux**, install the [wheel](https://github.com/jordens/grazetrace/releases/latest) with `pipx install ./grazetrace-0.1.0-py3-none-any.whl` from the download directory, using the downloaded version. Start or reopen the planner from any directory with `grazetrace --open`. This requires pipx and Python 3.11 or later.
 
 To run from a source checkout instead, use PowerShell on Windows:
 
 ```powershell
 py -3 -m venv .venv
 .\.venv\Scripts\python -m pip install -e .
-.\.venv\Scripts\mooncult --open
+.\.venv\Scripts\grazetrace --open
 ```
 
 On Linux or macOS:
@@ -39,7 +39,7 @@ On Linux or macOS:
 ```sh
 python3 -m venv .venv
 .venv/bin/python -m pip install -e .
-.venv/bin/mooncult --open
+.venv/bin/grazetrace --open
 ```
 
 The planner opens in your browser. Try the Berlin example or choose **Open event or project…**. The console shows the address if you close the tab. Press Ctrl+C in the console to quit.
@@ -59,7 +59,7 @@ Choose **Update stellar solution…** while scouting to recalculate the track ne
 
 Otherwise open a file:
 
-- **Mooncult JSON** opens the scout or, if stations are present, the station planner. A saved prediction reopens at its issued station positions.
+- **Grazetrace JSON** opens the scout or, if stations are present, the station planner. A saved prediction reopens at its issued station positions.
 - **Published text (.txt)** opens the Occult path or RASC annual event browser. Choose a stretch and confirm the stellar solution. Published multiple-star notes help identify which component to use. [Example annual table](https://occultations.org/publications/rasc/2026/nam26grz.htm) · [Single-event Spica path](https://occultations.org/publications/rasc/2024/20241127SpicaSlimit.txt) · [Spica catalogue solution](benchmarks/spica-2024.json)
 
 ### Preparing lunar terrain offline
@@ -67,23 +67,23 @@ Otherwise open a file:
 While online, choose **Plan here**, or warm the cache for a particular event from the command line:
 
 ```sh
-python -m mooncult.fetch --event events/berlin.project.json
+python -m grazetrace.fetch --event events/berlin.project.json
 ```
 
-Add `--height-errors` for the polar height-uncertainty grid. Copy the named raster and matching astronomy files when transferring a plan. The terminal workbench prints its data directory at startup. Set `MOONCULT_DATA` to share a specific cache with the benchmarks, or use `--data PATH` for one run. [Acquisition and recovery](docs/data-acquisition.md)
+Add `--height-errors` for the polar height-uncertainty grid. Copy the named raster and matching astronomy files when transferring a plan. The terminal workbench prints its data directory at startup. Set `GRAZETRACE_DATA` to share a specific cache with the benchmarks, or use `--data PATH` for one run. [Acquisition and recovery](docs/data-acquisition.md)
 
 For batch prediction and export from an activated environment:
 
 ```sh
 mkdir -p build
-python -m mooncult.predict station-plan.json build/prediction.json
-python -m mooncult.planner build/prediction.json build/field.html
+python -m grazetrace.predict station-plan.json build/prediction.json
+python -m grazetrace.planner build/prediction.json build/field.html
 ```
 
-Run `python -m mooncult.predict --help` for array placement and plot options. [Local surveys, maps and offline data](docs/data-acquisition.md)
+Run `python -m grazetrace.predict --help` for array placement and plot options. [Local surveys, maps and offline data](docs/data-acquisition.md)
 
 [Published observations and forecast comparisons](benchmarks/README.md) · [Planner design](docs/design.md) · [Geometry and numerical methods](docs/graze_geometry.md) · [BSD 2-Clause licence](LICENSE) · [Third-party notices](NOTICE.md)
 
 ## Development checks
 
-From the activated Python environment, run `python -m mooncult.fetch` for the reference kernels and global terrain, then `python -m unittest discover -s tests`. For browser tests run `npm ci`, `npx playwright install --no-shell chromium` and `npm run test:browser`. Set `CHROME_BIN` to use an installed Chromium executable.
+From the activated Python environment, run `python -m grazetrace.fetch` for the reference kernels and global terrain, then `python -m unittest discover -s tests`. For browser tests run `npm ci`, `npx playwright install --no-shell chromium` and `npm run test:browser`. Set `CHROME_BIN` to use an installed Chromium executable.

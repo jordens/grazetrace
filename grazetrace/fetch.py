@@ -52,7 +52,7 @@ def verify_astronomy(event, checksums):
         name = url.rsplit("/", 1)[1]
         if name in KERNELS and checksums.get(name) != expected:
             raise ValueError(
-                f"{name} differs from the reference kernel. Restore it with python -m mooncult.fetch."
+                f"{name} differs from the reference kernel. Restore it with python -m grazetrace.fetch."
             )
     if "astronomy_sha256" in event:
         if not isinstance(saved, dict):
@@ -74,12 +74,17 @@ def verify_astronomy(event, checksums):
 
 def default_data_directory():
     """Use the configured cache, then a populated checkout, then the user cache."""
-    if directory := os.environ.get("MOONCULT_DATA"):
+    directory = os.getenv("GRAZETRACE_DATA") or os.getenv("MOONCULT_DATA")
+    if directory:
         return Path(directory).expanduser()
     local = Path("data")
     if any((local / url.rsplit("/", 1)[1]).is_file() for url in FILES):
         return local
-    return Path(get_cache_dir("mooncult"))
+    cache = Path(get_cache_dir("grazetrace"))
+    previous = cache.with_name("mooncult")
+    if previous.is_dir() and not any(cache.iterdir()):
+        return previous
+    return cache
 
 
 def digest(path):
@@ -96,7 +101,7 @@ def fetch(directory, names=None, *, files=FILES):
         if target.exists() and digest(target) == expected:
             continue
         print(f"Downloading {target.name}", flush=True)
-        with TemporaryDirectory(dir=directory, prefix=".mooncult-part-") as staging:
+        with TemporaryDirectory(dir=directory, prefix=".grazetrace-part-") as staging:
             temporary = Path(staging) / target.name
             try:
                 with urlopen(url, timeout=90) as source, temporary.open("wb") as output:

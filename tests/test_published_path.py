@@ -12,9 +12,9 @@ from astropy.coordinates import EarthLocation
 from astropy.time import Time
 from astropy.utils import iers
 
-from mooncult.corridor import ground_point, mean_limit, transect_geometry
-from mooncult.fetch import KERNELS, default_data_directory
-from mooncult.geometry import (
+from grazetrace.corridor import ground_point, mean_limit, transect_geometry
+from grazetrace.fetch import KERNELS, default_data_directory
+from grazetrace.geometry import (
     location,
     observing_circumstances,
     propagated_star,
@@ -22,7 +22,7 @@ from mooncult.geometry import (
     target_pointing,
     unit,
 )
-from mooncult.shadow import axis_angle, depth_meridians
+from grazetrace.shadow import axis_angle, depth_meridians
 
 DATA = default_data_directory()
 

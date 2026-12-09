@@ -1,10 +1,10 @@
 [project]
-name = "mooncult"
+name = "grazetrace"
 version = "0.1.0"
 description = "Lunar grazing occultation station planner"
 readme = "README.md"
 license = "BSD-2-Clause"
-license-files = ["LICENSE", "mooncult/vendor/leaflet/LICENSE", "NOTICE.md"]
+license-files = ["LICENSE", "grazetrace/vendor/leaflet/LICENSE", "NOTICE.md"]
 requires-python = ">=3.11"
 dependencies = [
     "Flask>=3.1",
@@ -21,18 +21,18 @@ dependencies = [
 ]
 
 [project.scripts]
-mooncult = "mooncult.workbench:main"
+grazetrace = "grazetrace.workbench:main"
 
 [build-system]
 requires = ["setuptools>=77.0.3"]
 build-backend = "setuptools.build_meta"
 
 [tool.setuptools]
-packages = ["mooncult"]
+packages = ["grazetrace"]
 include-package-data = false
 
 [tool.setuptools.package-data]
-mooncult = ["templates/*.html", "static/*.js", "static/*.css", "vendor/leaflet/*", "vendor/leaflet/images/*.png"]
+grazetrace = ["templates/*.html", "static/*.js", "static/*.css", "vendor/leaflet/*", "vendor/leaflet/images/*.png"]
 
 [tool.setuptools.data-files]
-"share/mooncult/events" = ["events/berlin.project.json"]
+"share/grazetrace/events" = ["events/berlin.project.json"]

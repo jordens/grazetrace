@@ -1,6 +1,6 @@
 """Compare a generated calendar with published Occult/RASC annual path rows.
 
-Run with the installed Mooncult environment:
+Run with the installed Grazetrace environment:
 python benchmarks/survey.py calendar.html nam26grz.txt
 """
 
@@ -14,7 +14,7 @@ from pathlib import Path
 import erfa
 import numpy as np
 
-from mooncult.occult import annual_paths
+from grazetrace.occult import annual_paths
 
 
 def compare(calendar, publication):

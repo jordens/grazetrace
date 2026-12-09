@@ -3,13 +3,13 @@ from unittest.mock import patch
 
 import numpy as np
 
-from mooncult.terrain import CylindricalLola
+from grazetrace.terrain import CylindricalLola
 
 
 class GlobalLimb(unittest.TestCase):
     def test_longitude_seam_and_poles(self):
         samples = np.arange(32, dtype="int16").reshape(4, 8)
-        with patch("mooncult.terrain.rasterio.open") as opened:
+        with patch("grazetrace.terrain.rasterio.open") as opened:
             src = opened.return_value.__enter__.return_value
             src.driver, src.width, src.height = "PDS", 8, 4
             src.scales, src.offsets = (0.5,), (1737400,)

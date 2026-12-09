@@ -2,15 +2,15 @@ import unittest
 
 import numpy as np
 
-from mooncult.astrometry import contact_modes
-from mooncult.shadow import (
+from grazetrace.astrometry import contact_modes
+from grazetrace.shadow import (
     contact_radial_rates,
     dark_intervals,
     interval_extrema,
     terrain_timing_scale,
 )
-from mooncult.stations import station_grid
-from mooncult.transect import crossing_bands
+from grazetrace.stations import station_grid
+from grazetrace.transect import crossing_bands
 
 
 class StationTimeline(unittest.TestCase):

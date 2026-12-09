@@ -3,9 +3,9 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from mooncult.campaign import load_campaign
-from mooncult.fetch import FILES, KERNELS, AstronomyChanged, verify_astronomy
-from mooncult.roads import configured_road_extract, station_roads
+from grazetrace.campaign import load_campaign
+from grazetrace.fetch import FILES, KERNELS, AstronomyChanged, verify_astronomy
+from grazetrace.roads import configured_road_extract, station_roads
 
 
 class CampaignFiles(unittest.TestCase):

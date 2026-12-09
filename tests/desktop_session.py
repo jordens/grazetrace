@@ -9,8 +9,8 @@ from tempfile import TemporaryDirectory
 from unittest.mock import patch
 from urllib.request import Request, urlopen
 
-from mooncult.fetch import default_data_directory
-from mooncult.workbench import main
+from grazetrace.fetch import default_data_directory
+from grazetrace.workbench import main
 
 
 class ProjectPage(HTMLParser):

@@ -39,7 +39,7 @@ def main(argv=None):
 
         return search(argv[1:])
     parser = argparse.ArgumentParser(
-        description=__doc__, epilog="Regional calendar: mooncult search --help"
+        description=__doc__, epilog="Regional calendar: grazetrace search --help"
     )
     parser.add_argument(
         "campaigns",
@@ -74,12 +74,14 @@ def main(argv=None):
     desktop = None
     if not args.download_only:
         directory = args.project_dir or (Path.home() if dialogs else Path.cwd())
-        desktop = DesktopProjects(
-            directory, args.campaigns, history=Path.home() / ".mooncult" / "recent.json"
-        )
+        history = Path.home() / ".grazetrace" / "recent.json"
+        previous = Path.home() / ".mooncult" / "recent.json"
+        if previous.is_file() and not history.exists():
+            history = previous
+        desktop = DesktopProjects(directory, args.campaigns, history=history)
     root = Path(__file__).resolve().parents[1]
     if not (root / EXAMPLE_PROJECT).is_file():
-        root = Path(sysconfig.get_path("data")) / "share/mooncult"
+        root = Path(sysconfig.get_path("data")) / "share/grazetrace"
 
     with PlanningSession(args.data or default_data_directory()) as session:
         app = create_app(session, args.campaigns, desktop, dialogs, root)
@@ -101,7 +103,7 @@ def main(argv=None):
             if args.open:
                 try:
                     with urlopen(url + "desktop-session", timeout=4) as response:
-                        if response.read(64) == b"mooncult-desktop":
+                        if response.read(64) == b"grazetrace-desktop":
                             print(f"Open {url}", flush=True)
                             webbrowser.open(url)
                             return

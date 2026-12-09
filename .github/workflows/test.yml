@@ -23,12 +23,12 @@ jobs:
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
           python tools/freeze.py
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
-          $version = python -c "from importlib.metadata import version; print(version('mooncult'))"
+          $version = python -c "from importlib.metadata import version; print(version('grazetrace'))"
           & "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe" "/DAppVersion=$version" tools/windows.iss
       - name: Replay both Paint Rock instruments on native lunar terrain
         if: env.PACKAGE_BUILD == 'true'
         run: |
-          python -m mooncult.fetch --event benchmarks/paint-rock-2024.json
+          python -m grazetrace.fetch --event benchmarks/paint-rock-2024.json
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
           python tests/test_observed_contacts.py PaintRock
       - name: Install, export a field sheet and uninstall
@@ -37,7 +37,7 @@ jobs:
       - name: Open the installed export offline
         if: env.PACKAGE_BUILD == 'true'
         env:
-          MOONCULT_FIELD_SHEET: ${{ runner.temp }}/field-sheet.html
+          GRAZETRACE_FIELD_SHEET: ${{ runner.temp }}/field-sheet.html
         run: |
           npm ci
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
@@ -54,7 +54,7 @@ jobs:
   planner:
     runs-on: ubuntu-latest
     env:
-      MOONCULT_DATA: ${{ github.workspace }}/data
+      GRAZETRACE_DATA: ${{ github.workspace }}/data
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-python@v7
@@ -63,12 +63,12 @@ jobs:
       - name: Build and install the wheel
         run: |
           python -m pip wheel --no-deps --wheel-dir dist .
-          python -m pip install dist/mooncult-*.whl
+          python -m pip install dist/grazetrace-*.whl
       - uses: actions/cache@v6
         with:
           path: data
-          key: reference-${{ hashFiles('mooncult/fetch.py', 'mooncult/zodiac.py') }}
-      - run: python -m mooncult.fetch
+          key: reference-${{ hashFiles('grazetrace/fetch.py', 'grazetrace/zodiac.py') }}
+      - run: python -m grazetrace.fetch
       - run: python -m unittest discover -s tests
       - uses: actions/setup-node@v7
         with:
@@ -80,15 +80,15 @@ jobs:
       - name: Export a field sheet with the installed planner
         run: |
           mkdir "$RUNNER_TEMP/pages"
-          python tests/installed_export.py "$(command -v mooncult)" "$RUNNER_TEMP/pages/index.html"
+          python tests/installed_export.py "$(command -v grazetrace)" "$RUNNER_TEMP/pages/index.html"
         env:
           BROWSER: "true"
       - run: npm run test:browser
         env:
-          MOONCULT_FIELD_SHEET: ${{ runner.temp }}/pages/index.html
+          GRAZETRACE_FIELD_SHEET: ${{ runner.temp }}/pages/index.html
       - run: npm run test:browser -- --grep download-only
         env:
-          MOONCULT_DOWNLOAD_ONLY: "1"
+          GRAZETRACE_DOWNLOAD_ONLY: "1"
       - name: Build regional graze calendars with the installed planner
         if: github.ref == 'refs/heads/main'
         run: python tools/build_calendars.py "$RUNNER_TEMP/pages/calendars"
@@ -101,7 +101,7 @@ jobs:
         if: env.PACKAGE_BUILD == 'true'
         with:
           archive: false
-          path: dist/mooncult-*.whl
+          path: dist/grazetrace-*.whl
           retention-days: 3
           if-no-files-found: error
       - uses: actions/upload-artifact@v7
@@ -143,6 +143,6 @@ jobs:
       - name: Publish the tested installer and wheel
         run: |
           version="${GITHUB_REF_NAME#v}"
-          mv "Mooncult-$version-windows-x64.exe" Mooncult-windows-x64.exe
+          mv "Grazetrace-$version-windows-x64.exe" Grazetrace-windows-x64.exe
           gh release create "$GITHUB_REF_NAME" --verify-tag --generate-notes \
-            Mooncult-windows-x64.exe "mooncult-$version-py3-none-any.whl"
+            Grazetrace-windows-x64.exe "grazetrace-$version-py3-none-any.whl"

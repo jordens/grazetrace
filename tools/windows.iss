@@ -1,19 +1,19 @@
 [Setup]
-AppName=Mooncult
+AppName=Grazetrace
 AppVersion={#AppVersion}
-DefaultDirName={localappdata}\Programs\Mooncult
+DefaultDirName={localappdata}\Programs\Grazetrace
 PrivilegesRequired=lowest
 ArchitecturesAllowed=x64compatible
 DisableProgramGroupPage=yes
 OutputDir=..\build\installer
-OutputBaseFilename=Mooncult-{#AppVersion}-windows-x64
-UninstallDisplayIcon={app}\Mooncult.exe
+OutputBaseFilename=Grazetrace-{#AppVersion}-windows-x64
+UninstallDisplayIcon={app}\Grazetrace.exe
 
 [Files]
-Source: "..\build\desktop\Mooncult\*"; DestDir: "{app}"; Flags: recursesubdirs ignoreversion
+Source: "..\build\desktop\Grazetrace\*"; DestDir: "{app}"; Flags: recursesubdirs ignoreversion
 
 [Icons]
-Name: "{userprograms}\Mooncult"; Filename: "{app}\Mooncult.exe"; Parameters: "--open"
+Name: "{userprograms}\Grazetrace"; Filename: "{app}\Grazetrace.exe"; Parameters: "--open"
 
 [Run]
-Filename: "{app}\Mooncult.exe"; Parameters: "--open"; Description: "Open Mooncult"; Flags: postinstall nowait skipifsilent
+Filename: "{app}\Grazetrace.exe"; Parameters: "--open"; Description: "Open Grazetrace"; Flags: postinstall nowait skipifsilent

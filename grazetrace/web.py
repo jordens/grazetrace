@@ -1,4 +1,4 @@
-"""HTTP interface to a local Mooncult planning session."""
+"""HTTP interface to a local Grazetrace planning session."""
 
 import hashlib
 import json
@@ -134,7 +134,7 @@ class Workbench:
 
 
 def workbench():
-    return current_app.extensions["mooncult"]
+    return current_app.extensions["grazetrace"]
 
 
 def create_app(session, sources, desktop, dialogs, root):
@@ -143,7 +143,7 @@ def create_app(session, sources, desktop, dialogs, root):
     app.config.update(
         MAX_CONTENT_LENGTH=project_limit, MAX_FORM_MEMORY_SIZE=project_limit
     )
-    app.extensions["mooncult"] = Workbench(session, sources, desktop, dialogs, root)
+    app.extensions["grazetrace"] = Workbench(session, sources, desktop, dialogs, root)
     app.register_blueprint(routes)
     app.before_request(check_local_request)
     app.register_error_handler(400, request_error)
@@ -213,7 +213,7 @@ def page(template, **context):
 
 @routes.get("/desktop-session")
 def desktop_session():
-    return Response("mooncult-desktop", mimetype="text/plain")
+    return Response("grazetrace-desktop", mimetype="text/plain")
 
 
 @routes.get("/vendor/leaflet/<path:filename>")
@@ -352,7 +352,7 @@ def open_event(document, campaign=None):
             key for key in ("title", "epoch", "reference", "star") if key not in event
         ]
         if missing:
-            raise ValueError("Missing Mooncult project fields: " + ", ".join(missing))
+            raise ValueError("Missing Grazetrace project fields: " + ", ".join(missing))
     g.event = event
     if "scout" in request.args or "stations" not in event:
         return scout(event)
@@ -394,7 +394,7 @@ def open_native():
     source_name = bench.dialogs.askopenfilename(
         title="Open event or project",
         filetypes=[
-            ("Mooncult projects and predictions", ("*.json", "*.txt")),
+            ("Grazetrace projects and predictions", ("*.json", "*.txt")),
             ("All files", "*"),
         ],
     )
@@ -422,15 +422,15 @@ def save_project():
     with project_input():
         event, binding = payload["event"], payload["binding"]
     if not isinstance(event, dict) or not isinstance(binding, dict):
-        abort(400, description="Expected a Mooncult event and project binding.")
+        abort(400, description="Expected a Grazetrace event and project binding.")
     if bench.dialogs and (payload.get("save_as") or not binding.get("key")):
         with project_input():
             filename = project_stem(event) + ".project.json"
         name = bench.dialogs.asksaveasfilename(
-            title="Save Mooncult project",
+            title="Save Grazetrace project",
             initialfile=filename,
             defaultextension=".project.json",
-            filetypes=[("Mooncult project", "*.project.json")],
+            filetypes=[("Grazetrace project", "*.project.json")],
         )
         if not name:
             return "", 204
@@ -491,7 +491,7 @@ def plan():
         upload = request.files.get("file")
         if not upload:
             abort(
-                400, description="Choose a Mooncult JSON or published path text file."
+                400, description="Choose a Grazetrace JSON or published path text file."
             )
         name = Path(upload.filename).name
         if Path(name).suffix.lower() == ".txt":
@@ -525,7 +525,7 @@ def edit(campaign=None):
     if request.is_json:
         event = request.get_json()
         if not isinstance(event, dict):
-            abort(400, description="Expected a Mooncult event or station project.")
+            abort(400, description="Expected a Grazetrace event or station project.")
         with project_input():
             event = editable_project(event)
         return update_stations(event, campaign)
@@ -582,5 +582,5 @@ def export_sheet(campaign, directory):
         roads = station_roads(campaign, directory, download=True)
     except (OSError, ValueError) as error:
         sheet = render_report(campaign, road_error=str(error), data_directory=directory)
-        return sheet, {"X-Mooncult-Offline-Roads": "unavailable"}
+        return sheet, {"X-Grazetrace-Offline-Roads": "unavailable"}
     return render_report(campaign, roads, data_directory=directory)

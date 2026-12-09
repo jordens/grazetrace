@@ -8,7 +8,7 @@ test.beforeEach(async ({ context, baseURL }) => {
 });
 
 test("download-only workbenches return the project to its owner", async ({ page }) => {
-  test.skip(!process.env.MOONCULT_DOWNLOAD_ONLY);
+  test.skip(!process.env.GRAZETRACE_DOWNLOAD_ONLY);
   await page.goto("/berlin?scout");
   const saved = page.waitForEvent("download");
   await page.getByRole("button", { name:"Save project" }).click();
@@ -50,7 +50,7 @@ EAST LONG.  NORTH LAT. UNIVERS.TIME
 });
 
 test("a stale scout recovers the array size after the latest edit", async ({ page, context, baseURL }) => {
-  test.skip(Boolean(process.env.MOONCULT_DOWNLOAD_ONLY));
+  test.skip(Boolean(process.env.GRAZETRACE_DOWNLOAD_ONLY));
   const event = JSON.parse(await readFile("events/berlin.json", "utf8"));
   const saved = await page.request.post("/save-project", {
     headers:{Origin:baseURL}, data:{event, binding:{}},

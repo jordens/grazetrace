@@ -7,8 +7,8 @@ test("magnitude changes preserve the map and a qualifying scout selection", asyn
   execFileSync("python", ["-c", `
 import sys
 from pathlib import Path
-from mooncult.templating import render_page
-from mooncult.survey import encode_map_rows
+from grazetrace.templating import render_page
+from grazetrace.survey import encode_map_rows
 star = {"identifiers":["XZ 1"], "source":"XZ80Q 1", "magnitude":4}
 survey = {"start":"2027-01-01", "end":"2027-02-01", "bbox":[0,0,2,2],
           "faintest":6.5, "eop_end":"2027-12-01", "catalogue_sha256":"test", "stars":{"1":star}}

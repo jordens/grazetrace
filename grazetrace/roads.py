@@ -124,7 +124,7 @@ def station_roads(campaign, directory, *, download):
     bounds = local_bounds((west, south, east, north))
     name = "_".join(str(v) for v in bounds) + "-roads.geojson"
     directory.mkdir(exist_ok=True, parents=True)
-    with TemporaryDirectory(dir=directory, prefix=".mooncult-part-") as tmp:
+    with TemporaryDirectory(dir=directory, prefix=".grazetrace-part-") as tmp:
         path = Path(tmp) / name
         download_vectors("segment", bounds, path)
         if not path.is_file() or not road_metadata(path):

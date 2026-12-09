@@ -1,8 +1,8 @@
 {
-  "name": "mooncult-planner",
+  "name": "grazetrace-planner",
   "private": true,
   "scripts": {
-    "check:format": "prettier --check \"mooncult/static/*.{js,css}\"",
+    "check:format": "prettier --check \"grazetrace/static/*.{js,css}\"",
     "test:browser": "playwright test"
   },
   "license": "BSD-2-Clause",

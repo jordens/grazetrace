@@ -15,19 +15,19 @@ from astropy.time import Time
 from astropy.utils import iers
 from scipy.ndimage import map_coordinates
 
-from mooncult.fetch import (
+from grazetrace.fetch import (
     KERNELS,
     astronomy_inputs,
     default_data_directory,
     digest,
     verify_astronomy,
 )
-from mooncult.geometry import location, propagated_star, shadow_track
-from mooncult.ground import geoid_undulation
-from mooncult.preparation import scan_terrain, terrain_file, window_meridians
-from mooncult.shadow import clearance, depth_meridians
-from mooncult.station_prediction import station_contacts
-from mooncult.terrain import PolarLola, load_terrain
+from grazetrace.geometry import location, propagated_star, shadow_track
+from grazetrace.ground import geoid_undulation
+from grazetrace.preparation import scan_terrain, terrain_file, window_meridians
+from grazetrace.shadow import clearance, depth_meridians
+from grazetrace.station_prediction import station_contacts
+from grazetrace.terrain import PolarLola, load_terrain
 
 STARS = {
     "1072": (105.60648278807, 17.75563899352, 4.1788, 19.639, 26.865, 24.31),

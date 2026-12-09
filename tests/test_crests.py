@@ -5,11 +5,11 @@ from unittest.mock import patch
 
 import numpy as np
 
-from mooncult.crests import crest_columns, crest_raster
-from mooncult.figures import report_figure
-from mooncult.geometry import unit
-from mooncult.lighting import front_surface_angles, sunlight
-from mooncult.profile import draw_sunlight
+from grazetrace.crests import crest_columns, crest_raster
+from grazetrace.figures import report_figure
+from grazetrace.geometry import unit
+from grazetrace.lighting import front_surface_angles, sunlight
+from grazetrace.profile import draw_sunlight
 
 
 class ProjectedCrests(unittest.TestCase):
@@ -29,8 +29,8 @@ class ProjectedCrests(unittest.TestCase):
         sun = 1e8 * np.tile([np.cos(angle), np.sin(angle), 0], (3, 1))
         times = np.arange(3.0)
         with (
-            patch("mooncult.crests.depth_meridians", return_value=(radial, ray)),
-            patch("mooncult.crests.spice.spkpos", return_value=(sun, None)),
+            patch("grazetrace.crests.depth_meridians", return_value=(radial, ray)),
+            patch("grazetrace.crests.spice.spkpos", return_value=(sun, None)),
         ):
             field = crest_raster(Sphere(), times, radial, ray, times, np.zeros(3))
         face = field["face_sunlight"]

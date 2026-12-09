@@ -1,7 +1,7 @@
 (() => {
   const control = document.querySelector(".appearance select");
   const system = matchMedia("(prefers-color-scheme: dark)");
-  const key = "mooncult-appearance";
+  const key = "grazetrace-appearance";
   try {
     const saved = localStorage.getItem(key);
     if (saved === "light" || saved === "dark") control.value = saved;

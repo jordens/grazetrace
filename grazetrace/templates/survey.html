@@ -41,7 +41,7 @@
   <p id="detail"><span id="position">Select a track for its local UTC, or click the map to find tracks within 100 km.</span> <a id="scout" hidden download>Download event for Scout</a></p>
   <details><summary>Coverage and observing cuts</summary>
     <p>{{ survey.start.removesuffix('T00:00:00.000') }} to {{ survey.end.removesuffix('T00:00:00.000') }} UTC (end exclusive). XZ80Q through magnitude {{ survey.faintest }}. N and S mark the northern and southern mean-limb limits at WGS84 height zero. Observing cuts require star altitude ≥ catalogue magnitude and Sun altitude ≤ its negative, in degrees. Illumination excludes lunar eclipses.</p>
-    <p>Open the selected event JSON in Mooncult to scout the stretch. Street tiles require internet. Earth orientation uses bundled IERS data through {{ survey.eop_end }}. <a href="https://cdsarc.cds.unistra.fr/viz-bin/cat/I/291">XZ80Q catalogue</a> · <a href="https://occultations.org/publications/rasc/2026/nam26grz.htm">IOTA map conventions</a></p>
+    <p>Open the selected event JSON in Grazetrace to scout the stretch. Street tiles require internet. Earth orientation uses bundled IERS data through {{ survey.eop_end }}. <a href="https://cdsarc.cds.unistra.fr/viz-bin/cat/I/291">XZ80Q catalogue</a> · <a href="https://occultations.org/publications/rasc/2026/nam26grz.htm">IOTA map conventions</a></p>
   </details>
 </main>
 <script type="application/json" id="survey">{{ survey | tojson }}</script>

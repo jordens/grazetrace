@@ -7,7 +7,7 @@ from pathlib import Path
 from astropy.time import Time
 from astropy.utils import iers
 
-from mooncult.survey import main as search
+from grazetrace.survey import main as search
 
 
 def build(directory):
@@ -47,7 +47,7 @@ def build(directory):
     (directory / "index.html").write_text(
         f"""<!doctype html>
 <html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Lunar graze calendars · Mooncult</title>
+<title>Lunar graze calendars · Grazetrace</title>
 <style>html {{color-scheme:light dark}} body {{font:1rem/1.6 system-ui;max-width:48rem;margin:auto;padding:1rem}} li {{margin:.7rem 0}}</style>
 <main><h1>Lunar graze calendars</h1>
 <h2>{year}</h2><p>Stars through magnitude {faintest}. Choose a map, then click near an observing site to find grazing occultations within 100 km.</p>

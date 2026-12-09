@@ -15,7 +15,7 @@ import spiceypy as spice
 def prediction_software():
     """Identify the running numerical stack without recording local paths."""
     packages = (
-        "mooncult",
+        "grazetrace",
         "astropy",
         "numpy",
         "scipy",

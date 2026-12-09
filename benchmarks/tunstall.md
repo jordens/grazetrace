@@ -1,8 +1,8 @@
 # Tunstall Forest, 26 March 2019
 
-James Appleton’s video shows two dark intervals of ZC 2401. Mooncult’s 60 m standard-atmosphere model predicts both, plus a short additional disappearance close to the first reappearance. The late pair allows a direct timing comparison with the published Occult forecast. [OASI forecast and recordings, table 2](https://oasi.org.uk/archive/observations/grazing_occs/grazing_occs.php) · [Timing diagram](https://oasi.org.uk/archive/observations/grazing_occs/20190326_ZC2401_timings.png)
+James Appleton’s video shows two dark intervals of ZC 2401. Grazetrace’s 60 m standard-atmosphere model predicts both, plus a short additional disappearance close to the first reappearance. The late pair allows a direct timing comparison with the published Occult forecast. [OASI forecast and recordings, table 2](https://oasi.org.uk/archive/observations/grazing_occs/grazing_occs.php) · [Timing diagram](https://oasi.org.uk/archive/observations/grazing_occs/20190326_ZC2401_timings.png)
 
-| Later contact | Observed UTC | Occult minus observed | Mooncult minus observed |
+| Later contact | Observed UTC | Occult minus observed | Grazetrace minus observed |
 |---|---|---:|---:|
 | Disappearance | 03:30:14 | +6 s | +0.59 s |
 | Reappearance | 03:31:48 | −4 s | −0.49 s |
@@ -24,6 +24,6 @@ With the same 60 m terrain, 55 m aperture height, standard atmosphere and 50 ms 
 The fixed-site test compares the vacuum and standard-air sequences with Appleton’s video over 03:28:55–03:32:00 UTC. [Test](../tests/test_observed_contacts.py)
 
 ```sh
-python -m mooncult.fetch --event benchmarks/tunstall-2019.json
+python -m grazetrace.fetch --event benchmarks/tunstall-2019.json
 python tests/test_observed_contacts.py Tunstall
 ```

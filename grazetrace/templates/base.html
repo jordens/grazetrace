@@ -13,7 +13,7 @@
             {% if desktop.edited %}data-edited{% endif %}
             content="{{ desktop.binding | tojson | forceescape }}">
     {% endif %}
-    <title>{% block title %}{% endblock %} · Mooncult</title>
+    <title>{% block title %}{% endblock %} · Grazetrace</title>
     {{ stylesheet("static/ui.css", standalone) }}
     {% block styles %}{% endblock %}
   </head>

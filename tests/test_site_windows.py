@@ -10,11 +10,11 @@ from astropy.utils import iers
 from matplotlib.markers import TICKUP
 from scipy.integrate import quad
 
-from mooncult.astrometry import cut_errors
-from mooncult.campaign import editable_project, issued_project
-from mooncult.fetch import KERNELS, default_data_directory
-from mooncult.figures import report_figure
-from mooncult.geometry import (
+from grazetrace.astrometry import cut_errors
+from grazetrace.campaign import editable_project, issued_project
+from grazetrace.fetch import KERNELS, default_data_directory
+from grazetrace.figures import report_figure
+from grazetrace.geometry import (
     atmospheric_offset,
     bright_limb_gap,
     location,
@@ -23,15 +23,15 @@ from mooncult.geometry import (
     shadow_track,
     unit,
 )
-from mooncult.predict import nearest_utc_minute, predict
-from mooncult.profile import profile_figure
-from mooncult.station_tracks import (
+from grazetrace.predict import nearest_utc_minute, predict
+from grazetrace.profile import profile_figure
+from grazetrace.station_tracks import (
     contact_edge_difference_m,
     count_guide_reference,
     draw_station_limb,
     matched_angle_clock,
 )
-from mooncult.terrain import load_terrain
+from grazetrace.terrain import load_terrain
 
 DATA = default_data_directory()
 
@@ -168,7 +168,7 @@ class BrightLimb(unittest.TestCase):
 
 @unittest.skipUnless(
     all((DATA / f).exists() for f in [*KERNELS, "ldem_16.lbl", "ldem_16.img"]),
-    "integration test requires mooncult.fetch",
+    "integration test requires grazetrace.fetch",
 )
 class StationWindows(unittest.TestCase):
     def test_cut_covariance_matches_perturbed_stellar_rays(self):

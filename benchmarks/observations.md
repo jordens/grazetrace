@@ -2,10 +2,10 @@
 
 ## Replay a fixed-site comparison
 
-From the checkout, prepare the terrain and replay both Paint Rock instruments. Set `MOONCULT_DATA` to use a specific cache for both commands. [Benchmark results](README.md) · [Test](../tests/test_observed_contacts.py)
+From the checkout, prepare the terrain and replay both Paint Rock instruments. Set `GRAZETRACE_DATA` to use a specific cache for both commands. [Benchmark results](README.md) · [Test](../tests/test_observed_contacts.py)
 
 ```sh
-python -m mooncult.fetch --event benchmarks/paint-rock-2024.json
+python -m grazetrace.fetch --event benchmarks/paint-rock-2024.json
 python tests/test_observed_contacts.py PaintRock
 ```
 
@@ -13,8 +13,8 @@ For a plot of measured limb heights against the predicted skyline at the recorde
 
 ```sh
 mkdir -p build
-python -m mooncult.predict benchmarks/paint-rock-2024.json build/paint-rock.json
-python -m mooncult.planner build/paint-rock.json build/paint-rock.svg --comparison
+python -m grazetrace.predict benchmarks/paint-rock-2024.json build/paint-rock.json
+python -m grazetrace.planner build/paint-rock.json build/paint-rock.svg --comparison
 ```
 
 ## Japanese arrays
@@ -44,7 +44,7 @@ The catalogue solutions are Gaia DR3 point sources propagated from J2016.0. The 
 
 In the Paint Rock replay above, the ten Dunham1 video contacts have a mean absolute timing error of 0.047 s and a mean absolute radial residual of 7.5 m. The eight Dunham2 contacts give 0.141 s and 22.7 m. The radial residual compares the ray and skyline at the recorded UTC. Including the Moon’s translation across ridge depths shifted each contact by less than 0.023 s and preserved the sequence. The published GRAZPREP overlays end west of the instruments. [Station records](paint-rock-2024.json) · [GRAZPREP KML](https://occultations.org/publications/rasc/2024/RiedelGEfiles4.zip)
 
-Cloud prevented a recording at the New Mexico Highway 1 site. GRAZPREP predicted seven dark intervals there and Mooncult predicted five. Across the 73 sea-level entries in Occult’s southern path, Mooncult’s closest approach was 0.07–1.26 s later. Solar cusp angles agreed within 0.032° across both published limits. Occult also places component Ab’s path about 100 m south and 0.2 s earlier than Aa’s. Mooncult models one point source per project. [Event](spica-2024.json) · [Path rows](spica-occult-path.csv) · [Occult southern path](https://occultations.org/publications/rasc/2024/20241127SpicaSlimit.txt) · [Northern path](https://occultations.org/publications/rasc/2024/20241127SpicaNlimit.txt) · [GRAZPREP KML](https://occultations.org/publications/rasc/2024/RiedelGEfiles1.zip)
+Cloud prevented a recording at the New Mexico Highway 1 site. GRAZPREP predicted seven dark intervals there and Grazetrace predicted five. Across the 73 sea-level entries in Occult’s southern path, Grazetrace’s closest approach was 0.07–1.26 s later. Solar cusp angles agreed within 0.032° across both published limits. Occult also places component Ab’s path about 100 m south and 0.2 s earlier than Aa’s. Grazetrace models one point source per project. [Event](spica-2024.json) · [Path rows](spica-occult-path.csv) · [Occult southern path](https://occultations.org/publications/rasc/2024/20241127SpicaSlimit.txt) · [Northern path](https://occultations.org/publications/rasc/2024/20241127SpicaNlimit.txt) · [GRAZPREP KML](https://occultations.org/publications/rasc/2024/RiedelGEfiles1.zip)
 
 ## Other archived records
 

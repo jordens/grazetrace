@@ -7,7 +7,7 @@ from unittest.mock import patch
 from shapely import box
 from shapely.geometry import mapping, shape
 
-from mooncult.landmarks import station_landmarks
+from grazetrace.landmarks import station_landmarks
 
 
 class StationLandmarks(unittest.TestCase):
@@ -36,7 +36,7 @@ class StationLandmarks(unittest.TestCase):
 
         with (
             tempfile.TemporaryDirectory() as tmp,
-            patch("mooncult.landmarks.download_vectors", side_effect=download) as fetch,
+            patch("grazetrace.landmarks.download_vectors", side_effect=download) as fetch,
         ):
             directory = Path(tmp)
             layers, missing = station_landmarks(stations, directory, download=True)

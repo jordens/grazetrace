@@ -97,7 +97,7 @@ def station_landmarks(stations, directory, *, download):
             return None
         try:
             directory.mkdir(exist_ok=True, parents=True)
-            with TemporaryDirectory(dir=directory, prefix=".mooncult-part-") as tmp:
+            with TemporaryDirectory(dir=directory, prefix=".grazetrace-part-") as tmp:
                 raw = Path(tmp) / "source.geojson"
                 download_vectors(kind, bounds, raw)
                 data = landmark_layer(raw, region, kind)

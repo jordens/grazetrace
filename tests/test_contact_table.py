@@ -1,7 +1,7 @@
 import unittest
 from xml.etree import ElementTree
 
-from mooncult.contact_table import contact_table, timing_with_uncertainty
+from grazetrace.contact_table import contact_table, timing_with_uncertainty
 
 
 class ContactTable(unittest.TestCase):

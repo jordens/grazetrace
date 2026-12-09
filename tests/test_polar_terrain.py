@@ -4,7 +4,7 @@ import numpy as np
 from rasterio.io import MemoryFile
 from rasterio.transform import from_origin
 
-from mooncult.terrain import PolarLola
+from grazetrace.terrain import PolarLola
 
 
 class PolarLimb(unittest.TestCase):

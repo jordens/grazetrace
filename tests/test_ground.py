@@ -7,7 +7,7 @@ import rasterio
 from rasterio.io import MemoryFile
 from rasterio.transform import from_origin
 
-from mooncult.ground import (
+from grazetrace.ground import (
     GLO90_NOTICE,
     estimate_station_height,
     glo90_tile,
@@ -15,7 +15,7 @@ from mooncult.ground import (
     instrument_offset,
     resolve_stations,
 )
-from mooncult.report_notes import elevation_credits
+from grazetrace.report_notes import elevation_credits
 
 
 class StationHeight(unittest.TestCase):

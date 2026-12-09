@@ -11,18 +11,18 @@ from astropy import units as u
 from astropy.time import Time
 from astropy.utils import iers
 
-from mooncult.comparison import observed_profiles
-from mooncult.fetch import KERNELS, default_data_directory
-from mooncult.geometry import (
+from grazetrace.comparison import observed_profiles
+from grazetrace.fetch import KERNELS, default_data_directory
+from grazetrace.geometry import (
     atmospheric_offset,
     location,
     propagated_star,
     shadow_track,
 )
-from mooncult.preparation import scan_terrain, window_meridians
-from mooncult.shadow import clearance, dark_intervals
-from mooncult.station_prediction import station_contacts
-from mooncult.terrain import load_terrain
+from grazetrace.preparation import scan_terrain, window_meridians
+from grazetrace.shadow import clearance, dark_intervals
+from grazetrace.station_prediction import station_contacts
+from grazetrace.terrain import load_terrain
 
 DATA = default_data_directory()
 
@@ -36,7 +36,7 @@ def recorded_terrain(event, sites, epoch, half):
     name = scan_terrain(DATA, *window_meridians(windows, star), offline=True)
     if name is None:
         raise unittest.SkipTest(
-            "Prepare the event's polar terrain with mooncult.fetch --event."
+            "Prepare the event's polar terrain with grazetrace.fetch --event."
         )
     return load_terrain(DATA / name)
 

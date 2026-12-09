@@ -7,7 +7,7 @@ from astropy.coordinates import Angle
 from rasterio.io import MemoryFile
 from rasterio.transform import from_origin
 
-from mooncult.sightline import sightline
+from grazetrace.sightline import sightline
 
 
 class StationBearing(unittest.TestCase):
@@ -16,7 +16,7 @@ class StationBearing(unittest.TestCase):
             az=Angle([20, 0, 0], "deg"), alt=Angle([25, 30, 30], "deg")
         )
         with (
-            patch("mooncult.sightline.target_pointing", return_value=sky),
+            patch("grazetrace.sightline.target_pointing", return_value=sky),
             MemoryFile() as memory,
             memory.open(
                 driver="GTiff",
