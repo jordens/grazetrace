@@ -48,6 +48,7 @@ from .ground import (
     height_rasters,
     instrument_offset,
     resolve_stations,
+    surface_record,
 )
 from .lighting import skyline_illumination
 from .lunar_map import lunar_map
@@ -322,12 +323,15 @@ def predict(
         record["offset"] = float(
             (actual.itrs.cartesian.xyz.to_value(u.m) - origin_xyz) @ normal
         )
-        if sample := ground_sample(selected, ground):
-            record["mapped_surface"] = {"height": sample[0], "source": sample[1]}
-            if record["height_source"] != "reference":
-                record["height_above_ground_m"] = record["height"] - sample[0]
-        elif surface := selected.get("mapped_surface"):
-            record["mapped_surface"] = surface
+        if sample := selected.get("mapped_surface") or ground_sample(selected, ground):
+            record["mapped_surface"] = surface_record(sample)
+            if record["height_source"] == sample.get("source"):
+                record["height_source"] = record["mapped_surface"]["source"]
+            if (
+                record["height_source"] != "reference"
+                and record["mapped_surface"].get("kind") == "ground"
+            ):
+                record["height_above_ground_m"] = record["height"] - sample["height"]
         coords = tuple(selected[k] for k in ("longitude", "latitude", "height"))
         local_epoch = station_epoch(
             coords, tuple(star), event["epoch"], pressure_scale=pressure_scale
@@ -366,27 +370,25 @@ def predict(
             cut.setdefault("station_limb_tracks", {})[selected["name"]] = (
                 np.column_stack((samples + shift, angles, heights)).tolist()
             )
-        if reference and reference["name"] != record["name"]:
-            stations.append(record)
-            continue
-        record["sightline"] = sightline(
-            coords,
-            local_epoch,
-            half_window,
-            tuple(star),
-            tuple(surfaces) if record["height_source"] != "reference" else (),
-        )
+        selected_view = reference is None or reference["name"] == record["name"]
+        if selected_view:
+            record["sightline"] = sightline(
+                coords,
+                local_epoch,
+                half_window,
+                tuple(star),
+                tuple(surfaces) if record["height_source"] != "reference" else (),
+            )
         diagnostics, gaps = scan.diagnostics(
             actual,
             Time(local_epoch),
             timeline,
             shift,
-            fresnel=bool(reference and draw_crests),
             height_errors=error_hash,
             error_warning=error_warning,
         )
         record.update(diagnostics)
-        if draw_crests and reference:
+        if draw_crests and reference and selected_view:
             cut["lunar_map_epoch"] = anchor.utc.isot + "Z"
             cut.update(
                 lunar_map(
@@ -406,7 +408,7 @@ def predict(
             )
         modes = stellar_modes(actual, Time(local_epoch))
         if modes is not None:
-            if reference:
+            if reference and selected_view:
                 cut["stellar_cut"] = stellar_cut(error_grid, shift, modes)
             record["stellar_contact_modes_s"] = contact_modes(
                 timeline.seconds,

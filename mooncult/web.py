@@ -166,7 +166,8 @@ def check_local_request():
             abort(403)
         limit = (
             64 * 2**20
-            if request.path == "/plan" and "import" in request.args
+            if request.path == "/save-project"
+            or (request.path == "/plan" and "import" in request.args)
             else 65536
         )
         if not 0 < (request.content_length or 0) <= limit:
@@ -510,7 +511,7 @@ def edit(campaign=None):
         event = request.get_json()
         if not isinstance(event, dict):
             abort(400, description="Expected a Mooncult event or station project.")
-        return update_stations(event, campaign)
+        return update_stations(editable_project(event), campaign)
     form = request.form
     with project_input():
         if bench.desktop and "desktop" in form:

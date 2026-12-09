@@ -66,7 +66,7 @@ class ContactScan:
         )
 
     def diagnostics(
-        self, site, epoch, timeline, shift, *, fresnel, height_errors, error_warning
+        self, site, epoch, timeline, shift, *, height_errors, error_warning
     ):
         """Contact slopes and uncertainties, plus indices of the bright-interval extrema."""
         seconds, distance, dark = timeline.seconds, timeline.clearance_m, timeline.dark
@@ -79,18 +79,17 @@ class ContactScan:
             "clearance_m": distance[gaps].tolist(),
             "clearance_time": (seconds[gaps] + shift).tolist(),
         }
-        if fresnel:
-            result["fresnel_s"] = fresnel_times(
-                self.terrain,
-                site,
-                epoch,
-                self.star,
-                seconds,
-                distance,
-                dark,
-                responses,
-                pressure_scale=self.pressure_scale,
-            )
+        result["fresnel_s"] = fresnel_times(
+            self.terrain,
+            site,
+            epoch,
+            self.star,
+            seconds,
+            distance,
+            dark,
+            responses,
+            pressure_scale=self.pressure_scale,
+        )
         if error_warning:
             result["terrain_error_warning"] = error_warning
         elif height_errors:

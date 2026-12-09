@@ -11,6 +11,7 @@ from matplotlib.markers import TICKUP
 from scipy.integrate import quad
 
 from mooncult.astrometry import cut_errors
+from mooncult.campaign import editable_project, issued_project
 from mooncult.fetch import KERNELS, default_data_directory
 from mooncult.figures import report_figure
 from mooncult.geometry import (
@@ -237,6 +238,18 @@ class StationWindows(unittest.TestCase):
                 for active in sites
             ]
         east, west = views[0]["stations"]
+        for view in views:
+            project = issued_project(dict(view, inputs={"event": event}))
+            self.assertNotIn("prediction", editable_project(project))
+            for site in sites:
+                issued = project["prediction"]["stations"][site["name"]]
+                self.assertEqual(len(issued["dark"]), len(issued["penetration_m"]))
+                self.assertEqual(len(issued["dark"]), len(issued["fresnel_s"]))
+                if issued["dark"]:
+                    self.assertEqual(
+                        len(issued["dark"]), len(issued["radial_rate_m_s"])
+                    )
+            self.assertNotIn("lunar_map_png", project["prediction"])
         figures = [profile_figure(view, timeline=True) for view in views]
         reference_limits = []
         for view, figure in zip(views, figures):

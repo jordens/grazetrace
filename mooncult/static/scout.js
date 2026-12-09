@@ -156,6 +156,8 @@ function project() {
     },
   };
   delete plan.timeline_epoch;
+  delete plan.stations;
+  delete plan.active_station;
   delete plan.terrain_sha256;
   delete plan.terrain_error_sha256;
   plan.terrain = model.value === "global" ? "ldem_16.lbl" : "auto";

@@ -25,6 +25,7 @@ def elevation_credits(stations):
     """Credit all station heights shown on the map, including inactive stations."""
     credits = set()
     for station in stations:
+        sample = station.get("mapped_surface") or {}
         for source in (
             station.get("height_source"),
             (station.get("mapped_surface") or {}).get("source"),
@@ -32,11 +33,24 @@ def elevation_credits(stations):
         ):
             if not source or source in ("manual", "reference"):
                 continue
-            if source.startswith(
-                "Copernicus GLO-90 surface estimate ("
-            ) and source.endswith(") with NGA EGM2008. " + GLO90_NOTICE):
+            if (
+                source == "Copernicus GLO-90"
+                or source.startswith("Copernicus GLO-90 surface estimate (")
+                and source.endswith(") with NGA EGM2008. " + GLO90_NOTICE)
+            ):
                 # The project carries each tile ID; the sheet needs one provider notice.
-                source = "NGA EGM2008 geoid. " + GLO90_NOTICE
+                source = (
+                    "GLO-90 · Copernicus global 90 m surface model, including vegetation and buildings. NGA EGM2008 geoid. "
+                    + GLO90_NOTICE
+                )
+            elif source == sample.get("source"):
+                label = sample.get("dataset")
+                if label == "DGM1" and source.startswith("GeoBasis-DE / LGB DGM1"):
+                    source = (
+                        f"DGM1 · Digitales Geländemodell, 1 m bare-earth grid. {source}"
+                    )
+                elif label and label != source:
+                    source = f"{label} · {source}"
             credits.add(source)
     return sorted(credits)
 
@@ -238,9 +252,7 @@ def profile_caption(campaign):
             f"Horizontal cuts through {skyline} estimate contact counts at nearby sites."
         )
         if campaign.get("station_limb_tracks"):
-            notes.append(
-                "Contact ticks align by lunar axis angle."
-            )
+            notes.append("Contact ticks align by lunar axis angle.")
         if cut := campaign.get("stellar_cut"):
             notes.append(
                 f"Stellar catalogue uncertainty (1σ) reaches {max(cut['sigma_m']):.2g} m across the cut "

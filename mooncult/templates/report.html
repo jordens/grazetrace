@@ -64,9 +64,6 @@
       </dd>
     {% endfor %}
   </dl>
-  {% if receipt %}
-    <a download="{{ receipt_name }}" href="data:application/json;charset=utf-8,{{ receipt|tojson|urlencode }}">Download prediction inputs and software record</a>
-  {% endif %}
 </section>
 {% if elevation_credits %}
   <footer aria-label="Elevation data credits">

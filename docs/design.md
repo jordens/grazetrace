@@ -8,7 +8,7 @@ A published graze candidate identifies a star, a time and a region. The organise
 
 An event needs a stellar solution, approximate UTC and a terrestrial seed near the intended limit. Star and time alone leave the geographic branch open. Published paths supply the seed; direct entry supplies it explicitly. An exact catalogue ID makes the selected solution reproducible. A name resolver would need to present catalogue and component alternatives, particularly for bright multiple stars.
 
-The editable project records the inputs needed to recalculate a prediction. Each observer’s field sheet preserves the issued prediction. [File contents, transfer and recovery](data-acquisition.md)
+The project keeps the editable inputs and the last issued contact predictions for the array. Each observer’s field sheet adds the plots and offline map for that station. [File contents, transfer and recovery](data-acquisition.md)
 
 ## What each view can resolve
 

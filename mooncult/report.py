@@ -9,7 +9,7 @@ import numpy as np
 from astropy import units as u
 from matplotlib import get_data_path
 
-from .campaign import editable_project
+from .campaign import issued_project
 from .comparison import comparison_figure
 from .contact_table import contact_table
 from .corridor import ground_point
@@ -17,7 +17,6 @@ from .figures import station_labels
 from .geometry import fresnel_length, location, unit
 from .landmarks import station_landmarks
 from .profile import limb_key, profile_figure
-from .projects import project_stem
 from .report_notes import (
     elevation_credits,
     model_sources,
@@ -63,7 +62,9 @@ def placement_guide(campaign, limits, band):
     }
 
 
-def station_map_data(campaign, road_file, editable, guide, road_error, landmarks):
+def station_map_data(
+    campaign, road_file, editable, guide, road_error, landmarks, project
+):
     layers, missing = landmarks
     sources = {credit for layer in layers.values() for credit in layer["sources"]}
     roads = None
@@ -76,9 +77,6 @@ def station_map_data(campaign, road_file, editable, guide, road_error, landmarks
             road_error = f"Could not read {road_file.name} as an Overture road extract."
         else:
             metadata = road_metadata(road_file)
-    plan = campaign.get("inputs", {}).get("event")
-    if plan is not None:
-        plan = dict(plan, timeline_epoch=campaign["epoch"])
     return {
         "epoch": campaign["epoch"],
         "stations": campaign["stations"],
@@ -94,7 +92,7 @@ def station_map_data(campaign, road_file, editable, guide, road_error, landmarks
         "missing_landmarks": missing,
         "sources": sorted(s for s in sources if s.casefold() != "openstreetmap"),
         "editable": editable,
-        "event": plan,
+        "event": project,
         "corridor": campaign.get("corridor"),
     }
 
@@ -241,14 +239,6 @@ def prediction_view(campaign, *, editable=False):
         rings=rings,
         comparison=comparison,
         sources=model_sources(campaign, predicted),
-        receipt={
-            "inputs": {"event": editable_project(campaign)},
-            "ray_model": campaign["ray_model"],
-            "provenance": campaign["provenance"],
-        }
-        if campaign.get("provenance") and inputs.get("event")
-        else None,
-        receipt_name=project_stem(campaign) + "_prediction-inputs.json",
         elevation_credits=elevation_credits(campaign["stations"]),
     )
     return {
@@ -259,7 +249,7 @@ def prediction_view(campaign, *, editable=False):
         "title": campaign["title"],
         "stations": campaign["stations"],
         "labels": station_labels(campaign["stations"]),
-        "event": campaign.get("inputs", {}).get("event"),
+        "event": issued_project(campaign) if inputs.get("event") else None,
         "active": campaign.get("active_station"),
         "transect": campaign.get("transect"),
         "corridor": campaign.get("corridor"),
@@ -301,7 +291,13 @@ def render_report(
     )
     map_data = (
         station_map_data(
-            campaign, road_file, editable, view["guide"], road_error, landmarks
+            campaign,
+            road_file,
+            editable,
+            view["guide"],
+            road_error,
+            landmarks,
+            view["event"],
         )
         if "transect" in campaign
         else None

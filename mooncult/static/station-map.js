@@ -326,7 +326,8 @@ document.querySelector("#array-view").onclick = () =>
 drawCorridor(initial.corridor);
 
 function plan() {
-  return stationProject(eventPlan, stations, active);
+  const { prediction, ...inputs } = eventPlan;
+  return structuredClone(inputs);
 }
 
 function fileSlug(text) {
@@ -365,8 +366,8 @@ if (eventPlan) {
     );
   const save = document.querySelector("#save-plan");
   save.onclick = editable
-    ? () => saveProject(plan(), document.querySelector("#edit-status"), save)
-    : () => downloadProject(plan());
+    ? () => saveProject(eventPlan, document.querySelector("#edit-status"), save)
+    : () => downloadProject(eventPlan);
 }
 
 const coordinates = document.getElementById("coordinates");
@@ -494,9 +495,6 @@ function drawStations() {
       stations[Math.floor(stations.length / 2)],
   );
   coordinates.replaceChildren();
-  document.querySelector("#surface-height-note").hidden = !stations.some(
-    (site) => isGlobalSurface(site.mapped_surface),
-  );
   const named = stations.some((site) => labels[site.name] !== site.name);
   document.querySelector("#station-name-column").hidden = !named;
   for (const site of stations) {
@@ -553,21 +551,14 @@ function drawStations() {
       showTerrainHeight(surface, site.mapped_surface);
       const aperture = row.insertCell();
       aperture.textContent = apertureLabel(site);
-      aperture.title = site.height_source ?? "";
     }
   }
 }
 
-function isGlobalSurface(surface) {
-  return surface?.source?.startsWith("Copernicus GLO-90");
-}
 function showTerrainHeight(cell, surface) {
-  const source = surface?.source ?? "";
-  const label = source.match(/\b(?:GLO-90|DGM\d+)\b/i)?.[0] ?? source;
   cell.textContent = surface
-    ? [surface.height.toFixed(1), label].filter(Boolean).join(" · ")
+    ? [surface.height.toFixed(1), surface.dataset].filter(Boolean).join(" · ")
     : "—";
-  cell.title = source;
 }
 function apertureBasis(site) {
   return site.height_source === "reference" ? " (event reference)" : "";

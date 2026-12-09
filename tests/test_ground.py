@@ -10,6 +10,7 @@ from rasterio.transform import from_origin
 from mooncult.ground import (
     GLO90_NOTICE,
     estimate_station_height,
+    glo90_tile,
     instrument_height,
     instrument_offset,
     resolve_stations,
@@ -18,6 +19,12 @@ from mooncult.report_notes import elevation_credits
 
 
 class StationHeight(unittest.TestCase):
+    def test_native_samples_across_degree_and_date_line(self):
+        tile, longitude = glo90_tile(-85.5, 179.999)
+        self.assertIn("S86_00_W180", tile)
+        self.assertAlmostEqual(longitude, -180.001)
+        self.assertIn("S02_00_E179", glo90_tile(-1, 179.999)[0])
+
     def test_saved_array_profile_station(self):
         event = {"reference": {"height": 80}, "instrument_offset_m": 1}
         sites = [{"name": name, "longitude": 10, "latitude": 20} for name in "ABCD"]
@@ -66,18 +73,17 @@ class StationHeight(unittest.TestCase):
             self.assertEqual(estimate["mapped_surface"]["height"], 102)
             surveyed = dict(site, height=99, height_source="manual")
             lookup = estimate_station_height(surveyed, [], directory, 1.5)
-            self.assertEqual(
-                lookup, dict(surveyed, mapped_surface=estimate["mapped_surface"])
-            )
-            self.assertIn(Path(tile).stem, lookup["mapped_surface"]["source"])
+            self.assertEqual(lookup["height"], surveyed["height"])
+            self.assertEqual(lookup["height_source"], "manual")
+            self.assertEqual(lookup["mapped_surface"]["height"], 102)
+            self.assertEqual(lookup["mapped_surface"]["file"], tile)
             local = {
                 "height_source": "manual",
                 "sightline": {"surface": {"source": "Local lidar"}},
             }
-            self.assertCountEqual(
-                elevation_credits([estimate, surveyed, lookup, local]),
-                ["NGA EGM2008 geoid. " + GLO90_NOTICE, "Local lidar"],
-            )
+            credits = elevation_credits([estimate, surveyed, lookup, local])
+            self.assertIn("Local lidar", credits)
+            self.assertEqual(sum(GLO90_NOTICE in credit for credit in credits), 1)
 
     def test_move_across_coverage_and_restore_surveyed_height(self):
         site = {"longitude": 1.5, "latitude": 1.5}
@@ -94,10 +100,14 @@ class StationHeight(unittest.TestCase):
             ) as ground,
         ):
             ground.write(np.array([[82, -9999]], dtype="float32"), 1)
-            ground.update_tags(SOURCE="survey")
+            ground.update_tags(SOURCE="survey", DATASET="Lidar20", EDITION="2024")
             ground_site = instrument_height(site, [ground], 70, instrument_offset({}))
             self.assertEqual(
                 (ground_site["height"], ground_site["height_source"]), (83, "survey")
+            )
+            sample = ground_site["mapped_surface"]
+            self.assertEqual(
+                (sample["dataset"], sample["edition"]), ("Lidar20", "2024")
             )
             for lon in (2.5, 3.5):
                 moved = dict(site, longitude=lon)

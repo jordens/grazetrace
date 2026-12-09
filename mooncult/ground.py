@@ -1,7 +1,8 @@
 """Optional local ellipsoidal ground heights for newly placed instruments."""
 
 from contextlib import ExitStack, contextmanager
-from math import ceil, floor, isfinite
+from datetime import UTC, datetime
+from math import floor, isfinite
 from pathlib import Path
 from warnings import warn
 
@@ -56,8 +57,48 @@ def ground_sample(site, rasters):
         if left <= lon < right and bottom < lat <= top:
             sample = next(raster.sample([(lon, lat)], masked=True))[0]
             if not np.ma.is_masked(sample) and isfinite(sample):
-                return round(float(sample), 1), raster.tags().get("SOURCE", Path(raster.name).name)
+                tags = raster.tags()
+                path = Path(raster.name)
+                record = surface_record(
+                    {
+                        "height": round(float(sample), 1),
+                        "source": tags.get("SOURCE", path.name),
+                        "file": path.name,
+                        "kind": "ground",
+                    }
+                )
+                record["dataset"] = tags.get("DATASET", record["dataset"])
+                for tag, key in (
+                    ("SOURCE_URL", "url"),
+                    ("GEOID", "geoid"),
+                    ("EDITION", "edition"),
+                ):
+                    if tag in tags:
+                        record[key] = tags[tag]
+                return record
     return None
+
+
+def surface_record(surface):
+    """Read current sample metadata and the two early free-text dataset credits."""
+    if "dataset" in surface:
+        return surface
+    source = surface.get("source", "")
+    if source.startswith("Copernicus GLO-90 surface estimate ("):
+        tile = source.split("(", 1)[1].split(")", 1)[0]
+        return dict(
+            surface,
+            source="Copernicus GLO-90",
+            dataset="GLO-90",
+            kind="surface",
+            file=tile + ".tif",
+            geoid="us_nga_egm08_25.tif",
+        )
+    if source.startswith("GeoBasis-DE / LGB DGM1"):
+        return dict(surface, dataset="DGM1", kind="ground")
+    if filename := surface.get("file"):
+        return dict(surface, dataset=Path(filename).stem.removesuffix("-ground"))
+    return surface
 
 
 def instrument_offset(event):
@@ -77,8 +118,13 @@ def instrument_offset(event):
 def instrument_height(site, rasters, fallback, offset):
     if "height" in site:
         return site
-    if sample := ground_sample(site, rasters):
-        return dict(site, height=sample[0] + offset, height_source=sample[1])
+    if sample := site.get("mapped_surface") or ground_sample(site, rasters):
+        return dict(
+            site,
+            height=sample["height"] + offset,
+            height_source=sample["source"],
+            mapped_surface=sample,
+        )
     return dict(site, height=fallback, height_source="reference")
 
 
@@ -130,16 +176,28 @@ def geoid_undulation(grid, lon, lat):
     return (1 - (x - c)) * column(c) + (x - c) * column(c + 1)
 
 
-def global_surface(site, directory):
-    """Ellipsoidal surface height (m) and attribution from GLO-90 and EGM2008."""
-    lat, lon = site["latitude"], (site["longitude"] + 180) % 360 - 180
-    south = max(-90, ceil(round(lat * 1200) / 1200) - 1)
-    west = floor(lon)
+def glo90_tile(lat, lon):
+    """Tile containing the nearest native sample and its unwrapped query longitude."""
+    # GLO-90 COG tiles own their north and west sample centres. Longitude
+    # spacing widens in six latitude bands on the published native grid.
+    south = max(-90, (floor(lat * 1200 + 0.5) - 1) // 1200)
+    band = np.searchsorted([50, 60, 70, 80, 85], abs(south + 0.5))
+    columns = (1200, 800, 600, 400, 240, 120)[band]
+    west = (floor(lon + 0.5 / columns) + 180) % 360 - 180
+    tile_lon = west + (lon - west + 180) % 360 - 180
     tile = (
         f"Copernicus_DSM_COG_30_{'N' if south >= 0 else 'S'}{abs(south):02}_00_"
         f"{'E' if west >= 0 else 'W'}{abs(west):03}_00_DEM"
     )
+    return tile, tile_lon
+
+
+def global_surface(site, directory):
+    """Ellipsoidal surface height (m) and attribution from GLO-90 and EGM2008."""
+    lat, lon = site["latitude"], site["longitude"]
+    tile, tile_lon = glo90_tile(lat, lon)
     geoid = "us_nga_egm08_25.tif"
+    tile_url = f"https://copernicus-dem-90m.s3.amazonaws.com/{tile}/{tile}.tif"
 
     def source(name, url):
         path = directory / name
@@ -150,13 +208,8 @@ def global_surface(site, directory):
         GDAL_HTTP_CONNECTTIMEOUT="5",
         GDAL_HTTP_TIMEOUT="15",
     ):
-        with rasterio.open(
-            source(
-                tile + ".tif",
-                f"https://copernicus-dem-90m.s3.amazonaws.com/{tile}/{tile}.tif",
-            )
-        ) as dem:
-            row, col = dem.index(lon, lat)
+        with rasterio.open(source(tile + ".tif", tile_url)) as dem:
+            row, col = dem.index(tile_lon, lat)
             row = int(np.clip(row, 0, dem.height - 1))
             col = int(np.clip(col, 0, dem.width - 1))
             surface = dem.read(1, window=Window(col, row, 1, 1), masked=True)[0, 0]
@@ -165,16 +218,24 @@ def global_surface(site, directory):
     value = surface + undulation
     if np.ma.is_masked(value) or not np.isfinite(value):
         raise ValueError("No valid global surface height at this station.")
-    source_name = (
-        f"Copernicus GLO-90 surface estimate ({tile}) with NGA EGM2008. {GLO90_NOTICE}"
-    )
-    return round(float(value), 1), source_name
+    return {
+        "height": round(float(value), 1),
+        "source": "Copernicus GLO-90",
+        "dataset": "GLO-90",
+        "kind": "surface",
+        "file": tile + ".tif",
+        "geoid": geoid,
+        "url": tile_url,
+        "sampled_utc": datetime.now(UTC).isoformat(timespec="seconds"),
+        "orthometric_height_m": float(surface),
+        "geoid_undulation_m": float(undulation),
+    }
 
 
 def estimate_station_height(site, rasters, directory, offset):
     """Look up the mapped surface; replace an aperture height only if provisional."""
-    height, source = ground_sample(site, rasters) or global_surface(site, directory)
-    result = dict(site, mapped_surface={"height": height, "source": source})
+    sample = ground_sample(site, rasters) or global_surface(site, directory)
+    result = dict(site, mapped_surface=sample)
     if "height" not in site or site.get("height_source") == "reference":
-        result.update(height=height + offset, height_source=source)
+        result.update(height=sample["height"] + offset, height_source=sample["source"])
     return result

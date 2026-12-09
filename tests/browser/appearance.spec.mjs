@@ -7,6 +7,22 @@ test("the station sheet links contacts offline and prints in light", async ({ pa
   await page.context().setOffline(true);
   await page.goto(pathToFileURL(file).href);
   const mapData = JSON.parse(await page.locator("#map-data").textContent());
+  const download = page.waitForEvent("download");
+  await page.getByRole("button", {name: "Save project"}).click();
+  const stream = await (await download).createReadStream();
+  const chunks = [];
+  for await (const chunk of stream) chunks.push(chunk);
+  const saved = JSON.parse(Buffer.concat(chunks).toString());
+  for (const site of mapData.stations) {
+    const result = saved.prediction.stations[site.name];
+    expect(result.dark).toEqual(site.dark);
+    expect(result.fresnel_s).toEqual(site.fresnel_s);
+    if (site.mapped_surface?.dataset && site.mapped_surface.source) {
+      await expect(page.locator("footer[aria-label='Elevation data credits']")).toContainText(site.mapped_surface.dataset);
+      const sample = saved.stations.find(s => s.name === site.name).mapped_surface;
+      expect(sample.source ?? saved.elevation_sources[sample.dataset]).toBe(site.mapped_surface.source);
+    }
+  }
   await expect(page).toHaveTitle(new RegExp(`Station ${mapData.active} field sheet`));
   await expect(page.locator("#map .station-pin")).toHaveCount(mapData.stations.length);
   await expect(page.locator("#coordinates tr")).toHaveCount(mapData.stations.length);

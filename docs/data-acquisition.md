@@ -4,15 +4,17 @@ Use the station HTML to observe, the project JSON to resume planning, and the sc
 
 | Artifact | Owner and lifetime |
 |---|---|
-| Project JSON | Starts with the target, UTC and nearby reference. Saving in the scout adds the selected stretch, array size and terrain choice. Saving the array adds station positions, heights, sampling and scientific input fingerprints. |
+| Project JSON | Starts with the target, UTC and nearby reference. Scouting adds the stretch and terrain choice. Saving a calculated array adds the adopted station heights, input fingerprints and a dated prediction for every station. |
 | Local scouting overrides | A project’s optional `scouting` object can name a preferred road extract, ground or surface survey, or imagery service. For example, `{"scouting":{"ground":"survey-ground.tif"}}` selects a survey in the data directory. A startup file can also take these settings from an adjacent `<stem>.scouting.json`. Field exports automatically select roads covering the stations. |
-| Field sheet HTML | One file contains the map engine, available road extract, project, station coordinates, figures, timings and source notices. Open it from disk for offline viewing. **Save project** recovers the editable inputs. |
+| Field sheet HTML | Open from disk to view the maps, figures and contact table offline. **Save project** recovers the project as issued. |
 
 ### Tracing an issued prediction
 
+For a local ground survey, supply a WGS84 ellipsoidal-height GeoTIFF (EPSG:4979) ending in `-ground.tif`. Set `DATASET` to its short display name and `SOURCE` to the attribution. Optional `SOURCE_URL`, `EDITION` and `GEOID` tags travel with each sampled height. A saved pin keeps its adopted sample when opened on another machine.
+
 The project carries the adopted stellar solution with its catalogue source. For a published path it also identifies the original file by its SHA-256 digest and, for an annual table, the selected entry. Keep the original table if you want to check the published path.
 
-In the station report, **Model and accuracy → Download prediction inputs and software record** gives the issued array, the ray model and the calculation date. The record includes numerical software versions, a code fingerprint, and known source URLs for the reference files and lunar DEM.
+**Save project** stores the last calculation under `prediction`. Each station has its own dark intervals in seconds from the prediction epoch, radial crossing rates, Fresnel timescales, interval extrema and available timing uncertainties. The record identifies the ray model, calculation date, numerical software and scientific sources. Reopening recalculates from the editable inputs. Saving again replaces the previous forecast.
 
 For historical replay, archive the scientific files named in the project (terrain crop, optional error grid, kernels and IERS data) with the software build. Their digests verify recovered copies if a provider moves or revises a file. The saved aperture coordinates suffice to repeat the contact calculation. Keep the original Earth survey and geoid to repeat a height lookup. The obstruction check fingerprints the sampled surface heights along its three sightlines. The field sheet preserves the map geometry used for scouting and its source credits.
 

@@ -74,15 +74,20 @@ class DesktopRequests(unittest.TestCase):
                     self.assertEqual(response.status_code, 403)
             self.assertEqual(desktop.list(), {})
 
-            oversized = dict(payload, padding=" " * 65536)
             response = client.post(
                 "/save-project",
                 base_url=LOCAL,
                 headers={"Origin": LOCAL},
-                json=oversized,
+                json=payload,
+                environ_overrides={"CONTENT_LENGTH": str(64 * 2**20 + 1)},
             )
             self.assertEqual(response.status_code, 413)
             response = client.post(
-                "/save-project", base_url=LOCAL, headers={"Origin": LOCAL}, json=payload
+                "/save-project",
+                base_url=LOCAL,
+                headers={"Origin": LOCAL},
+                json=dict(
+                    payload, event=dict(event, prediction={"provenance": "x" * 65536})
+                ),
             )
             self.assertEqual(response.status_code, 200)

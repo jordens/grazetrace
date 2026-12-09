@@ -1,17 +1,3 @@
-function stationProject(event, stations, active) {
-  const sites = stations.map(
-    ({ name, latitude, longitude, height, height_source, mapped_surface }) => ({
-      name,
-      latitude,
-      longitude,
-      height,
-      height_source,
-      mapped_surface,
-    }),
-  );
-  return { ...event, stations: sites, active_station: active ?? undefined };
-}
-
 function downloadProject(project) {
   const slug = project.title
     .split(" · ")[0]

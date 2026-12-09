@@ -270,7 +270,6 @@ function fillCells(row, site) {
   input.step = "any";
   input.required = true;
   input.value = site.height;
-  input.title = site.height_source ?? "";
   input.setAttribute(
     "aria-label",
     "Aperture height in metres for station " + site.name,
