@@ -4,7 +4,7 @@ import numpy as np
 from matplotlib.markers import TICKUP
 from matplotlib.transforms import Bbox, ScaledTranslation
 
-from .figures import CUT_WIDTH, SKYLINE_WIDTH, height_axis, station_colours
+from .figures import CUT_WIDTH, SKYLINE_WIDTH, station_colours
 
 
 def contact_times(site):
@@ -163,4 +163,4 @@ def draw_station_limb(ax, campaign, clock, *, inspect, counts=None):
     ax.autoscale()
     if ax.get_ylim()[0] <= 0 <= ax.get_ylim()[1]:
         ax.axhline(0, linewidth=0.6, linestyle=":", color="0.5", zorder=0)
-    height_axis(ax, campaign.get("height_arcsec_per_km"), above="reference sphere")
+    ax.set_ylabel("Above reference sphere (km)")

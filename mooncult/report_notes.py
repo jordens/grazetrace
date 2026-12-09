@@ -229,6 +229,8 @@ def profile_caption(campaign):
     field_station = campaign.get("active_station")
     notes = []
     if "relief" in campaign:
+        if scale := campaign.get("height_arcsec_per_km"):
+            notes.append(f"Projected height scale ≈ {scale:.3f} arcsec/km.")
         skyline = (
             f"{field_station}’s skyline" if field_station else "the reference skyline"
         )

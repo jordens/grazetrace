@@ -18,7 +18,6 @@ from .crests import crest_pixels
 from .figures import (
     CUT_WIDTH,
     SKYLINE_WIDTH,
-    height_axis,
     reading_grid,
     report_figure,
     station_colours,
@@ -263,7 +262,7 @@ def draw_limb(ridge, counts, campaign, time, *, standalone):
     ridge.axhline(0, color=ray_colour, linewidth=CUT_WIDTH, zorder=4)
     counts.axhline(0, color=ray_colour, linewidth=CUT_WIDTH)
     ridge.set_ylim(bottom=low, top=high)
-    height_axis(ridge, campaign.get("height_arcsec_per_km"), above="stellar ray")
+    ridge.set_ylabel("Above stellar ray (km)")
     scan = np.asarray(campaign.get("axis_angle_track", [])).reshape(-1, 2)
     if len(scan) > 1 and (
         np.all(np.diff(scan[:, 1]) > 0) or np.all(np.diff(scan[:, 1]) < 0)
@@ -451,7 +450,7 @@ def profile_figure(campaign, *, timeline=False, standalone=False):
             figure.subplots_adjust(
                 hspace=0,
                 wspace=0,
-                left=0.17,
+                left=0.09,
                 right=0.98,
                 top=1 - 0.45 / figure_height,
                 bottom=bottom / figure_height,
@@ -486,7 +485,7 @@ def profile_figure(campaign, *, timeline=False, standalone=False):
         )
         if ridge is not None:
             ax.set_ylabel("")
-            # Recorded observer names can extend beyond the two height rulers.
+            # Recorded observer names can extend beyond the height ruler.
             width = max(
                 (label.get_window_extent().width for label in ax.get_yticklabels()),
                 default=0,
