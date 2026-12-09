@@ -3,23 +3,36 @@ import { readFile } from "node:fs/promises";
 import { createHash } from "node:crypto";
 
 test.beforeEach(async ({ context, baseURL }) => {
-  await context.route(/^https?:/, route => new URL(route.request().url()).origin === baseURL
-    ? route.continue() : route.abort());
+  await context.route(/^https?:/, (route) =>
+    new URL(route.request().url()).origin === baseURL
+      ? route.continue()
+      : route.abort(),
+  );
 });
 
-test("download-only workbenches return the project to its owner", async ({ page }) => {
+test("download-only workbenches return the project to its owner", async ({
+  page,
+}) => {
   test.skip(!process.env.GRAZETRACE_DOWNLOAD_ONLY);
   await page.goto("/berlin?scout");
   const saved = page.waitForEvent("download");
-  await page.getByRole("button", { name:"Save project" }).click();
+  await page.getByRole("button", { name: "Save project" }).click();
   const download = await saved;
   expect(download.suggestedFilename()).toMatch(/\.project\.json$/);
   const project = JSON.parse(await readFile(await download.path(), "utf8"));
   expect(project.array_reference.latitude).toBeDefined();
-  expect((await page.request.post("/save-project", { data:{event:project,binding:{}} })).status()).toBe(404);
+  expect(
+    (
+      await page.request.post("/save-project", {
+        data: { event: project, binding: {} },
+      })
+    ).status(),
+  ).toBe(404);
 });
 
-test("an uploaded annual table scouts across midnight and the date line", async ({ page }) => {
+test("an uploaded annual table scouts across midnight and the date line", async ({
+  page,
+}) => {
   const table = `Grazing Occultations Jan. 01 - Dec. 31, 2019
 # 1: DEC. 31, 2019  STAR:    MOON: 30% SUNLIT, WAXING
  SOUTHERN LIMIT GRAZE   SAO 138464, MAG. 5.6
@@ -27,57 +40,86 @@ EAST LONG.  NORTH LAT. UNIVERS.TIME
  179 30 0   -15 0 0   23 59 59   20 180 1.7 -11 170 12DA
 -179 30 0   -15 0 0    0  0  3   40 181 1.8 -12 171 13DA`;
   await page.goto("/");
-  const companion = table.slice(table.indexOf("# 1:")).replace("# 1:", "# 2:")
+  const companion = table
+    .slice(table.indexOf("# 1:"))
+    .replace("# 1:", "# 2:")
     .replace("EAST LONG.", "STAR IS DOUBLE\nEAST LONG.");
-  const bytes = Buffer.from("\ufeff" + (table + "\n" + companion).replaceAll("\n", "\r\n"));
-  await page.getByLabel("Open a project or published prediction").setInputFiles({
-    name:"archive.txt", mimeType:"text/plain", buffer:bytes,
-  });
+  const bytes = Buffer.from(
+    "\ufeff" + (table + "\n" + companion).replaceAll("\n", "\r\n"),
+  );
+  await page
+    .getByLabel("Open a project or published prediction")
+    .setInputFiles({
+      name: "archive.txt",
+      mimeType: "text/plain",
+      buffer: bytes,
+    });
   await page.getByLabel("Min. Moon altitude").fill("35");
   await page.getByLabel("Min. Moon altitude").press("Tab");
-  await expect(page.locator("#position")).toContainText("2020-01-01 00:00:02 UTC · -15.000°, -179.750°");
-  await expect(page.locator("#catalogue option:checked")).toContainText("Gaia DR3 3599492076508072704");
-  await page.locator("#events").selectOption({index:1});
+  await expect(page.locator("#position")).toContainText(
+    "2020-01-01 00:00:02 UTC · -15.000°, -179.750°",
+  );
+  await expect(page.locator("#catalogue option:checked")).toContainText(
+    "Gaia DR3 3599492076508072704",
+  );
+  await page.locator("#events").selectOption({ index: 1 });
   await expect(page.locator("#catalogue")).toHaveValue("");
   await expect(page.locator("#companion")).toContainText("STAR IS DOUBLE");
-  await page.locator("#events").selectOption({index:0});
-  await page.route("**/plan", route => route.fulfill({ contentType:"text/plain", body:"ok" }));
-  const submitted = page.waitForRequest(r => r.method() === "POST" && new URL(r.url()).pathname === "/plan");
-  await page.getByRole("button", {name:"Scout this stretch"}).click();
-  const project = JSON.parse(new URLSearchParams((await submitted).postData()).get("plan"));
-  expect(project.published_path.sha256).toBe(createHash("sha256").update(bytes).digest("hex"));
+  await page.locator("#events").selectOption({ index: 0 });
+  await page.route("**/plan", (route) =>
+    route.fulfill({ contentType: "text/plain", body: "ok" }),
+  );
+  const submitted = page.waitForRequest(
+    (r) => r.method() === "POST" && new URL(r.url()).pathname === "/plan",
+  );
+  await page.getByRole("button", { name: "Scout this stretch" }).click();
+  const project = JSON.parse(
+    new URLSearchParams((await submitted).postData()).get("plan"),
+  );
+  expect(project.published_path.sha256).toBe(
+    createHash("sha256").update(bytes).digest("hex"),
+  );
   expect(project.published_path.number).toBe(1);
 });
 
-test("a stale scout recovers the array size after the latest edit", async ({ page, context, baseURL }) => {
+test("a stale scout recovers the array size after the latest edit", async ({
+  page,
+  context,
+  baseURL,
+}) => {
   test.skip(Boolean(process.env.GRAZETRACE_DOWNLOAD_ONLY));
   const event = JSON.parse(await readFile("events/berlin.json", "utf8"));
   const saved = await page.request.post("/save-project", {
-    headers:{Origin:baseURL}, data:{event, binding:{}},
+    headers: { Origin: baseURL },
+    data: { event, binding: {} },
   });
-  const {key, path} = await saved.json();
+  const { key, path } = await saved.json();
   const url = "/projects/" + key;
   await page.goto(url);
   const second = await context.newPage();
   await second.goto(url);
-  await page.getByLabel("Stations", {exact:true}).fill("2");
-  await page.getByRole("button", {name:"Save project"}).click();
+  await page.getByLabel("Stations", { exact: true }).fill("2");
+  await page.getByRole("button", { name: "Save project" }).click();
   await expect(page.getByText(/^Saved .*\.project\.json$/)).toBeVisible();
-  const save = second.getByRole("button", {name:"Save project"});
-  const recover = second.getByRole("button", {name:"Download a copy"});
+  const save = second.getByRole("button", { name: "Save project" });
+  const recover = second.getByRole("button", { name: "Download a copy" });
   await save.click();
   await expect(recover).toBeVisible();
-  await second.getByLabel("Stations", {exact:true}).fill("3");
+  await second.getByLabel("Stations", { exact: true }).fill("3");
   await expect(recover).toHaveCount(0);
   await save.click();
   const download = second.waitForEvent("download");
   await recover.click();
-  const copy = JSON.parse(await readFile(await (await download).path(), "utf8"));
+  const copy = JSON.parse(
+    await readFile(await (await download).path(), "utf8"),
+  );
   expect(copy.station_count).toBe(3);
   expect(JSON.parse(await readFile(path, "utf8")).station_count).toBe(2);
 });
 
-test("a saved scouting choice reopens and produces a reusable station project", async ({ page }) => {
+test("a saved scouting choice reopens and produces a reusable station project", async ({
+  page,
+}) => {
   let projectPath;
   async function saveAndOpen() {
     await page.getByRole("button", { name: "Save project" }).click();
@@ -91,7 +133,9 @@ test("a saved scouting choice reopens and produces a reusable station project", 
 
   await page.goto("/");
   await page.getByRole("link", { name: "New project" }).click();
-  await page.getByLabel("Target").fill(await page.locator("#known option").first().textContent());
+  await page
+    .getByLabel("Target")
+    .fill(await page.locator("#known option").first().textContent());
   await page.getByLabel("Approximate graze time").fill("2026-12-30T02:15");
   await page.getByLabel("Latitude").fill("52.32");
   await page.getByLabel("Longitude").fill("13.16");
@@ -116,12 +160,16 @@ test("a saved scouting choice reopens and produces a reusable station project", 
   await expect(longitude).toHaveValue(initialLongitude);
   await longitude.fill(editedLongitude);
   await stations.getByRole("button", { name: "Move" }).click();
-  await expect(page.locator("#sites-table")).not.toHaveAttribute("inert", "", {timeout:45_000});
+  await expect(page.locator("#sites-table")).not.toHaveAttribute("inert", "", {
+    timeout: 45_000,
+  });
   await saveAndOpen();
-  await expect(longitude).toHaveValue(editedLongitude, {timeout:45_000});
+  await expect(longitude).toHaveValue(editedLongitude, { timeout: 45_000 });
   await aperture.fill("84.4");
   await aperture.press("Enter");
-  await expect(page.locator("#sites-table")).not.toHaveAttribute("inert", "", { timeout: 45_000 });
+  await expect(page.locator("#sites-table")).not.toHaveAttribute("inert", "", {
+    timeout: 45_000,
+  });
   const pin = page.locator("#map .station-pin").first();
   await pin.scrollIntoViewIfNeeded();
   const bounds = await pin.boundingBox();
@@ -136,70 +184,123 @@ test("a saved scouting choice reopens and produces a reusable station project", 
     const panel = page.locator(`#${id} path`);
     const box = await panel.boundingBox();
     const before = await longitude.inputValue();
-    await panel.click({position:{x:box.width / 2, y:box.height / 4}});
-    await expect(longitude).not.toHaveValue(before, { timeout:45_000 });
+    await panel.click({ position: { x: box.width / 2, y: box.height / 4 } });
+    await expect(longitude).not.toHaveValue(before, { timeout: 45_000 });
     await expect(aperture).toHaveValue("84.4");
   }
   await expect(page.getByText(/· Unsaved changes$/)).toBeVisible();
-  const leave = page.waitForEvent("dialog").then(async dialog => {
+  const leave = page.waitForEvent("dialog").then(async (dialog) => {
     expect(dialog.type()).toBe("beforeunload");
     await dialog.dismiss();
   });
-  await Promise.all([leave, page.getByRole("link", {name:"Events", exact:true}).click()]);
+  await Promise.all([
+    leave,
+    page.getByRole("link", { name: "Events", exact: true }).click(),
+  ]);
   await expect(stations).toHaveCount(1);
   await expect(aperture).toHaveValue("84.4");
-  const savedCoordinates = await coordinates.evaluateAll(inputs => inputs.map(input => input.value));
+  const savedCoordinates = await coordinates.evaluateAll((inputs) =>
+    inputs.map((input) => input.value),
+  );
   await saveAndOpen();
   await expect(stations).toHaveCount(1, { timeout: 45_000 });
-  expect(await coordinates.evaluateAll(inputs => inputs.map(input => input.value))).toEqual(savedCoordinates);
+  expect(
+    await coordinates.evaluateAll((inputs) =>
+      inputs.map((input) => input.value),
+    ),
+  ).toEqual(savedCoordinates);
 
-  await page.getByRole("button", { name:"Add station on map" }).click();
-  const added = page.waitForResponse(response =>
-    response.request().method() === "POST" && response.url() === page.url());
-  await page.locator("#map").click({position:{x:125, y:145}});
-  const {stations: array} = await (await added).json();
-  expect(array.find(site => site.name === "A").height_source).toBe("manual");
-  expect(array.find(site => site.name === "B").height_source).not.toBe("manual");
-  await expect(stations).toHaveCount(2, { timeout:45_000 });
-  await expect(page.getByLabel("Aperture height in metres for station A")).toHaveValue("84.4");
-  page.once("dialog", dialog => dialog.accept());
-  await page.getByRole("button", { name:"Remove station B" }).click();
-  await expect(stations).toHaveCount(1, { timeout:45_000 });
-  await expect(page.getByRole("button", { name:"Remove station A" })).toBeDisabled();
+  await page.getByRole("button", { name: "Add station on map" }).click();
+  const added = page.waitForResponse(
+    (response) =>
+      response.request().method() === "POST" && response.url() === page.url(),
+  );
+  await page.locator("#map").click({ position: { x: 125, y: 145 } });
+  const { stations: array } = await (await added).json();
+  expect(array.find((site) => site.name === "A").height_source).toBe("manual");
+  expect(array.find((site) => site.name === "B").height_source).not.toBe(
+    "manual",
+  );
+  await expect(stations).toHaveCount(2, { timeout: 45_000 });
+  await expect(
+    page.getByLabel("Aperture height in metres for station A"),
+  ).toHaveValue("84.4");
+  page.once("dialog", (dialog) => dialog.accept());
+  await page.getByRole("button", { name: "Remove station B" }).click();
+  await expect(stations).toHaveCount(1, { timeout: 45_000 });
+  await expect(
+    page.getByRole("button", { name: "Remove station A" }),
+  ).toBeDisabled();
   await expect(aperture).toHaveValue("84.4");
 });
 
-test("a prepared prediction can update its astronomy and keep its array and campaign pressure", async ({ page }) => {
+test("a prepared prediction can update its astronomy and keep its array and campaign pressure", async ({
+  page,
+}) => {
   const event = JSON.parse(await readFile("events/berlin.json", "utf8"));
-  const pressure = {hpa:990, height:80, latitude:52.32, longitude:13.16, utc:event.epoch};
+  const pressure = {
+    hpa: 990,
+    height: 80,
+    latitude: 52.32,
+    longitude: 13.16,
+    utc: event.epoch,
+  };
   const prediction = {
-    inputs:{event:{...event, stations:[{name:"Earlier", ...event.reference}], terrain:"ldem_16.lbl", pressure_reading:pressure,
-      astronomy_sha256:{"finals2000A.all":"previous edition"}, iers_data_version:"archived"}},
-    epoch:event.epoch,
-    stations:[{name:"North", ...event.reference}],
-    active_station:"North",
+    inputs: {
+      event: {
+        ...event,
+        stations: [{ name: "Earlier", ...event.reference }],
+        terrain: "ldem_16.lbl",
+        pressure_reading: pressure,
+        astronomy_sha256: { "finals2000A.all": "previous edition" },
+        iers_data_version: "archived",
+      },
+    },
+    epoch: event.epoch,
+    stations: [{ name: "North", ...event.reference }],
+    active_station: "North",
   };
   await page.goto("/");
-  await page.getByLabel("Open a project or published prediction").setInputFiles({
-    name:"prediction.json", mimeType:"application/json", buffer:Buffer.from(JSON.stringify(prediction)),
-  });
-  await expect(page.getByRole("heading", {name:"Astronomical inputs changed"})).toBeVisible();
-  await expect(page.getByText(/The project used astropy-iers-data archived/)).toBeVisible();
-  await page.getByRole("button", {name:"Recalculate with installed astronomy"}).click();
-  await expect(page.getByLabel("Aperture height in metres for station North")).toBeVisible({ timeout:45_000 });
-  const saved = page.waitForResponse(response => response.url().endsWith("/save-project"));
-  await page.getByRole("button", { name:"Save project" }).click();
-  const project = JSON.parse(await readFile((await (await saved).json()).path, "utf8"));
+  await page
+    .getByLabel("Open a project or published prediction")
+    .setInputFiles({
+      name: "prediction.json",
+      mimeType: "application/json",
+      buffer: Buffer.from(JSON.stringify(prediction)),
+    });
+  await expect(
+    page.getByRole("heading", { name: "Astronomical inputs changed" }),
+  ).toBeVisible();
+  await expect(
+    page.getByText(/The project used astropy-iers-data archived/),
+  ).toBeVisible();
+  await page
+    .getByRole("button", { name: "Recalculate with installed astronomy" })
+    .click();
+  await expect(
+    page.getByLabel("Aperture height in metres for station North"),
+  ).toBeVisible({ timeout: 45_000 });
+  const saved = page.waitForResponse((response) =>
+    response.url().endsWith("/save-project"),
+  );
+  await page.getByRole("button", { name: "Save project" }).click();
+  const project = JSON.parse(
+    await readFile((await (await saved).json()).path, "utf8"),
+  );
   expect(project.pressure_reading).toEqual(pressure);
   expect(project.astronomy_sha256["de440s.bsp"]).toMatch(/^[a-f0-9]{64}$/);
   expect(project.iers_data_version).not.toBe("archived");
-  expect(project.stations.map(site => site.name)).toEqual(["North"]);
+  expect(project.stations.map((site) => site.name)).toEqual(["North"]);
   await expect(page).toHaveURL(/\/projects\//);
   const savedPath = new URL(page.url()).pathname;
-  await page.getByRole("button", { name:"Scout a new array" }).click();
-  await expect(page.getByRole("button", {name:"Save project"})).toHaveCount(0);
+  await page.getByRole("button", { name: "Scout a new array" }).click();
+  await expect(page.getByRole("button", { name: "Save project" })).toHaveCount(
+    0,
+  );
   await page.goto(savedPath);
-  const aperture = page.getByLabel("Aperture height in metres for station North");
+  const aperture = page.getByLabel(
+    "Aperture height in metres for station North",
+  );
   await expect(aperture).toBeVisible();
   expect(Number(await aperture.inputValue())).toBe(project.stations[0].height);
 });
