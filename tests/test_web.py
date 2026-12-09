@@ -38,6 +38,23 @@ class DesktopRequests(unittest.TestCase):
         )
         self.assertEqual(invalid.status_code, 400)
         self.assertEqual(invalid.mimetype, "text/plain")
+        with patch("mooncult.web.update_stations", return_value="updated") as update:
+            event = {"title": "Portable project"}
+            edited = client.post(
+                "/plan",
+                base_url=LOCAL,
+                headers={"Origin": LOCAL},
+                json=dict(event, prediction={"provenance": "x" * 65536}),
+            )
+            self.assertEqual(edited.status_code, 200)
+            update.assert_called_once_with(event, None)
+        malformed = client.post(
+            "/plan",
+            base_url=LOCAL,
+            headers={"Origin": LOCAL},
+            json={"elevation_sources": []},
+        )
+        self.assertEqual(malformed.status_code, 400)
         with (
             patch("mooncult.web.render_page", side_effect=KeyError("renderer defect")),
             self.assertLogs(app.logger, "ERROR") as errors,

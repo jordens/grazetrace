@@ -22,6 +22,10 @@ def editable_project(document):
     if "elevation_sources" in event:
         event = dict(event)
         sources = event.pop("elevation_sources")
+        if not isinstance(sources, dict):
+            raise ValueError(
+                "elevation_sources must map dataset names to source credits."
+            )
         sites = []
         for station in event.get("stations", []):
             station = dict(station)
@@ -55,6 +59,18 @@ def editable_project(document):
     return project
 
 
+def station_radial_rates(station):
+    """Signed skyline speeds (m/s). Older predictions stored timing response (s/m)."""
+    if "radial_rate_m_s" in station:
+        return station["radial_rate_m_s"]
+    if "limb_response_s_per_m" in station:
+        return [
+            [-1 / value if value else None for value in pair]
+            for pair in station["limb_response_s_per_m"]
+        ]
+    return None
+
+
 def issued_project(campaign):
     """Portable inputs and the last computed station sequences, without figure data."""
     project = editable_project(campaign)
@@ -70,16 +86,30 @@ def issued_project(campaign):
                 site["height_source"] = label
     if credits:
         project["elevation_sources"] = credits
+    result_fields = (
+        "offset",
+        "height_above_ground_m",
+        "sightline",
+        "window",
+        "dark",
+        "clipped",
+        "penetration_m",
+        "penetration_time",
+        "clearance_m",
+        "clearance_time",
+        "fresnel_s",
+        "stellar_contact_modes_s",
+        "terrain_contact_errors",
+        "terrain_error_warning",
+        "sampling_sensitive",
+        "sampling_comparison",
+    )
     station_results = {}
-    for site, station in zip(project["stations"], campaign["stations"], strict=True):
-        result = {key: value for key, value in station.items() if key not in site}
-        responses = result.pop("limb_response_s_per_m", None)
-        if responses is not None:
-            result["radial_rate_m_s"] = [
-                [-1 / response if response else None for response in pair]
-                for pair in responses
-            ]
-        station_results[site["name"]] = result
+    for station in campaign["stations"]:
+        result = {key: station[key] for key in result_fields if key in station}
+        if (rates := station_radial_rates(station)) is not None:
+            result["radial_rate_m_s"] = rates
+        station_results[station["name"]] = result
     project["prediction"] = {
         "epoch": campaign["epoch"],
         "ray_model": campaign["ray_model"],

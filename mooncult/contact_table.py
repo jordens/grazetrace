@@ -4,6 +4,7 @@ import math
 
 import numpy as np
 
+from .campaign import station_radial_rates
 from .templating import render_page
 
 
@@ -51,7 +52,8 @@ def contact_table(predicted, *, active_station=None, fresnel_length_m=None):
     ]
     notes = []
     extrema = any("penetration_m" in s or "clearance_m" in s for s in predicted)
-    slopes = any("limb_response_s_per_m" in s for s in predicted)
+    station_rates = [station_radial_rates(site) for site in predicted]
+    slopes = any(rates is not None for rates in station_rates)
     headers = ["Duration (s)"]
     if slopes:
         headers.append("Radial rate (m/s)")
@@ -90,7 +92,7 @@ def contact_table(predicted, *, active_station=None, fresnel_length_m=None):
             notes.append(warning)
     shallow = False
     groups = []
-    for site in predicted:
+    for site, rates in zip(predicted, station_rates, strict=True):
         rows = []
         times = np.ravel(site["dark"])
         clipped_start, clipped_end = site.get("clipped", (False, False))
@@ -115,10 +117,8 @@ def contact_table(predicted, *, active_station=None, fresnel_length_m=None):
             }
             rows.append(row)
             if slopes:
-                response = site.get("limb_response_s_per_m", missing)[interval_index][
-                    side
-                ]
-                row["rate"] = f"{-1 / response:+.1f}" if response else "—"
+                rate = rates[interval_index][side] if rates is not None else None
+                row["rate"] = f"{rate:+.1f}" if rate is not None else "—"
             if optical:
                 value = site.get("fresnel_s", missing)[interval_index][side]
                 row["fresnel"] = f"{value:.3f}" if value is not None else "—"
@@ -167,14 +167,9 @@ def contact_table(predicted, *, active_station=None, fresnel_length_m=None):
         groups.append(
             {
                 "name": site["name"],
-                "has_diagnostics": any(
-                    key in site
-                    for key in (
-                        "limb_response_s_per_m",
-                        "fresnel_s",
-                        "penetration_m",
-                        "clearance_m",
-                    )
+                "has_diagnostics": rates is not None
+                or any(
+                    key in site for key in ("fresnel_s", "penetration_m", "clearance_m")
                 ),
                 "warning": warning,
                 "rows": rows,

@@ -4,7 +4,7 @@ import numpy as np
 
 from mooncult.astrometry import contact_modes
 from mooncult.shadow import (
-    contact_height_response,
+    contact_radial_rates,
     dark_intervals,
     interval_extrema,
     terrain_timing_scale,
@@ -43,10 +43,10 @@ class StationTimeline(unittest.TestCase):
         peaks, gaps = interval_extrema(time, distance, intervals)
         np.testing.assert_array_equal(peaks, [0, 3])
         np.testing.assert_array_equal(gaps, [2])
-        responses = contact_height_response(time, distance, intervals)
-        self.assertIsNone(responses[0][0])
-        self.assertIsNone(responses[1][1])
-        np.testing.assert_allclose([responses[0][1], responses[1][0]], [0.05, -0.05])
+        rates = contact_radial_rates(time, distance, intervals)
+        self.assertIsNone(rates[0][0])
+        self.assertIsNone(rates[1][1])
+        np.testing.assert_allclose([rates[0][1], rates[1][0]], [-20, 20])
 
     def test_multi_contact_band(self):
         profile = [0, 5, 2, 4, 0]

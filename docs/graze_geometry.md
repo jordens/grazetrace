@@ -213,16 +213,12 @@ The caption’s angular scale converts signed projected height \(h\) above the s
 
 Let \(n=B^T p/|p|\) be the radial direction in the DEM frame, \(s_b=B^Ts\) the starward unit vector and \(k\) lunar north. In the plane perpendicular to \(s_b\), projected north \(k-(k\cdot s_b)s_b\) and east \(k\times s_b\) have equal lengths. The lunar axis angle is therefore \(\alpha=\operatorname{atan2}(n\cdot(k\times s_b),n\cdot k)\). Unwrap along each station's track. Invert its sampled \(\alpha(t)\) for secondary ticks only over a monotone scan. UTC is common to the timeline rows; the angular ticks belong to the displayed skyline.
 
-### Reading the report axes
-
-| View | Preferred axis labels | Geometry and reading |
-|---|---|---|
-| Station geometry and timeline | **Axis angle east of lunar north (°)** for station tracks and contacts. **Time (s)** for station reception times relative to the campaign epoch. | At contact UTC \(t_i\), station \(i\) appears on the limb at the selected scan coordinate \(t_0(\alpha_i(t_i))\) and on the timeline at \(t_i\). An additional sphere-referenced panel shows all contacts on their native angle axis when the selected scan reverses or misses a contact. Terrain and attained contact heights set its vertical range. |
-| Limb | **Above stellar ray (km)**, **Axis angle east of lunar north (°)**. Colour gives **Ray depth (km, + starward)**. | The height of the skyline is positive during occultation. The independent angle panel uses the same angular conversion with its zero at the reference sphere. |
-| Lunar terrain | **Projected along-scan distance (km)**, **Reference depth (km, + starward)**, **Time on zero-depth trace (s)**. | The map projects the reference sphere onto fixed campaign axes. The upper ticks locate the selected station’s zero-depth trace. At other depths the same cut can have a different horizontal coordinate. Contours give radial elevation. |
-| Transect export | **Time (s)**, **Cross-track offset (m)** and **Contact count**. | The count curve and nominal boundary share a ground-offset axis. In the interactive limb plot a click at projected height \(h\) moves the selected station by \(h/K(t)\) along its ground transect. The count-panel guides and placement scale use the selected station’s angle at closest approach, clipped to the common angular range. A single station, disjoint scans or a reversal uses the selected station’s closest approach for placement. The planner recomputes the terrain prediction at the resulting instrument position. |
-| Observed limb comparison | **Axis angle east of lunar north (°)**, **Projected height above reference sphere (m)**, **Observed − predicted height (m)**. | Angle is measured in the observer's sky plane from projected lunar north toward sky east. Both heights use the same radial zero. Positive residual places the observed ray outside the model skyline at the contact UTC. |
-| Terrestrial maps | Metric ground scale. **UTC** while scouting, signed **s** from the campaign epoch on the station map. | A track tick marks local closest approach at its geographic position. The ground offset origin and campaign time zero can occur at different positions. |
+At reception time \(t_i\), station \(i\) samples limb angle \(\alpha_i(t_i)\).
+Aligning that contact with the selected station’s skyline assigns it the scan
+coordinate \(t_0(\alpha_i(t_i))\), wherever the selected scan has a unique
+inverse. Its predicted UTC still comes from station \(i\)’s own clearance root.
+On the lunar terrain map, the time ticks locate the selected ray at zero depth.
+Points on the same ray can have different projected horizontal coordinates.
 
 ## Contact timing and observed topography
 

@@ -14,7 +14,7 @@ from .corridor import closest_approach
 from .geometry import fresnel_length, shadow_track, visible_pointing
 from .shadow import (
     clearance,
-    contact_height_response,
+    contact_radial_rates,
     dark_intervals,
     depth_meridians,
     interval_extrema,
@@ -70,10 +70,10 @@ class ContactScan:
     ):
         """Contact slopes and uncertainties, plus indices of the bright-interval extrema."""
         seconds, distance, dark = timeline.seconds, timeline.clearance_m, timeline.dark
-        responses = contact_height_response(seconds, distance, dark)
+        rates = contact_radial_rates(seconds, distance, dark)
         peaks, gaps = interval_extrema(seconds, distance, dark)
         result = {
-            "limb_response_s_per_m": responses,
+            "radial_rate_m_s": rates,
             "penetration_m": (-distance[peaks]).tolist(),
             "penetration_time": (seconds[peaks] + shift).tolist(),
             "clearance_m": distance[gaps].tolist(),
@@ -87,7 +87,7 @@ class ContactScan:
             seconds,
             distance,
             dark,
-            responses,
+            rates,
             pressure_scale=self.pressure_scale,
         )
         if error_warning:
@@ -214,12 +214,12 @@ def terrain_contact_errors(
 
 
 def fresnel_times(
-    terrain, site, epoch, star, time, distance, dark, responses, pressure_scale=1.0
+    terrain, site, epoch, star, time, distance, dark, rates, pressure_scale=1.0
 ):
     """Local straight-edge crossing times at 550 nm for isolated, regular contacts."""
     roots = np.ravel(dark)
     result = [[None, None] for _ in dark]
-    indices = np.flatnonzero([v is not None for pair in responses for v in pair])
+    indices = np.flatnonzero([v is not None for pair in rates for v in pair])
     if not len(indices):
         return result
     instants = epoch + roots[indices] * u.s
@@ -242,7 +242,7 @@ def fresnel_times(
     gradients = np.diff(edges, axis=0) / length
     for j, i in enumerate(indices):
         a, b = divmod(int(i), 2)
-        rate = 1 / responses[a][b]
+        rate = -rates[a][b]  # Rate of clearance, positive when the star emerges.
         tau = length[j] * np.hypot(1, gradients[:, j].mean()) / abs(rate)
         root = roots[i]
         left, right = root - tau, root + tau

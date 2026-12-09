@@ -141,6 +141,7 @@ def workbench():
 
 def create_app(session, sources, desktop, dialogs, root):
     app = Flask(__name__)
+    app.config["MAX_CONTENT_LENGTH"] = 64 * 2**20
     app.extensions["mooncult"] = Workbench(session, sources, desktop, dialogs, root)
     app.register_blueprint(routes)
     app.before_request(check_local_request)
@@ -164,13 +165,7 @@ def check_local_request():
     if request.method == "POST":
         if request.headers.get("Origin") not in {f"http://{host}" for host in hosts}:
             abort(403)
-        limit = (
-            64 * 2**20
-            if request.path == "/save-project"
-            or (request.path == "/plan" and "import" in request.args)
-            else 65536
-        )
-        if not 0 < (request.content_length or 0) <= limit:
+        if not 0 < (request.content_length or 0) <= request.max_content_length:
             abort(413)
 
 
@@ -511,7 +506,9 @@ def edit(campaign=None):
         event = request.get_json()
         if not isinstance(event, dict):
             abort(400, description="Expected a Mooncult event or station project.")
-        return update_stations(editable_project(event), campaign)
+        with project_input():
+            event = editable_project(event)
+        return update_stations(event, campaign)
     form = request.form
     with project_input():
         if bench.desktop and "desktop" in form:

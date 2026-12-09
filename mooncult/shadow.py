@@ -78,16 +78,16 @@ def interval_extrema(time, distance, dark):
     )
 
 
-def contact_height_response(time, clearance, intervals):
-    """Signed seconds per metre of outward skyline shift on each crossing segment."""
+def contact_radial_rates(time, clearance, intervals):
+    """Skyline rise relative to the ray (m/s) on each linear crossing segment."""
 
-    def response(root):
+    def rate(root):
         i = np.searchsorted(time, root)
         if i == 0 or i == len(time) or root == time[i]:
             return None
-        return float((time[i] - time[i - 1]) / (clearance[i] - clearance[i - 1]))
+        return float((clearance[i - 1] - clearance[i]) / (time[i] - time[i - 1]))
 
-    return [[response(d), response(r)] for d, r in intervals]
+    return [[rate(d), rate(r)] for d, r in intervals]
 
 
 def terrain_timing_scale(time, clearance, root, outward_m, disappearance):
