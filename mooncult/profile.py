@@ -261,7 +261,7 @@ def draw_limb(ridge, counts, campaign, time, *, standalone):
     ray_colour = station_colours(campaign).get(campaign.get("active_station"), "0.25")
     ridge.axhline(0, color=ray_colour, linewidth=CUT_WIDTH, zorder=4)
     counts.axhline(0, color=ray_colour, linewidth=CUT_WIDTH)
-    ridge.set_ylim(bottom=low, top=high)
+    ridge.set_ylim(*campaign.get("plot_limits", {}).get("relief_km", (low, high)))
     ridge.set_ylabel("Above stellar ray (km)")
     scan = np.asarray(campaign.get("axis_angle_track", [])).reshape(-1, 2)
     if len(scan) > 1 and (
@@ -465,7 +465,8 @@ def profile_figure(campaign, *, timeline=False, standalone=False):
                     linewidth=0.9,
                     color="0.3",
                 )
-            counts.set_xlim(left=0)
+            maximum = campaign.get("plot_limits", {}).get("contacts")
+            counts.set_xlim(0, 1.05 * maximum if maximum is not None else None)
             counts.xaxis.set_major_locator(MaxNLocator(nbins=3, integer=True))
             counts.set_xlabel("Contacts")
             counts.xaxis.tick_top()

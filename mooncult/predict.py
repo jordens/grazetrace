@@ -50,7 +50,7 @@ from .ground import (
     resolve_stations,
 )
 from .lighting import skyline_illumination
-from .lunar_map import lunar_map
+from .lunar_map import lunar_map, meridian_bounds
 from .preparation import resolve_terrain
 from .provenance import prediction_software
 from .shadow import (
@@ -64,8 +64,10 @@ from .station_prediction import (
     station_contacts,  # noqa: F401 - existing batch-script import
     station_epoch,
 )
+from .station_tracks import contact_height_bounds
 from .stations import array_sites, station_grid
 from .terrain import load_terrain
+from .transect import crossing_bands
 
 
 def earth_orientation(epoch):
@@ -308,6 +310,11 @@ def predict(
         sites = array_sites(site, axis, offsets, event, ground)
     else:
         placement = "Station timelines use the selected instrument coordinates and ellipsoidal heights."
+    map_frame = []
+    relief_bounds = [0.0]
+    sphere_bounds = []
+    max_count = 0
+    map_args = None
     for selected in sites:
         actual = location(selected)
         record = {k: selected[k] for k in ("name", "latitude", "longitude", "height")}
@@ -344,9 +351,26 @@ def predict(
                 star,
                 pressure_scale=pressure_scale,
             )
-            angles = np.degrees(axis_angle(*depth_meridians(*sightline_track)))
+            radial, rays = depth_meridians(*sightline_track)
+            angles = np.degrees(axis_angle(radial, rays))
             angles += 360 * round((angle.mean() - angles.mean()) / 360)
             heights = np.linalg.norm(sightline_track[0], axis=1) - REFERENCE_KM
+            edge = -timeline.clearance_m / 1000
+            relief_bounds.extend((edge.min(), edge.max()))
+            above_sphere = edge + np.interp(timeline.seconds, samples, heights)
+            sphere_bounds.extend((above_sphere.min(), above_sphere.max()))
+            bands = crossing_bands(edge)
+            max_count = max(max_count, max((n for _, _, n in bands), default=0))
+            map_frame.extend(
+                meridian_bounds(
+                    radial,
+                    rays,
+                    lunar_basis,
+                    (heights + REFERENCE_KM) * 1000,
+                    timeline,
+                    terrain.outer_radius,
+                )
+            )
             cut.setdefault("station_limb_tracks", {})[selected["name"]] = (
                 np.column_stack((samples + shift, angles, heights)).tolist()
             )
@@ -372,21 +396,11 @@ def predict(
         record.update(diagnostics)
         if draw_crests and reference:
             cut["lunar_map_epoch"] = anchor.utc.isot + "Z"
-            cut.update(
-                lunar_map(
-                    terrain,
-                    site,
-                    centre,
-                    star,
-                    timeline.dark,
-                    half_window,
-                    shift,
-                    skyline=np.column_stack((timeline.seconds, relief, depth)),
-                    stride=stride,
-                    gaps=gaps,
-                    basis=lunar_basis,
-                    pressure_scale=pressure_scale,
-                )
+            map_args = (
+                timeline.dark,
+                shift,
+                np.column_stack((timeline.seconds, relief, depth)),
+                gaps,
             )
         modes = stellar_modes(actual, Time(local_epoch))
         if modes is not None:
@@ -400,6 +414,35 @@ def predict(
                 *modes,
             )
         stations.append(record)
+    if tracks := cut.get("station_limb_tracks"):
+        relief_bounds.extend(contact_height_bounds(tracks, stations))
+        cut["plot_limits"] = {
+            "relief_km": [
+                min(-0.2, min(relief_bounds) - 0.1),
+                max(0.2, max(relief_bounds) + 0.1),
+            ],
+            "sphere_km": [min(sphere_bounds) - 0.1, max(sphere_bounds) + 0.1],
+            "contacts": max(1, max_count),
+        }
+    if map_args is not None:
+        dark, shift, skyline, gaps = map_args
+        cut.update(
+            lunar_map(
+                terrain,
+                site,
+                centre,
+                star,
+                dark,
+                half_window,
+                shift,
+                skyline=skyline,
+                stride=stride,
+                gaps=gaps,
+                basis=lunar_basis,
+                campaign_frame=map_frame,
+                pressure_scale=pressure_scale,
+            )
+        )
     return {
         "title": event["title"],
         "source": f"{terrain.description}.",

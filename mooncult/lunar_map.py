@@ -44,6 +44,24 @@ def surface_crossings(terrain, radial, ray, impact, angle):
     )
 
 
+def meridian_bounds(radial, rays, basis, impact_m, timeline, outer_radius):
+    """Enclose the scanned meridians, their skyline crests and all possible hits."""
+    # A hit lies inside the DEM's bounding sphere. A clear ray can still
+    # have a winning crest beyond this angle; include its attained depth.
+    beta = max(
+        np.arccos(np.clip(impact_m.min() / outer_radius, 0, 1)),
+        np.arctan2(
+            np.abs(timeline.depth_m).max(), impact_m.min() - timeline.clearance_m.max()
+        ),
+    )
+    centre = REFERENCE_KM * (radial @ basis[1:].T)
+    span = REFERENCE_KM * np.abs(rays @ basis[1:].T) * np.sin(beta)
+    inner = centre * np.cos(beta)
+    return (np.minimum(centre, inner) - span).min(axis=0), (
+        np.maximum(centre, inner) + span
+    ).max(axis=0)
+
+
 def lunar_map(
     terrain,
     site,
@@ -57,6 +75,7 @@ def lunar_map(
     stride,
     gaps,
     basis,
+    campaign_frame=(),
     pressure_scale=1.0,
 ):
     """Render a station locator from the local DEM and its nominal dark intervals."""
@@ -142,6 +161,7 @@ def lunar_map(
         for i in np.searchsorted(times, np.r_[-half_window, ticks, half_window])
     ]
     frame.extend((crest_xy.min(axis=0), crest_xy.max(axis=0)))
+    frame.extend(campaign_frame)
     incomplete = False
     for (a, b), t in zip(edges, midpoints):
         i = np.searchsorted(times, t)

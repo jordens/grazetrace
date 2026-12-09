@@ -14,6 +14,27 @@ def contact_times(site):
     return times[int(left) : len(times) - int(right)]
 
 
+def contact_height_bounds(tracks, stations):
+    """Bounds of all contact ticks relative to each selectable stellar cut (km)."""
+    angles, heights = [], []
+    for station in stations:
+        time, angle, height = np.asarray(tracks[station["name"]]).T
+        contacts = contact_times(station)
+        angles.extend(np.interp(contacts, time, angle))
+        heights.extend(np.interp(contacts, time, height))
+    low = high = 0.0
+    for track in tracks.values():
+        _, angle, height = np.asarray(track).T
+        if angle[-1] < angle[0]:
+            angle, height = angle[::-1], height[::-1]
+        if np.all(np.diff(angle) > 0):
+            reference = np.interp(angles, angle, height, left=np.nan, right=np.nan)
+            delta = heights - reference
+            low = min(low, np.nanmin(delta, initial=0))
+            high = max(high, np.nanmax(delta, initial=0))
+    return low, high
+
+
 def mark_contacts(axis, x, height, colour):
     shift = ScaledTranslation(0, 1.75 / 72, axis.figure.dpi_scale_trans)
     axis.plot(
@@ -152,6 +173,8 @@ def draw_station_limb(ax, campaign, clock, *, inspect, counts=None):
     # Clear stellar tracks can extend far above the relief. Frame the terrain
     # and the edge actually sampled at every station's contact.
     if clock is not None:
+        if "plot_limits" in campaign:
+            return
         low, high = ax.get_ylim()
         padding = 0.04 * (high - low)
         ax.set_ylim(
@@ -161,6 +184,13 @@ def draw_station_limb(ax, campaign, clock, *, inspect, counts=None):
         return
     ax.dataLim.set(terrain_bounds)
     ax.autoscale()
+    if limits := campaign.get("plot_limits"):
+        ax.set_ylim(*limits["sphere_km"])
+        angles = [
+            np.asarray(track)[:, 1]
+            for track in campaign["station_limb_tracks"].values()
+        ]
+        ax.set_xlim(min(a.min() for a in angles), max(a.max() for a in angles))
     if ax.get_ylim()[0] <= 0 <= ax.get_ylim()[1]:
         ax.axhline(0, linewidth=0.6, linestyle=":", color="0.5", zorder=0)
     ax.set_ylabel("Above reference sphere (km)")

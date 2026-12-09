@@ -237,6 +237,13 @@ class StationWindows(unittest.TestCase):
                 for active in sites
             ]
         east, west = views[0]["stations"]
+        figures = [profile_figure(view, timeline=True) for view in views]
+        np.testing.assert_allclose(
+            figures[0].axes[0].get_ylim(), figures[1].axes[0].get_ylim()
+        )
+        np.testing.assert_allclose(
+            figures[0].axes[2].get_xlim(), figures[1].axes[2].get_xlim()
+        )
         self.assertEqual(views[1]["epoch"], "2026-12-30T02:19:00.000000Z")
         rebase = (Time(views[1]["epoch"]) - Time(views[0]["epoch"])).sec
         for view in views:
