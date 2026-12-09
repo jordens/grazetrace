@@ -8,3 +8,9 @@ label {
 output {
   display: block;
 }
+li {
+  margin: 0.4rem 0;
+}
+input[type="file"] {
+  margin-top: 0.5rem;
+}

@@ -352,6 +352,7 @@ def write_calendar(
         "title": title,
         "faintest": faintest,
         "catalogue_sha256": digest(catalogue),
+        "row_scale": MAP_ROW_SCALE.tolist(),
         "eop_end": table_end,
         "stars": {p["star"]["source"]: p["star"] for p in paths},
     }

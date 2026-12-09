@@ -4,11 +4,14 @@ const field = (id) => document.getElementById(id);
 const survey = JSON.parse(field("survey").textContent);
 const paths = JSON.parse(field("paths").textContent).map(
   ({ star, limit, deltas }) => {
-    const scale = [1000, 1000, 10, 1000, 1000, 1000, 1000];
+    const scale = survey.row_scale;
     const point = scale.map(() => 0);
-    const rows = deltas.map((delta) =>
-      delta.map((d, i) => (point[i] += d) / scale[i]),
-    );
+    const rows = [];
+    for (const delta of deltas) {
+      for (let column = 0; column < point.length; column++)
+        point[column] += delta[column];
+      rows.push(point.map((value, column) => value / scale[column]));
+    }
     return { star, limit, rows };
   },
 );

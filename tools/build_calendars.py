@@ -7,6 +7,7 @@ from pathlib import Path
 from astropy.time import Time
 
 from grazetrace.survey import write_calendar
+from grazetrace.templating import render_page
 
 
 def build(directory):
@@ -23,7 +24,6 @@ def build(directory):
         ("Japan", (122, 24, 146, 46)),
         ("Southern Africa", (11, -36, 41, -15)),
     ):
-        west, south, east, north = bounds
         path = f"{year}/{region.lower().replace(' ', '-')}.html"
         metadata = write_calendar(
             directory / path,
@@ -32,24 +32,16 @@ def build(directory):
             faintest,
             title=f"{region} · {year} lunar grazes",
         )
-        links.append(
-            f'<li><a href="{path}">{region}</a> · {south}° to {north}° latitude, '
-            f"{west}° to {east}° longitude</li>"
-        )
-    today = datetime.now(UTC).date()
-    (directory / "index.html").write_text(
-        f"""<!doctype html>
-<html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Lunar graze calendars · Grazetrace</title>
-<style>html {{color-scheme:light dark}} body {{font:1rem/1.6 system-ui;max-width:48rem;margin:auto;padding:1rem}} li {{margin:.7rem 0}}</style>
-<main><h1>Lunar graze calendars</h1>
-<h2>{year}</h2><p>Stars through magnitude {faintest}. Choose a map, then click near an observing site to find grazing occultations within 100 km.</p>
-<ul>{"".join(links)}</ul>
-<p>Dates and times are UTC. Negative latitudes are south and negative longitudes are west.</p>
-<small>Generated {today} UTC. Bundled Earth-orientation data through {metadata["eop_end"]}.</small></main></html>
-""",
-        encoding="utf-8",
+        links.append((region, path, bounds))
+    index = render_page(
+        "calendars.html",
+        year=year,
+        faintest=faintest,
+        regions=links,
+        generated=datetime.now(UTC).date(),
+        eop_end=metadata["eop_end"],
     )
+    (directory / "index.html").write_text(index, encoding="utf-8")
 
 
 if __name__ == "__main__":

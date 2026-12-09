@@ -33,7 +33,7 @@ def compare(calendar, publication):
     paths = defaultdict(list)
     for path in payload("paths"):
         rows = (
-            np.cumsum(path["deltas"], axis=0) / MAP_ROW_SCALE
+            np.cumsum(path["deltas"], axis=0) / survey.get("row_scale", MAP_ROW_SCALE)
             if "deltas" in path
             else np.array(path["rows"])
         )
