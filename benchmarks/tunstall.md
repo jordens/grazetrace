@@ -17,6 +17,8 @@ Near the first reappearance the atmosphere moves the ray 22.0 m radially inward.
 
 Reducing the model column by 3% removed the dip. Nearby Wattisham reported 1033–1034 hPa sea-level pressure, about 2% **above** the model reference. At fixed profile shape this would strengthen the dip. The regional pressure therefore offers no support for explaining it by a reduced column. [Wattisham METARs, 26 March 2019](https://mesonet.agron.iastate.edu/cgi-bin/request/asos.py?station=EGUW&data=metar&year1=2019&month1=3&day1=26&year2=2019&month2=3&day2=27&tz=Etc%2FUTC&format=onlycomma&report_type=3)
 
+With the same 60 m terrain, 55 m aperture height, standard atmosphere and 50 ms sampling, Gaia DR4 yields two dark intervals, from −45.999 to −11.778 s and from +14.296 to +107.698 s relative to 03:30 UTC. The extra 27 ms interval in the corresponding DR3 calculation disappears. All four DR4 contacts lie within 0.31 s of Appleton’s timings, which were reported to whole seconds. [DR4 source record](https://gea.esac.esa.int/tap-server/tap/sync?REQUEST=doQuery&LANG=ADQL&FORMAT=csv&QUERY=SELECT%20source_id,ref_epoch,ra,dec,parallax,pmra,pmdec,radial_velocity%20FROM%20gaiadr4.gaia_source%20WHERE%20source_id%3D4130337492996407808)
+
 ## Reproduce the comparison
 
 The fixed-site test compares the vacuum and standard-air sequences with Appleton’s video over 03:28:55–03:32:00 UTC. [Test](../tests/test_observed_contacts.py)
