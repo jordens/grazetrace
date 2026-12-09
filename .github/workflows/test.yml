@@ -78,12 +78,18 @@ jobs:
       - run: npm run check:format
       - run: npx playwright install --with-deps --no-shell chromium
       - name: Export a field sheet with the installed planner
-        run: python tests/installed_export.py "$(command -v mooncult)" "$RUNNER_TEMP/field-sheet.html"
+        run: python tests/installed_export.py "$(command -v mooncult)" "$RUNNER_TEMP/2026-12-30_sao-138464_station-b_field-sheet.html"
         env:
           BROWSER: "true"
       - run: npm run test:browser
         env:
-          MOONCULT_FIELD_SHEET: ${{ runner.temp }}/field-sheet.html
+          MOONCULT_FIELD_SHEET: ${{ runner.temp }}/2026-12-30_sao-138464_station-b_field-sheet.html
+      - uses: actions/upload-artifact@v7
+        with:
+          archive: false
+          path: ${{ runner.temp }}/2026-12-30_sao-138464_station-b_field-sheet.html
+          retention-days: 7
+          if-no-files-found: error
       - run: npm run test:browser -- --grep download-only
         env:
           MOONCULT_DOWNLOAD_ONLY: "1"

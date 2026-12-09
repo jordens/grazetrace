@@ -32,20 +32,16 @@
       </ul>
     {% endif %}
     {% if groups %}
-      <h2>{{ "Example project" if example_sheet else "Events" }}</h2>
+      <h2>{{ "Example project" if example_project else "Events" }}</h2>
       <ul>
         {% for group in groups %}
           <li>
             {{ group.title }} · {{ group.date }}
-            {% if example_sheet %}
-              · <a href="/{{ example_sheet }}">View offline sheet · station B</a>
-            {% else %}
-              · <a href="{{ group.scout_url }}">Scout</a>
-            {% endif %}
+            · <a href="{{ group.scout_url }}">Scout</a>
             {% for label, url in group.plans %}
-              · <a href="{{ url }}"{% if example_sheet %} data-edit-example{% endif %}>{{ "Edit stations" if example_sheet else label }}</a>
+              · <a href="{{ url }}"{% if example_project %} data-edit-example{% endif %}>{{ "Edit stations" if example_project else label }}</a>
             {% endfor %}
-            {% if example_sheet %}
+            {% if example_project %}
               · <a href="/{{ example_project }}" download>Project JSON</a>
             {% else %}
               · <a href="{{ group.event_url }}" download>Event JSON</a>

@@ -36,7 +36,6 @@ from .terrain import OutsideLunarWindow
 
 routes = Blueprint("planner", __name__)
 EXAMPLE_PROJECT = Path("events/berlin.project.json")
-EXAMPLE_SHEET = Path("docs/2026-12-30_sao-138464_station-b_field-sheet.html")
 PROJECT_ERRORS = (
     ValueError,
     KeyError,
@@ -64,8 +63,7 @@ class Workbench:
         self.dialogs = dialogs
         self.events = {}
         self.show_example = not sources
-        sample = root / EXAMPLE_SHEET
-        self.exports = {sample.name: sample}
+        self.exports = {}
         for path in sources or [root / EXAMPLE_PROJECT]:
             if path.stem in self.events:
                 raise ValueError("campaign filenames must have distinct stems")
@@ -238,8 +236,7 @@ def home():
         saved=saved,
         cache=bench.session.data_directory.resolve() if bench.desktop else None,
         native=bool(bench.dialogs),
-        example_sheet=EXAMPLE_SHEET.name if bench.show_example else None,
-        example_project=EXAMPLE_PROJECT.name,
+        example_project=EXAMPLE_PROJECT.name if bench.show_example else None,
         missing_kernels=any(
             not (bench.session.data_directory / k).is_file() for k in KERNELS
         ),

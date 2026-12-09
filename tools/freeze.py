@@ -19,7 +19,6 @@ run(
         "--hidden-import=matplotlib.backends.backend_svg",
         "--recursive-copy-metadata=mooncult",
         f"--add-data={root / 'events/berlin.project.json'}:events",
-        f"--add-data={root / 'docs/*_field-sheet.html'}:docs",
         f"--add-data={root / 'NOTICE.md'}:.",
         f"--add-data={root / 'LICENSE'}:.",
         str(root / "tools/desktop_app.py"),

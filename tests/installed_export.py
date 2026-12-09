@@ -3,7 +3,6 @@
 import json
 import os
 import re
-import shutil
 import signal
 import subprocess
 import sys
@@ -12,8 +11,7 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 from urllib.request import Request, urlopen
 
-from mooncult.fetch import FILES, default_data_directory
-from mooncult.roads import local_bounds, station_bounds
+from mooncult.fetch import default_data_directory
 
 
 def map_data(sheet):
@@ -36,17 +34,12 @@ def main(executable, output=None):
             timeout=30,
             stdout=subprocess.DEVNULL,
         )
-        cache = Path(directory) / "data"
-        cache.mkdir()
-        for url in FILES:
-            name = url.rsplit("/", 1)[1]
-            shutil.copyfile(default_data_directory() / name, cache / name)
         command = [
             executable,
             "--port",
             "18766",
             "--data",
-            str(cache),
+            str(default_data_directory().resolve()),
         ]
         app = subprocess.Popen(command, cwd=directory)
         try:
@@ -66,45 +59,18 @@ def main(executable, output=None):
             subprocess.run([*command, "--open"], cwd=directory, check=True, timeout=30)
             with urlopen(base) as response:
                 home = response.read().decode()
-                sample = re.search(r'href="([^"]+_field-sheet.html)"', home)[1]
                 project_url = re.search(r'href="([^"]+)" download>Project JSON', home)[
                     1
                 ]
-            with urlopen(base + sample) as response:
-                sheet = response.read().decode()
-            display = map_data(sheet)
             with urlopen(base + project_url) as response:
                 project = json.load(response)
-            assert project["active_station"] == display["active"]
-            for site, pin in zip(project["stations"], display["stations"], strict=True):
-                assert all(
-                    site[key] == pin[key]
-                    for key in ("name", "latitude", "longitude", "height")
-                )
-            # Use geometry already distributed in the example as the offline map fixture.
-            bounds = local_bounds(station_bounds(display["stations"]))
-            prefix = "_".join(map(str, bounds))
-            roads = cache / f"{prefix}-roads.geojson"
-            roads.write_text(json.dumps(display["roads"]), encoding="utf-8")
-            roads.with_suffix(".geojson.state").write_text(
-                json.dumps({"bbox": display["road_extent"]})
-            )
-            for kind, layer in display["landmarks"].items():
-                (cache / f"{prefix}-{kind}-landmarks.json").write_text(
-                    json.dumps(layer), encoding="utf-8"
-                )
             with urlopen(base + "/events/berlin.project.json") as response:
                 event = json.load(response)
             event.update(
                 terrain="ldem_16.lbl",
-                stations=[
-                    {
-                        key: site[key]
-                        for key in ("name", "latitude", "longitude", "height")
-                    }
-                    for site in display["stations"]
-                ],
-                active_station=display["active"],
+                stations=project["stations"],
+                elevation_sources=project.get("elevation_sources", {}),
+                active_station=project["active_station"],
             )
             request = Request(
                 base + "/plan?field",
@@ -112,16 +78,19 @@ def main(executable, output=None):
                 headers={"Content-Type": "application/json", "Origin": base},
             )
             with urlopen(request, timeout=600) as response:
-                assert "X-Mooncult-Offline-Roads" not in response.headers
                 sheet = response.read().decode()
+                roads_unavailable = "X-Mooncult-Offline-Roads" in response.headers
             generated = map_data(sheet)
-            assert generated["active"] == display["active"]
-            assert (
-                len(generated["roads"]["features"])
-                == len(display["roads"]["features"])
-                > 0
-            )
-            assert generated["landmarks"] == display["landmarks"]
+            assert generated["active"] == project["active_station"]
+            for site, pin in zip(event["stations"], generated["stations"], strict=True):
+                assert all(
+                    site[k] == pin[k]
+                    for k in ("name", "latitude", "longitude", "height")
+                )
+            if roads_unavailable:
+                assert generated["road_error"]
+            else:
+                assert generated["roads"]["features"]
             if output:
                 Path(output).write_text(sheet, encoding="utf-8")
 
@@ -131,7 +100,7 @@ def main(executable, output=None):
             with urlopen(request, timeout=600) as response:
                 assert response.headers["X-Mooncult-Offline-Roads"] == "unavailable"
                 sheet = response.read().decode()
-                assert f"Station {display['active']} field sheet" in sheet
+                assert f"Station {project['active_station']} field sheet" in sheet
                 assert map_data(sheet)["road_error"]
             if os.name == "posix":
                 app.send_signal(signal.SIGINT)

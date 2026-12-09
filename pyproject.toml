@@ -36,4 +36,3 @@ mooncult = ["templates/*.html", "static/*.js", "static/*.css", "vendor/leaflet/*
 
 [tool.setuptools.data-files]
 "share/mooncult/events" = ["events/berlin.project.json"]
-"share/mooncult/docs" = ["docs/*_field-sheet.html"]
