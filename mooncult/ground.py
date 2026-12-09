@@ -233,9 +233,15 @@ def global_surface(site, directory):
 
 
 def estimate_station_height(site, rasters, directory, offset):
-    """Look up the mapped surface; replace an aperture height only if provisional."""
-    sample = ground_sample(site, rasters) or global_surface(site, directory)
-    result = dict(site, mapped_surface=sample)
-    if "height" not in site or site.get("height_source") == "reference":
-        result.update(height=sample["height"] + offset, height_source=sample["source"])
-    return result
+    """Set the aperture to the mapped ellipsoidal surface plus the instrument offset."""
+    sample = (
+        ground_sample(site, rasters)
+        or site.get("mapped_surface")
+        or global_surface(site, directory)
+    )
+    return dict(
+        site,
+        mapped_surface=sample,
+        height=sample["height"] + offset,
+        height_source=sample["source"],
+    )

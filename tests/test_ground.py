@@ -73,8 +73,10 @@ class StationHeight(unittest.TestCase):
             self.assertEqual(estimate["mapped_surface"]["height"], 102)
             surveyed = dict(site, height=99, height_source="manual")
             lookup = estimate_station_height(surveyed, [], directory, 1.5)
-            self.assertEqual(lookup["height"], surveyed["height"])
-            self.assertEqual(lookup["height_source"], "manual")
+            self.assertEqual(lookup["height"], 103.5)
+            self.assertEqual(
+                lookup["height_source"], lookup["mapped_surface"]["source"]
+            )
             self.assertEqual(lookup["mapped_surface"]["height"], 102)
             self.assertEqual(lookup["mapped_surface"]["file"], tile)
             local = {

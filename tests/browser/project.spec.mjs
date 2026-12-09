@@ -109,6 +109,9 @@ test("a saved scouting choice reopens and produces a reusable station project", 
   const aperture = stations.getByLabel(/Aperture height/);
   const longitude = stations.getByLabel(/longitude in degrees/i);
   const initialLongitude = await longitude.inputValue();
+  await aperture.fill("84.4");
+  await aperture.press("Enter");
+  await expect(page.locator("#sites-table")).not.toHaveAttribute("inert", "", { timeout: 45_000 });
   const pin = page.locator("#map .station-pin").first();
   await pin.scrollIntoViewIfNeeded();
   const bounds = await pin.boundingBox();
@@ -125,6 +128,7 @@ test("a saved scouting choice reopens and produces a reusable station project", 
     const before = await longitude.inputValue();
     await panel.click({position:{x:box.width / 2, y:box.height / 4}});
     await expect(longitude).not.toHaveValue(before, { timeout:45_000 });
+    await expect(aperture).toHaveValue("84.4");
   }
   await expect(page.getByText(/· Unsaved changes$/)).toBeVisible();
   const leave = page.waitForEvent("dialog").then(async dialog => {
@@ -133,9 +137,6 @@ test("a saved scouting choice reopens and produces a reusable station project", 
   });
   await Promise.all([leave, page.getByRole("link", {name:"Events", exact:true}).click()]);
   await expect(stations).toHaveCount(1);
-  await aperture.fill("84.4");
-  await aperture.press("Enter");
-  await expect(page.locator("#sites-table")).not.toHaveAttribute("inert", "", { timeout: 45_000 });
   await expect(aperture).toHaveValue("84.4");
   const savedCoordinates = await coordinates.evaluateAll(inputs => inputs.map(input => input.value));
   await saveAndOpen();

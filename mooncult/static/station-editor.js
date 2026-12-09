@@ -193,8 +193,9 @@ async function moveStation(site, latitude, longitude) {
   const next = plan();
   const moved = next.stations.find((s) => s.name === site.name);
   Object.assign(moved, { latitude, longitude });
-  delete moved.height;
-  delete moved.height_source;
+  // Keep the aperture's original credit when dropping the old terrain sample.
+  moved.height_source =
+    next.elevation_sources?.[moved.height_source] ?? moved.height_source;
   delete moved.mapped_surface;
   const updated = await submitPlan({ ...next, active_station: site.name });
   if (updated)
@@ -253,19 +254,7 @@ function coordinateCells(row, site) {
 function fillCells(row, site) {
   coordinateCells(row, site);
   const surface = row.insertCell();
-  if (site.mapped_surface) {
-    showTerrainHeight(surface, site.mapped_surface);
-  } else {
-    const lookup = document.createElement("button");
-    lookup.textContent = "Look up";
-    lookup.setAttribute(
-      "aria-label",
-      "Look up terrain height for station " + site.name,
-    );
-    lookup.onclick = () =>
-      submitPlan({ ...plan(), active_station: site.name }, true, "?height");
-    surface.append(lookup);
-  }
+  showTerrainHeight(surface, site.mapped_surface);
   const aperture = row.insertCell();
   const input = document.createElement("input");
   input.type = "number";
@@ -293,6 +282,13 @@ function fillCells(row, site) {
     submitPlan(next);
   };
   aperture.append(input, apertureBasis(site));
+  const lookup = document.createElement("button");
+  lookup.textContent = "Look up";
+  lookup.title = "Set aperture to terrain height plus instrument offset";
+  lookup.setAttribute("aria-label", lookup.title + " for station " + site.name);
+  lookup.onclick = () =>
+    submitPlan({ ...plan(), active_station: site.name }, true, "?height");
+  aperture.append(" ", lookup);
   const sheet = document.createElement("button");
   sheet.textContent = "Download";
   sheet.setAttribute(
