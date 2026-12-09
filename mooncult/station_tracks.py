@@ -4,7 +4,7 @@ import numpy as np
 from matplotlib.markers import TICKUP
 from matplotlib.transforms import Bbox, ScaledTranslation
 
-from .figures import height_axis, station_colours
+from .figures import CUT_WIDTH, SKYLINE_WIDTH, height_axis, station_colours
 
 
 def contact_times(site):
@@ -83,7 +83,7 @@ def draw_station_limb(ax, campaign, clock, *, inspect, counts=None):
     terrain_bounds = Bbox.null()
     if clock is None:
         angle, edge = synoptic_skyline(campaign)
-        ax.plot(angle, edge, color="0.22", linewidth=0.75)
+        ax.plot(angle, edge, color="0.22", linewidth=SKYLINE_WIDTH)
         terrain_bounds = ax.dataLim.frozen()
     scan = np.asarray(campaign["axis_angle_track"])
     sphere = campaign["sphere_height_km"]
@@ -99,7 +99,7 @@ def draw_station_limb(ax, campaign, clock, *, inspect, counts=None):
         colour = colours[site["name"]]
         selected = site["name"] == campaign["active_station"]
         if clock is None:
-            ax.plot(x, height, linewidth=0.65, color=colour)
+            ax.plot(x, height, linewidth=CUT_WIDTH, color=colour)
         else:
             if (
                 not selected
@@ -112,12 +112,12 @@ def draw_station_limb(ax, campaign, clock, *, inspect, counts=None):
                     counts.axhline(
                         end + sphere[-1],
                         linestyle="--",
-                        linewidth=0.65,
+                        linewidth=CUT_WIDTH,
                         color=colour,
                     )
             height = height + np.interp(x, scan[:, 0], sphere)
             if not selected:
-                ax.plot(x, height, "--", linewidth=0.65, color=colour)
+                ax.plot(x, height, "--", linewidth=CUT_WIDTH, color=colour)
         indices = np.searchsorted(t, contact_times(site))
         terrain_bounds.update_from_data_xy(
             np.column_stack((x[indices], height[indices])), ignore=False

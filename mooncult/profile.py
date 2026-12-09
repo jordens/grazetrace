@@ -15,6 +15,8 @@ from scipy.ndimage import minimum_filter
 
 from .crests import crest_pixels
 from .figures import (
+    CUT_WIDTH,
+    SKYLINE_WIDTH,
     height_axis,
     mark_extremum,
     reading_grid,
@@ -114,7 +116,7 @@ def draw_sunlight(ridge, campaign, trace_time, relief):
             ridge.scatter(
                 time[mask],
                 height[mask],
-                s=34,
+                s=9,
                 color=colour,
                 linewidths=0,
                 zorder=1.8,
@@ -155,11 +157,10 @@ def draw_limb(ridge, counts, campaign, time, *, standalone):
         cmap = None
         if "depth_unit" in field:
             cmap = depth_colormap()
-            # Extend each sample's ink into adjacent empty pixels. Preserve
-            # occupied pixels and use the earthward depth where marks overlap.
+            # Widen sparse marks along time while preserving each height bin.
             ink = minimum_filter(
                 np.where(np.isfinite(pixels), pixels, np.inf),
-                footprint=[[0, 1, 0], [1, 1, 1], [0, 1, 0]],
+                size=(1, 3),
             )
             pixels = np.where(np.isnan(pixels) & np.isfinite(ink), ink, pixels)
             # Symmetric hundreds of km keep the same scale for nearby stations.
@@ -233,15 +234,15 @@ def draw_limb(ridge, counts, campaign, time, *, standalone):
             LineCollection(
                 segments,
                 colors=colours[np.r_[0, changes]] / 255,
-                linewidths=0.75,
+                linewidths=SKYLINE_WIDTH,
                 gid="occulting-limb",
             )
         )
     else:
-        ridge.plot(trace_time, relief, color="#202b30", linewidth=0.75)
+        ridge.plot(trace_time, relief, color="#202b30", linewidth=SKYLINE_WIDTH)
     ray_colour = station_colours(campaign).get(campaign.get("active_station"), "0.25")
-    ridge.axhline(0, color=ray_colour, linewidth=0.65, zorder=4)
-    counts.axhline(0, color=ray_colour, linewidth=0.65)
+    ridge.axhline(0, color=ray_colour, linewidth=CUT_WIDTH, zorder=4)
+    counts.axhline(0, color=ray_colour, linewidth=CUT_WIDTH)
     ridge.set_ylim(bottom=low, top=high)
     height_axis(ridge, campaign.get("height_arcsec_per_km"), above="stellar ray")
     scan = np.asarray(campaign.get("axis_angle_track", [])).reshape(-1, 2)

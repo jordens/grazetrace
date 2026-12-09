@@ -5,7 +5,7 @@ from astropy import units as u
 from astropy.time import Time
 from matplotlib.lines import Line2D
 
-from .figures import report_figure
+from .figures import CUT_WIDTH, SKYLINE_WIDTH, report_figure
 from .geometry import REFERENCE_KM, location, shadow_track
 from .shadow import axis_angle, depth_meridians
 
@@ -67,13 +67,16 @@ def comparison_figure(profiles, *, standalone=True):
         records = profile["records"]
         shared_site = len(records) > 1
         (curve,) = limb.plot(
-            angle, edge, linewidth=1, label=profile["site"] if shared_site else None
+            angle,
+            edge,
+            linewidth=SKYLINE_WIDTH,
+            label=profile["site"] if shared_site else None,
         )
         colour = curve.get_color()
         ray = profile.get("ray_m")
         if ray is not None:
             ray = np.asarray(ray)
-            limb.plot(angle, ray, "--", linewidth=1.2, color=colour)
+            limb.plot(angle, ray, "--", linewidth=CUT_WIDTH, color=colour)
         for record in records:
             label = record["observer"]
             if record.get("method"):
@@ -105,10 +108,17 @@ def comparison_figure(profiles, *, standalone=True):
                     fillstyle="none",
                     color=marker_colour,
                 )
-    styles = [Line2D([], [], color="0.3", label="DEM limb")]
+    styles = [Line2D([], [], color="0.3", linewidth=SKYLINE_WIDTH, label="DEM limb")]
     if any("ray_m" in profile for profile in profiles):
         styles.append(
-            Line2D([], [], color="0.3", linestyle="--", label="Stellar track")
+            Line2D(
+                [],
+                [],
+                color="0.3",
+                linewidth=CUT_WIDTH,
+                linestyle="--",
+                label="Stellar track",
+            )
         )
     for marker, label in (("v", "Observed D"), ("^", "Observed R")):
         styles.append(

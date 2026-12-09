@@ -7,6 +7,9 @@ from matplotlib import colormaps
 from matplotlib.figure import Figure
 from matplotlib.ticker import AutoMinorLocator
 
+SKYLINE_WIDTH = 0.55
+CUT_WIDTH = 0.9
+
 
 def station_labels(stations):
     """Keep existing array letters and assign unused labels to named instruments."""
