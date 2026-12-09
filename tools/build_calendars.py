@@ -12,12 +12,16 @@ from mooncult.survey import main as search
 
 def build(directory):
     year = 2027
-    faintest = 6.5
+    faintest = 7.0
     (directory / str(year)).mkdir(parents=True, exist_ok=True)
     links = []
     for region, bounds in (
         ("Europe", (-12, 35, 45, 72)),
         ("North America", (-170, 15, -50, 75)),
+        ("Australia", (112, -44, 154, -10)),
+        ("New Zealand", (165, -48, 179, -34)),
+        ("Japan", (122, 24, 146, 46)),
+        ("Southern Africa", (11, -36, 41, -15)),
     ):
         west, south, east, north = bounds
         path = f"{year}/{region.lower().replace(' ', '-')}.html"
@@ -48,7 +52,7 @@ def build(directory):
 <main><h1>Lunar graze calendars</h1>
 <h2>{year}</h2><p>Stars through magnitude {faintest}. Choose a map, then click near an observing site to find grazing occultations within 100 km.</p>
 <ul>{"".join(links)}</ul>
-<p>Dates and times are UTC. Bounds are in degrees north and east; negative longitudes are west.</p>
+<p>Dates and times are UTC. Negative latitudes are south and negative longitudes are west.</p>
 <small>Generated {today} UTC. Bundled Earth-orientation data through {coverage}.</small></main></html>
 """,
         encoding="utf-8",

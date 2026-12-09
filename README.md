@@ -4,7 +4,7 @@ During a lunar graze, a star skims the Moon’s apparent edge (the limb). Lunar 
 
 ## Find a graze
 
-Browse the [2027 lunar graze calendars for Europe and North America](https://jordens.github.io/grazetrace/calendars/). To generate a calendar for another region or interval, run:
+Browse the [2027 regional lunar graze calendars](https://jordens.github.io/grazetrace/calendars/). You can also generate a calendar for your own region and interval.
 
 ```sh
 mooncult search --year 2027 --bbox=-12,35,45,72 --output europe-2027.html
