@@ -39,7 +39,7 @@
             {{ group.title }} · {{ group.date }}
             · <a href="{{ group.scout_url }}">Scout</a>
             {% for label, url in group.plans %}
-              · <a href="{{ url }}"{% if example_project %} data-edit-example{% endif %}>{{ "Edit stations" if example_project else label }}</a>
+              · <a href="{{ url }}"{% if example_project %} data-edit-example{% endif %}>{{ "Explore stations" if example_project else label }}</a>
             {% endfor %}
             {% if example_project %}
               · <a href="/{{ example_project }}" download>Project JSON</a>

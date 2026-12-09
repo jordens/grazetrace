@@ -7,8 +7,10 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 from types import SimpleNamespace
 from unittest.mock import patch
+from urllib.error import URLError
 
 from grazetrace.projects import DesktopProjects
+from grazetrace.session import PlanningSession
 from grazetrace.templating import render_page
 from grazetrace.web import create_app
 
@@ -28,6 +30,23 @@ class StationMap(unittest.TestCase):
 
 
 class DesktopRequests(unittest.TestCase):
+    def test_first_download_can_be_retried_from_scout(self):
+        with TemporaryDirectory() as directory, PlanningSession(directory) as session:
+            client = create_app(session, [], None, None, ROOT).test_client()
+            with patch("grazetrace.fetch.urlopen", side_effect=URLError("offline")):
+                response = client.get("/berlin.project?scout")
+            self.assertEqual(response.status_code, 502)
+            self.assertIn("de440s.bsp", response.get_data(as_text=True))
+            self.assertIn(
+                'href="/berlin.project?scout"', response.get_data(as_text=True)
+            )
+            # Opening the example uses today's astronomy; downloading it preserves the issued plan.
+            with patch.object(session, "track_preview", return_value=[]) as preview:
+                self.assertEqual(client.get("/berlin.project?scout").status_code, 200)
+            self.assertNotIn("astronomy_sha256", preview.call_args.args[0])
+            with client.get("/berlin.project.json") as issued:
+                self.assertIn("astronomy_sha256", issued.json)
+
     def test_stellar_copy_uses_chosen_counterpart_and_keeps_array(self):
         project = {
             "title": "Target",
@@ -125,7 +144,9 @@ class DesktopRequests(unittest.TestCase):
         )
         self.assertEqual(malformed.status_code, 400)
         with (
-            patch("grazetrace.web.render_page", side_effect=KeyError("renderer defect")),
+            patch(
+                "grazetrace.web.render_page", side_effect=KeyError("renderer defect")
+            ),
             self.assertLogs(app.logger, "ERROR") as errors,
         ):
             broken = client.get("/new", base_url=LOCAL)

@@ -30,7 +30,7 @@ function projectStatus(edited) {
 }
 projectStatus(storageMeta?.hasAttribute("data-edited"));
 document.addEventListener("input", (e) => {
-  if (e.target.closest("form, #sites-table")) projectStatus(true);
+  if (e.target.closest("form")) projectStatus(true);
 });
 document.addEventListener("formdata", (e) => {
   if (!e.target.elements.plan || e.target.target === "_blank") return;

@@ -22,11 +22,7 @@ The first search caches the DE440s ephemeris and a fixed edition of the XZ80Q zo
 
 Preview the [station B field sheet](https://jordens.github.io/grazetrace/) for the Berlin graze on 30 December 2026. The preview uses the coarse global lunar terrain. Open the [Berlin station project](events/berlin.project.json) to explore all six instrument sites.
 
-**To organise an array on Windows**, run the [Windows x64 installer](https://github.com/jordens/grazetrace/releases/latest/download/Grazetrace-windows-x64.exe), then open Grazetrace from Start. Before the first release, the installer and Linux wheel are available as temporary downloads from successful [manual package builds](https://github.com/jordens/grazetrace/actions/workflows/test.yml?query=event%3Aworkflow_dispatch).
-
-**On Linux**, install the [wheel](https://github.com/jordens/grazetrace/releases/latest) with `pipx install ./grazetrace-0.1.0-py3-none-any.whl` from the download directory, using the downloaded version. Start or reopen the planner from any directory with `grazetrace --open`. This requires pipx and Python 3.11 or later.
-
-To run from a source checkout instead, use PowerShell on Windows:
+**From a checkout** (Python 3.11 or later), use PowerShell on Windows:
 
 ```powershell
 py -3 -m venv .venv
@@ -42,7 +38,9 @@ python3 -m venv .venv
 .venv/bin/grazetrace --open
 ```
 
-The planner opens in your browser. Try the Berlin example or choose **Open event or project…**. The console shows the address if you close the tab. Press Ctrl+C in the console to quit.
+**From a packaged build**, run the Windows x64 installer and open Grazetrace from Start. On Linux, run `pipx install ./grazetrace-0.1.0-py3-none-any.whl` with the downloaded filename, then `grazetrace --open`. [Manual build artifacts](https://github.com/jordens/grazetrace/actions/workflows/test.yml?query=event%3Aworkflow_dispatch) · [Releases](https://github.com/jordens/grazetrace/releases)
+
+The planner opens in your browser. **Explore stations** calculates the Berlin example with the installed astronomy. **Project JSON** downloads the issued forecast. To resume your own work, choose **Open event or project…**. The console shows the address if you close the tab. Press Ctrl+C in the console to quit.
 
 1. **Scout.** Select a stretch of the graze limit and choose **Plan here** to prepare the best available lunar terrain. **Global · quick preview** is faster and can miss brief reappearances.
 2. **Place instruments.** Drag a pin, edit its coordinates, or click a height on the limb plot to move the selected station across track. Along-track guides help find accessible sites. **Add station on map** lets you compare an alternative on the same timeline. **Place array on map** replaces the layout.

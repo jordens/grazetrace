@@ -18,6 +18,10 @@ const removeStation = document.querySelector("#remove-station");
 const place = document.querySelector("#place-array");
 const size = document.querySelector("#replacement-size");
 let placement;
+let pendingMove;
+window.addEventListener("beforeunload", (event) => {
+  if (pendingMove) event.preventDefault();
+});
 function chooseMode(button) {
   placement = button;
   size.hidden = button !== place;
@@ -34,7 +38,7 @@ function chooseMode(button) {
 }
 document.addEventListener("click", async (e) => {
   const panel = e.target.closest("#place-limb, #place-counts");
-  if (!panel || !guide?.click || editor.inert) return;
+  if (!panel || !guide?.click || editor.inert || pendingMove) return;
   const project = plan();
   const station = project.stations.find(
     (site) => site.name === project.active_station,
@@ -210,6 +214,24 @@ function coordinateCells(row, site) {
   const move = document.createElement("button");
   move.textContent = "Move";
   move.hidden = true;
+  const cancel = document.createElement("button");
+  cancel.type = "reset";
+  cancel.textContent = "Cancel";
+  cancel.hidden = true;
+  function editingPosition(editing) {
+    pendingMove = editing;
+    move.hidden = cancel.hidden = !editing;
+    for (const id of ["map", "track-tools", "plan-exports"])
+      document.getElementById(id).inert = editing;
+    for (const cell of editor.querySelectorAll("tbody td")) {
+      cell.inert =
+        editing && ![...form.elements].some((el) => cell.contains(el));
+    }
+    editStatus.textContent = editing
+      ? "Move or cancel station " + site.name + " before saving."
+      : "";
+  }
+  form.onreset = () => editingPosition(false);
   for (const [name, limit] of [
     ["latitude", 90],
     ["longitude", 180],
@@ -230,16 +252,21 @@ function coordinateCells(row, site) {
     );
     input.setAttribute("form", form.id);
     input.oninput = () => {
-      move.hidden = [...form.elements].every(
-        (el) => el.type !== "number" || el.value === el.defaultValue,
+      editingPosition(
+        [...form.elements].some(
+          (el) =>
+            el.type === "number" &&
+            (el.validity.badInput || el.value !== el.defaultValue),
+        ),
       );
     };
     cell.append(input);
     if (name === "longitude") cell.append(form);
   }
-  form.append(move);
+  form.append(move, cancel);
   form.onsubmit = (e) => {
     e.preventDefault();
+    editingPosition(false);
     const coordinate = (input) =>
       input.value === input.defaultValue
         ? site[input.name]

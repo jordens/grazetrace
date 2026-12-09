@@ -24,7 +24,7 @@ from flask import (
 
 from .campaign import editable_project, load_campaign
 from .catalogue import dr4_counterparts, gaia_star
-from .fetch import KERNELS, AstronomyChanged
+from .fetch import KERNELS, AstronomyChanged, DownloadError
 from .ground import instrument_offset
 from .occult import annual_paths, read_path
 from .preparation import STRETCH_SECONDS
@@ -69,6 +69,10 @@ class Workbench:
                 raise ValueError("campaign filenames must have distinct stems")
             document = load_campaign(path)
             event = editable_project(document)
+            if self.show_example:
+                # The working example uses the installed astronomy. Its download is the issued file.
+                event.pop("astronomy_sha256", None)
+                event.pop("iers_data_version", None)
             binding = None
             if desktop and sources:
                 binding = desktop.source(path.resolve())
@@ -149,6 +153,7 @@ def create_app(session, sources, desktop, dialogs, root):
     app.register_error_handler(400, request_error)
     app.register_error_handler(502, request_error)
     app.register_error_handler(AstronomyChanged, astronomy_changed)
+    app.register_error_handler(DownloadError, download_failed)
     app.register_error_handler(ProjectChanged, project_conflict)
     return app
 
@@ -189,6 +194,23 @@ def project_input(errors=PROJECT_ERRORS):
 
 def project_conflict(error):
     return Response(str(error), 409, mimetype="text/plain")
+
+
+def download_failed(error):
+    if request.is_json:
+        return Response(str(error), 502, mimetype="text/plain")
+    return page(
+        "download-failed.html",
+        reason=str(error),
+        event=g.get("event"),
+        retry_url=request.full_path if request.method == "GET" else None,
+        action="/plan?selected"
+        if "selected" in request.args
+        else "/plan?scout"
+        if "scout" in request.args
+        else "/plan",
+        model=request.form.get("model"),
+    ), 502
 
 
 def astronomy_changed(error):

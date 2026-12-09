@@ -44,6 +44,10 @@ class AstronomyChanged(ValueError):
     """The saved astronomy differs and the installed kernels match the reference."""
 
 
+class DownloadError(OSError):
+    """A required reference file could not be downloaded to the cache."""
+
+
 def verify_astronomy(event, checksums):
     saved = event.get("astronomy_sha256")
     if saved == checksums:
@@ -107,7 +111,7 @@ def fetch(directory, names=None, *, files=FILES):
                 with urlopen(url, timeout=90) as source, temporary.open("wb") as output:
                     shutil.copyfileobj(source, output)
             except (OSError, HTTPException) as error:
-                raise OSError(
+                raise DownloadError(
                     f"Could not prepare {target.name} from {url}: {error}"
                 ) from error
             if digest(temporary) != expected:

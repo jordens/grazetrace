@@ -27,13 +27,18 @@ def main(executable, output=None):
     base = "http://127.0.0.1:18766"
     executable = str(Path(executable).resolve())
     with TemporaryDirectory() as directory:
-        subprocess.run(
-            [executable, "--overture", "download", "--help"],
-            cwd=directory,
-            check=True,
-            timeout=30,
-            stdout=subprocess.DEVNULL,
+        worker = (
+            [executable, "--overture"]
+            if Path(executable).suffix.lower() == ".exe"
+            else [sys.executable, "-m", "overturemaps"]
         )
+        help_text = subprocess.check_output(
+            [*worker, "download", "--help"],
+            cwd=directory,
+            timeout=30,
+            text=True,
+        )
+        assert "--bbox" in help_text
         command = [
             executable,
             "--port",

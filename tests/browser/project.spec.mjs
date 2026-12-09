@@ -109,6 +109,16 @@ test("a saved scouting choice reopens and produces a reusable station project", 
   const aperture = stations.getByLabel(/Aperture height/);
   const longitude = stations.getByLabel(/longitude in degrees/i);
   const initialLongitude = await longitude.inputValue();
+  const editedLongitude = (Number(initialLongitude) + 0.0001).toFixed(5);
+  await longitude.fill(editedLongitude);
+  await expect(page.locator("#plan-exports")).toHaveJSProperty("inert", true);
+  await stations.getByRole("button", { name: "Cancel" }).click();
+  await expect(longitude).toHaveValue(initialLongitude);
+  await longitude.fill(editedLongitude);
+  await stations.getByRole("button", { name: "Move" }).click();
+  await expect(page.locator("#sites-table")).not.toHaveAttribute("inert", "", {timeout:45_000});
+  await saveAndOpen();
+  await expect(longitude).toHaveValue(editedLongitude, {timeout:45_000});
   await aperture.fill("84.4");
   await aperture.press("Enter");
   await expect(page.locator("#sites-table")).not.toHaveAttribute("inert", "", { timeout: 45_000 });
@@ -121,7 +131,7 @@ test("a saved scouting choice reopens and produces a reusable station project", 
   await page.mouse.down();
   await page.mouse.move(x + 24, y, { steps: 4 });
   await page.mouse.up();
-  await expect(longitude).not.toHaveValue(initialLongitude, { timeout: 45_000 });
+  await expect(longitude).not.toHaveValue(editedLongitude, { timeout: 45_000 });
   for (const id of ["place-limb", "place-counts"]) {
     const panel = page.locator(`#${id} path`);
     const box = await panel.boundingBox();
