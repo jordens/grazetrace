@@ -242,7 +242,7 @@ def profile_caption(campaign):
             + caption
         )
         if campaign.get("station_limb_tracks"):
-            caption += " Dashed cuts compare ray heights at matching lunar axis angles on the selected station’s clock. Labels give each station’s own contact count."
+            caption += " Dashed cuts compare ray heights at matching lunar axis angles on the selected station’s clock. The count panel carries over their starting heights. Labels give each station’s own contact count."
         if "sphere_height_km" in campaign:
             caption += " The dashed curve marks the lunar reference sphere."
     if any(any(site.get("clipped", [])) for site in campaign["stations"]):

@@ -3,8 +3,10 @@
 import numpy as np
 from astropy import units as u
 from astropy.time import Time
+from matplotlib.markers import TICKDOWN, TICKUP
+from matplotlib.transforms import ScaledTranslation
 
-from .figures import SELECTED_STATION, report_figure
+from .figures import SELECTED_STATION, angular_height_axis, report_figure
 from .geometry import REFERENCE_KM, location, shadow_track
 from .shadow import axis_angle, depth_meridians
 
@@ -66,7 +68,7 @@ def station_limb_figure(campaign):
     sample_time = np.linspace(time[0], time[-1], relief.size)
     sphere = np.asarray(campaign["sphere_height_km"])
     edge = relief - np.interp(sample_time, time, sphere)
-    ax.plot(np.interp(sample_time, time, angle), edge, color="0.22", linewidth=1)
+    ax.plot(np.interp(sample_time, time, angle), edge, color="0.22", linewidth=0.75)
 
     for site in campaign["stations"]:
         t, a, height = np.asarray(campaign["station_limb_tracks"][site["name"]]).T
@@ -74,38 +76,39 @@ def station_limb_figure(campaign):
         (track,) = ax.plot(
             a,
             height,
-            "--",
-            linewidth=1,
+            linewidth=0.65,
             color=SELECTED_STATION if selected else None,
             label=site["name"],
         )
-        contacts = np.ravel(site["dark"])
-        left, right = site["clipped"]
-        contacts = contacts[int(left) : len(contacts) - int(right)]
-        i = np.searchsorted(t, contacts)
-        track.set_label(f"{site['name']}  ·  {len(contacts)}")
-        for start, end in site["dark"]:
-            interval = (t >= start) & (t <= end)
+        intervals = np.asarray(site["dark"]).reshape(-1, 2)
+        for side, marker, sign in ((0, TICKUP, 1), (1, TICKDOWN, -1)):
+            contacts = intervals[:, side]
+            if site["clipped"][side]:
+                contacts = contacts[1:] if side == 0 else contacts[:-1]
+            i = np.searchsorted(t, contacts)
+            # Keep the contact angle exact. A one-point gap exposes the intersection.
+            shift = ScaledTranslation(0, sign / 72, fig.dpi_scale_trans)
             ax.plot(
-                a[interval], height[interval], color=track.get_color(), linewidth=1.6
+                a[i],
+                height[i],
+                linestyle="none",
+                marker=marker,
+                markersize=3.5,
+                markeredgewidth=0.75,
+                color=track.get_color(),
+                transform=ax.transData + shift,
             )
-        ax.scatter(
-            a[i],
-            height[i],
-            s=15,
-            facecolors=track.get_color() if selected else "none",
-            edgecolors=track.get_color(),
-            linewidths=0.9,
-            zorder=3,
-        )
+    if ax.get_ylim()[0] <= 0 <= ax.get_ylim()[1]:
+        ax.axhline(0, linewidth=0.6, linestyle=":", color="0.5", zorder=0)
+    if scale := campaign.get("height_arcsec_per_km"):
+        angular_height_axis(ax, scale)
     ax.set(
         xlabel="Axis angle east of lunar north (°)",
         ylabel="Projected height above reference sphere (km)",
     )
-    ax.legend(
-        title="Station · contacts",
-        loc="upper left",
-        bbox_to_anchor=(1, 1),
+    fig.legend(
+        loc="outside upper center",
+        ncols=min(8, len(campaign["stations"])),
         frameon=False,
     )
     return fig

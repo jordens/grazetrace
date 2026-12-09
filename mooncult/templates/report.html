@@ -32,9 +32,9 @@
       <div class="chart" role="img" aria-label="Stellar tracks and predicted contacts in lunar limb coordinates">
         {{ synoptic | safe }}
       </div>
-      <figcaption>The grey skyline and filled contacts belong to {{ station }}.
-        Each stellar track is solid during its predicted dark intervals.
-        Open contacts use the corresponding station’s own skyline.</figcaption>
+      <figcaption>The grey skyline belongs to {{ station }}. Ticks above each stellar track mark disappearances,
+        ticks below mark reappearances, calculated with that station’s own skyline.
+        The angular scale uses {{ station }}’s lunar distance.</figcaption>
     </figure>
   </section>
 {% endif %}

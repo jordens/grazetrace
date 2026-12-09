@@ -17,6 +17,7 @@ from .crests import crest_pixels
 from .figures import (
     OTHER_STATION,
     SELECTED_STATION,
+    angular_height_axis,
     mark_extremum,
     reading_grid,
     report_figure,
@@ -100,7 +101,7 @@ def draw_sunlight(ridge, campaign, time, trace_time, relief):
         ridge.legend(handles=keys, loc="best", framealpha=0.9)
 
 
-def draw_station_cuts(ridge, campaign, scan):
+def draw_station_cuts(ridge, counts, campaign, scan):
     """Compare station impact radii at common limb angles on the selected clock."""
     heights = -np.asarray(campaign["sphere_height_km"])
     low, high = ridge.get_ylim()
@@ -120,6 +121,15 @@ def draw_station_cuts(ridge, campaign, scan):
                 - heights
             )
             ridge.plot(scan[:, 0], cut, "--", linewidth=0.65, color=OTHER_STATION)
+            shared = np.flatnonzero(np.isfinite(cut))
+            if shared.size:
+                counts.axhline(
+                    cut[shared[0]],
+                    linestyle="--",
+                    linewidth=0.65,
+                    color=OTHER_STATION,
+                    zorder=1,
+                )
         visible = np.flatnonzero((cut >= low) & (cut <= high))
         if visible.size:
             i = visible[-1]
@@ -134,7 +144,7 @@ def draw_station_cuts(ridge, campaign, scan):
             )
 
 
-def draw_limb(ridge, timeline_axis, campaign, time):
+def draw_limb(ridge, counts, timeline_axis, campaign, time):
     relief = np.asarray(campaign["relief"]) / 1000
     trace_time = np.linspace(time[0], time[-1], relief.size)
     floor = np.min(campaign.get("side_relief", campaign["relief"])) / 1000
@@ -246,10 +256,7 @@ def draw_limb(ridge, timeline_axis, campaign, time):
     ridge.set_ylim(bottom=low, top=high)
     ridge.set_ylabel("Projected height above stellar ray (km)")
     if scale := campaign.get("height_arcsec_per_km"):
-        right = ridge.secondary_yaxis(
-            "right", functions=(lambda km: km * scale, lambda angle: angle / scale)
-        )
-        right.set_ylabel("Approx. angular height (arcsec)")
+        angular_height_axis(ridge, scale)
     scan = np.asarray(campaign.get("axis_angle_track", [])).reshape(-1, 2)
     if len(scan) > 1 and (
         np.all(np.diff(scan[:, 1]) > 0) or np.all(np.diff(scan[:, 1]) < 0)
@@ -264,7 +271,7 @@ def draw_limb(ridge, timeline_axis, campaign, time):
         )
         upper.set_xlabel("Axis angle east of lunar north (°)")
         if campaign.get("station_limb_tracks"):
-            draw_station_cuts(ridge, campaign, scan)
+            draw_station_cuts(ridge, counts, campaign, scan)
         for value, tick in zip(ticks, upper.xaxis.get_major_ticks()):
             if value == 0:
                 tick.label2.set_weight("bold")
@@ -376,13 +383,14 @@ def profile_figure(campaign, *, timeline=False, placement_only=False, standalone
             rows = len(sites) + sum(len(site["records"]) for site in observations)
             timeline_height = max(0.7, 0.21 * rows)
             figure.set_figheight(4.5 + timeline_height)
+            figure.get_layout_engine().set(h_pad=0.015, w_pad=0.015, hspace=0, wspace=0)
             grid = figure.add_gridspec(
                 2, 2, width_ratios=(1.15, 8), height_ratios=(3.3, timeline_height)
             )
             ridge = figure.add_subplot(grid[0, 1])
             ax = figure.add_subplot(grid[1, 1], sharex=ridge)
             counts = figure.add_subplot(grid[0, 0], sharey=ridge)
-            draw_limb(ridge, ax, campaign, time)
+            draw_limb(ridge, counts, ax, campaign, time)
             bands = crossing_bands(np.asarray(campaign["relief"]) / 1000)
             if bands:
                 counts.stairs(
@@ -397,6 +405,8 @@ def profile_figure(campaign, *, timeline=False, placement_only=False, standalone
             counts.set_xlim(left=0)
             counts.xaxis.set_major_locator(MaxNLocator(nbins=3, integer=True))
             counts.set(xlabel="Contacts", ylabel=ridge.get_ylabel())
+            counts.xaxis.tick_top()
+            counts.xaxis.set_label_position("top")
             ridge.set_ylabel("")
             ridge.tick_params(labelleft=False, labelbottom=False)
             counts.spines[["top", "right"]].set_visible(False)
@@ -409,6 +419,8 @@ def profile_figure(campaign, *, timeline=False, placement_only=False, standalone
             time,
             reference,
         )
+        if ridge is not None:
+            ax.set_ylabel("")
         ax.set_xlabel(time_label)
         return figure
 
