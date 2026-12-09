@@ -5,21 +5,6 @@ from itertools import pairwise
 import numpy as np
 
 
-def placement_limits(profile, *, origin=0):
-    """Nearest signed levels where an interior pair or window-edge contact changes."""
-    heights = np.asarray(profile)
-    # A horizontal run represents one level. Opposing turns at the same
-    # level can exchange contact pairs while preserving total count.
-    heights = heights[np.r_[True, np.diff(heights) != 0]]
-    slopes = np.sign(np.diff(heights))
-    turns = heights[1:-1][slopes[1:] != slopes[:-1]]
-    limits = {h: "window edge" for h in (heights[0], heights[-1])}
-    limits.update((h, "pair boundary") for h in turns)
-    below = max((h for h in limits if h <= origin), default=None)
-    above = min((h for h in limits if h >= origin), default=None)
-    return [(h, limits[h]) for h in dict.fromkeys((below, above)) if h is not None]
-
-
 def crossing_bands(profile):
     """Runs of constant crossing count. Boundaries may have a tangent contact."""
     levels, index = np.unique(profile, return_inverse=True)

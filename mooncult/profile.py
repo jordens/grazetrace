@@ -15,12 +15,11 @@ from scipy.ndimage import minimum_filter
 
 from .crests import crest_pixels
 from .figures import (
-    OTHER_STATION,
-    SELECTED_STATION,
     angular_height_axis,
     mark_extremum,
     reading_grid,
     report_figure,
+    station_colours,
 )
 from .geometry import location
 from .transect import crossing_bands
@@ -104,6 +103,7 @@ def draw_sunlight(ridge, campaign, time, trace_time, relief):
 def draw_station_cuts(ridge, counts, campaign, scan):
     """Compare station impact radii at common limb angles on the selected clock."""
     heights = -np.asarray(campaign["sphere_height_km"])
+    colours = station_colours(campaign)
     low, high = ridge.get_ylim()
     for site in campaign["stations"]:
         name = site["name"]
@@ -120,14 +120,14 @@ def draw_station_cuts(ridge, counts, campaign, scan):
                 np.interp(scan[:, 1], angles, ray_height, left=np.nan, right=np.nan)
                 - heights
             )
-            ridge.plot(scan[:, 0], cut, "--", linewidth=0.65, color=OTHER_STATION)
+            ridge.plot(scan[:, 0], cut, "--", linewidth=0.65, color=colours[name])
             shared = np.flatnonzero(np.isfinite(cut))
             if shared.size:
                 counts.axhline(
                     cut[shared[0]],
                     linestyle="--",
                     linewidth=0.65,
-                    color=OTHER_STATION,
+                    color=colours[name],
                     zorder=1,
                 )
         visible = np.flatnonzero((cut >= low) & (cut <= high))
@@ -155,8 +155,8 @@ def draw_limb(ridge, counts, timeline_axis, campaign, time):
             np.linspace(time[0], time[-1], len(sphere)),
             sphere,
             color="#495760",
-            linestyle=(0, (5, 3)),
-            linewidth=0.85,
+            linestyle=":",
+            linewidth=0.65,
             zorder=1.8,
             gid="reference-sphere",
         )
@@ -212,13 +212,19 @@ def draw_limb(ridge, counts, timeline_axis, campaign, time):
             gid="terrain-crests",
         )
         if "depth_unit" in field:
-            ridge.figure.colorbar(
+            key = ridge.figure.colorbar(
                 image,
-                ax=[ridge, timeline_axis],
-                shrink=0.75,
-                pad=0.02,
-                label="Ray depth (km, + starward)",
+                ax=[ridge, counts, timeline_axis],
+                location="bottom",
+                shrink=0.33,
+                aspect=55,
+                pad=0.022,
+                ticks=[-limit, 0, limit],
             )
+            key.set_ticklabels(
+                [f"{limit:g} km earthward", "0", f"{limit:g} km starward"]
+            )
+            key.ax.tick_params(length=2, labelsize=8, pad=2)
     if depth.size and field and "depth_unit" in field:
         # One colour per attained sample. Switch colours halfway between
         # times; interpolating depth would invent terrain between ridges.
@@ -235,12 +241,12 @@ def draw_limb(ridge, counts, timeline_axis, campaign, time):
             LineCollection(
                 segments,
                 colors=colours[np.r_[0, changes]] / 255,
-                linewidths=1.0,
+                linewidths=0.75,
                 gid="occulting-limb",
             )
         )
     else:
-        ridge.plot(trace_time, relief, color="#202b30", linewidth=1.0)
+        ridge.plot(trace_time, relief, color="#202b30", linewidth=0.75)
     cut = campaign.get("stellar_cut")
     if cut:
         sigma = np.asarray(cut["sigma_m"]) / 1000
@@ -252,7 +258,9 @@ def draw_limb(ridge, counts, timeline_axis, campaign, time):
             alpha=0.35,
             zorder=3,
         )
-    ridge.axhline(0, color=SELECTED_STATION, linewidth=0.65, zorder=4)
+    ray_colour = station_colours(campaign).get(campaign.get("active_station"), "0.25")
+    ridge.axhline(0, color=ray_colour, linewidth=0.65, zorder=4)
+    counts.axhline(0, color=ray_colour, linewidth=0.65)
     ridge.set_ylim(bottom=low, top=high)
     ridge.set_ylabel("Projected height above stellar ray (km)")
     if scale := campaign.get("height_arcsec_per_km"):
@@ -297,8 +305,10 @@ def draw_limb(ridge, counts, timeline_axis, campaign, time):
 def draw_timeline(ax, ridge, campaign, time, reference):
     bounds = [time[0], time[-1]]
     labels = []
+    colours = station_colours(campaign)
     recordings = campaign.get("inputs", {}).get("event", {}).get("observations", [])
     for site in campaign["stations"]:
+        colour = colours[site["name"]]
         i = len(labels)
         labels.append(site["name"])
         if "window" in site:
@@ -307,13 +317,8 @@ def draw_timeline(ax, ridge, campaign, time, reference):
             ax.hlines(i, start, end, color="#a6b0a7", linewidth=1)
             for clipped, x, marker in zip(site["clipped"], (start, end), ("<", ">")):
                 if clipped:
-                    ax.plot(x, i, marker, color="#214a42")
+                    ax.plot(x, i, marker, color=colour)
         intervals = [(a, b - a) for a, b in site["dark"]]
-        colour = (
-            SELECTED_STATION
-            if site["name"] == campaign.get("active_station")
-            else OTHER_STATION
-        )
         ax.broken_barh(intervals, (i - 0.26, 0.52), facecolors=colour)
         if ridge is not None and site["name"] == campaign.get("active_station"):
             left, right = site.get("clipped", (False, False))
@@ -326,7 +331,7 @@ def draw_timeline(ax, ridge, campaign, time, reference):
                         marker="o",
                         markersize=9,
                         fillstyle="none",
-                        markeredgecolor="#812455",
+                        markeredgecolor=colour,
                         markeredgewidth=1.6,
                         zorder=8,
                         gid=f"inspect-{panel}-{j}",
@@ -362,7 +367,7 @@ def draw_timeline(ax, ridge, campaign, time, reference):
     ax.spines[["top", "right"]].set_visible(False)
 
 
-def profile_figure(campaign, *, timeline=False, placement_only=False, standalone=False):
+def profile_figure(campaign, *, timeline=False, standalone=False):
     time, nominal = np.asarray(campaign["profile"], dtype=float).T
     if len(time) < 2 or not np.all(np.diff(time) > 0) or not np.isfinite(nominal).all():
         raise ValueError("expected finite profile offsets at increasing times")
@@ -373,7 +378,7 @@ def profile_figure(campaign, *, timeline=False, placement_only=False, standalone
     clock = reference.replace(tzinfo=None).isoformat(sep=" ")
     time_label = f"Seconds from {clock} UTC" if standalone else "Time (s)"
     sites = campaign["stations"]
-    figure = report_figure(2.7 if placement_only else 6.3)
+    figure = report_figure(6.3)
     if timeline and all("dark" in site for site in sites):
         ridge = None
         if "relief" in campaign:
@@ -382,10 +387,10 @@ def profile_figure(campaign, *, timeline=False, placement_only=False, standalone
             )
             rows = len(sites) + sum(len(site["records"]) for site in observations)
             timeline_height = max(0.7, 0.21 * rows)
-            figure.set_figheight(4.5 + timeline_height)
+            figure.set_figheight(6.1 + timeline_height)
             figure.get_layout_engine().set(h_pad=0.015, w_pad=0.015, hspace=0, wspace=0)
             grid = figure.add_gridspec(
-                2, 2, width_ratios=(1.15, 8), height_ratios=(3.3, timeline_height)
+                2, 2, width_ratios=(1.15, 8), height_ratios=(4.8, timeline_height)
             )
             ridge = figure.add_subplot(grid[0, 1])
             ax = figure.add_subplot(grid[1, 1], sharex=ridge)
@@ -401,7 +406,6 @@ def profile_figure(campaign, *, timeline=False, placement_only=False, standalone
                     linewidth=0.9,
                     color="0.3",
                 )
-            counts.axhline(0, color=SELECTED_STATION, linewidth=0.65)
             counts.set_xlim(left=0)
             counts.xaxis.set_major_locator(MaxNLocator(nbins=3, integer=True))
             counts.set(xlabel="Contacts", ylabel=ridge.get_ylabel())
@@ -409,7 +413,7 @@ def profile_figure(campaign, *, timeline=False, placement_only=False, standalone
             counts.xaxis.set_label_position("top")
             ridge.set_ylabel("")
             ridge.tick_params(labelleft=False, labelbottom=False)
-            counts.spines[["top", "right"]].set_visible(False)
+            counts.spines[["bottom", "right"]].set_visible(False)
         else:
             ax = figure.subplots()
         draw_timeline(
@@ -438,49 +442,7 @@ def profile_figure(campaign, *, timeline=False, placement_only=False, standalone
         delta = (positive.itrs.cartesian.xyz - zero.itrs.cartesian.xyz).to_value(u.m)
         azimuth = round(np.degrees(np.arctan2(delta @ east, delta @ north))) % 360
         origin = campaign.get("active_station") or "the smooth grazing limit"
-        separator = " " if placement_only else "\n"
-        offset_label = (
-            f"Offset from {origin}{separator}along cross track {azimuth}° (m)"
-        )
-    if placement_only:
-        ax = figure.subplots()
-        if bands:
-            ax.stairs(
-                [n for _, _, n in bands],
-                [bands[0][0], *[hi for _, hi, _ in bands]],
-                color="#647f79",
-            )
-        # Co-located instruments with the same count occupy one point.
-        markers = {}
-        for site in sites:
-            if "dark" in site:
-                count = 2 * len(site["dark"]) - sum(site.get("clipped", (False, False)))
-                markers.setdefault((site["offset"], count), []).append(site["name"])
-        if markers:
-            for point, names in markers.items():
-                active = campaign.get("active_station") in names
-                ax.scatter(
-                    *point,
-                    s=22,
-                    facecolors=SELECTED_STATION if active else "none",
-                    edgecolors=SELECTED_STATION if active else OTHER_STATION,
-                    zorder=3,
-                )
-                ax.annotate(
-                    ", ".join(names),
-                    point,
-                    xytext=(3, 4),
-                    textcoords="offset points",
-                    fontsize=8,
-                )
-        ax.margins(y=0.2)
-        ax.set_ylim(bottom=-0.5)
-        ax.set_xlabel(offset_label)
-        ax.set_ylabel("Contact count")
-        ax.yaxis.set_major_locator(MaxNLocator(integer=True, min_n_ticks=1))
-        reading_grid(ax)
-        ax.spines[["top", "right"]].set_visible(False)
-        return figure
+        offset_label = f"Offset from {origin}\nalong cross track {azimuth}° (m)"
     ax, counts = figure.subplots(1, 2, sharey=True, width_ratios=(8, 1.4))
     ax.spines[["top", "right"]].set_visible(False)
     if bands:

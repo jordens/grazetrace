@@ -6,7 +6,7 @@ from astropy.time import Time
 from matplotlib.markers import TICKDOWN, TICKUP
 from matplotlib.transforms import ScaledTranslation
 
-from .figures import SELECTED_STATION, angular_height_axis, report_figure
+from .figures import angular_height_axis, report_figure, station_colours
 from .geometry import REFERENCE_KM, location, shadow_track
 from .shadow import axis_angle, depth_meridians
 
@@ -70,18 +70,18 @@ def station_limb_figure(campaign):
     edge = relief - np.interp(sample_time, time, sphere)
     ax.plot(np.interp(sample_time, time, angle), edge, color="0.22", linewidth=0.75)
 
+    colours = station_colours(campaign)
     for site in campaign["stations"]:
         t, a, height = np.asarray(campaign["station_limb_tracks"][site["name"]]).T
-        selected = site["name"] == campaign["active_station"]
         (track,) = ax.plot(
             a,
             height,
             linewidth=0.65,
-            color=SELECTED_STATION if selected else None,
+            color=colours[site["name"]],
             label=site["name"],
         )
         intervals = np.asarray(site["dark"]).reshape(-1, 2)
-        for side, marker, sign in ((0, TICKUP, 1), (1, TICKDOWN, -1)):
+        for side, marker, sign in ((0, TICKDOWN, -1), (1, TICKUP, 1)):
             contacts = intervals[:, side]
             if site["clipped"][side]:
                 contacts = contacts[1:] if side == 0 else contacts[:-1]

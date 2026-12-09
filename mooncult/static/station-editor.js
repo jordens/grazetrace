@@ -32,19 +32,29 @@ function chooseMode(button) {
         : "";
 }
 document.addEventListener("click", async (e) => {
-  if (!guide || editor.inert || !e.target.matches("#placement img")) return;
+  const panel = e.target.closest("#place-limb, #place-counts");
+  if (!panel || !guide?.click || editor.inert) return;
   const project = plan();
   const station = project.stations.find(
     (site) => site.name === project.active_station,
   );
   if (!station) return;
-  const box = e.target.getBoundingClientRect();
+  const box = panel.getBoundingClientRect();
   const x = (e.clientX - box.left) / box.width,
     y = 1 - (e.clientY - box.top) / box.height;
-  const [left, bottom, right, top] = guide.bounds;
-  if (x < left || x > right || y < bottom || y > top) return;
-  const [lo, hi] = guide.limits;
-  const offset = lo + ((hi - lo) * (x - left)) / (right - left);
+  const { height_km, zero_m, ground_m_per_km } = guide.click;
+  const height = height_km[0] + y * (height_km[1] - height_km[0]);
+  const index =
+    panel.id === "place-counts"
+      ? 0
+      : Math.max(0, Math.min(1, x)) * (ground_m_per_km.length - 1);
+  const first = Math.floor(index);
+  const scale =
+    ground_m_per_km[first] +
+    (index - first) *
+      (ground_m_per_km[Math.ceil(index)] - ground_m_per_km[first]);
+  const offset = zero_m + height * scale;
+  if (Math.abs(offset - zero_m) < 0.01) return;
   const { offsets, points } = guide;
   const hiIndex = offsets.findIndex((v) => v >= offset);
   if (hiIndex < 0 || offset < offsets[0]) return;

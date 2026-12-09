@@ -10,21 +10,10 @@ from mooncult.shadow import (
     terrain_timing_scale,
 )
 from mooncult.stations import station_grid
-from mooncult.transect import crossing_bands, placement_limits
+from mooncult.transect import crossing_bands
 
 
 class StationTimeline(unittest.TestCase):
-    def test_placement_boundaries_preserve_pair_identity(self):
-        # A maximum and a minimum share +1. One pair replaces another there.
-        self.assertEqual(
-            placement_limits([-9, 1, 1, -3, 5, 1, 7]),
-            [(-3, "pair boundary"), (1, "pair boundary")],
-        )
-        self.assertEqual(
-            placement_limits([-2, 1, 4]), [(-2, "window edge"), (4, "window edge")]
-        )
-        self.assertEqual(placement_limits([2, 0, 0, 2]), [(0, "pair boundary")])
-
     def test_finite_terrain_shift_uses_both_flanks(self):
         time = np.arange(6)
         distance = np.array([3, 1, -1, -1.5, 0, 0.5])

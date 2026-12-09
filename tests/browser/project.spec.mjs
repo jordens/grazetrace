@@ -119,6 +119,13 @@ test("a saved scouting choice reopens and produces a reusable station project", 
   await page.mouse.move(x + 24, y, { steps: 4 });
   await page.mouse.up();
   await expect(longitude).not.toHaveValue(initialLongitude, { timeout: 45_000 });
+  for (const id of ["place-limb", "place-counts"]) {
+    const panel = page.locator(`#${id} path`);
+    const box = await panel.boundingBox();
+    const before = await longitude.inputValue();
+    await panel.click({position:{x:box.width / 2, y:box.height / 4}});
+    await expect(longitude).not.toHaveValue(before, { timeout:45_000 });
+  }
   await expect(page.getByText(/· Unsaved changes$/)).toBeVisible();
   const leave = page.waitForEvent("dialog").then(async dialog => {
     expect(dialog.type()).toBe("beforeunload");

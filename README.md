@@ -31,7 +31,7 @@ python3 -m venv .venv
 The planner opens in your browser. Try the Berlin example or choose **Open event or project…**. The console shows the address if you close the tab. Press Ctrl+C in the console to quit.
 
 1. **Scout.** Select a stretch of the graze limit and choose **Plan here** to prepare the best available lunar terrain. **Global · quick preview** is faster and can miss brief reappearances.
-2. **Place instruments.** Drag a pin, edit its coordinates, or click a cross-track offset. Along-track guides help find accessible sites. **Add station on map** lets you compare an alternative on the same timeline; **Place array on map** replaces the layout.
+2. **Place instruments.** Drag a pin, edit its coordinates, or click a height on the limb plot to move the selected station across track. Along-track guides help find accessible sites. **Add station on map** lets you compare an alternative on the same timeline. **Place array on map** replaces the layout.
 3. **Check the site.** Enter the measured aperture height above the WGS84 ellipsoid when available. **Look up** estimates surface height, which can include trees or roofs. Check the stellar sightline at the site. [Station heights](docs/data-acquisition.md#station-coordinates-and-heights-in-external-views)
 4. **Save and distribute.** On desktop, **Save project** writes one editable file. Choose **Open event or project…** to resume from that file on your next launch. **Download** in a station’s row exports that observer’s field sheet for offline use.
 

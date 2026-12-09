@@ -1,6 +1,5 @@
 """Render a prediction as a live station report or self-contained field sheet."""
 
-import base64
 import io
 from datetime import UTC, datetime
 from pathlib import Path
@@ -26,11 +25,11 @@ from .report_notes import (
 )
 from .roads import read_road_features, road_metadata
 from .templating import render_page
-from .transect import interesting_span, placement_limits
+from .transect import interesting_span
 
 
-def placement_guide(campaign, axis, band):
-    """Map the rendered offset scale to local ellipsoidal ground positions."""
+def placement_guide(campaign, limits, band):
+    """Map campaign cross-track offsets to positions on the selected transect."""
     origin, positive = map(location, campaign["transect"])
     lat, lon = origin.lat.rad, origin.lon.rad
     up = np.array([np.cos(lat) * np.cos(lon), np.cos(lat) * np.sin(lon), np.sin(lat)])
@@ -39,7 +38,7 @@ def placement_guide(campaign, axis, band):
     along = np.cross(up, across)
     frame = campaign.get("offset_reference", {})
     zero = frame.get("local_zero_m", 0)
-    lo, hi = axis.get_xlim()
+    lo, hi = limits
     offsets = np.unique([lo, hi, zero, *band, *np.arange(lo, hi, 1000)])
     if lo <= 0 <= hi:
         offsets = np.union1d(offsets, [0.0])
@@ -59,8 +58,6 @@ def placement_guide(campaign, axis, band):
         "offsets": offsets.tolist(),
         "points": transect,
         "band": list(band),
-        "limits": list(axis.get_xlim()),
-        "bounds": axis.get_position().extents.tolist(),
     }
 
 
@@ -122,56 +119,49 @@ def aladin_chart_url(star):
 def prediction_view(campaign, *, editable=False):
     active_station_name = campaign.get("active_station")
     navigation = []
-    placement_view = None
     guide = None
+    plot = profile_figure(campaign, timeline=True)
     if "transect" in campaign:
         navigation.append(("sites", "Station map"))
-    if (
-        "transect" in campaign
-        and "relief" in campaign
-        and abs(campaign.get("offset_reference", {}).get("offset_scale", 1)) > 1e-12
-    ):
-        plot = profile_figure(campaign, placement_only=True)
-        plot.set_dpi(125)
         offsets = np.asarray(campaign["profile"])[:, 1]
-        width = ""
-        band = ()
-        if np.ptp(offsets) > 0:
-            a, b, count = interesting_span(offsets)
-            band = (a, b)
-            width = f"The bold map segment spans {a:+.0f} to {b:+.0f} m, the widest band with at least {count} predicted contacts."
-        if editable or not active_station_name:
-            limits_note = ""
-            if (active := campaign.get("active_station")) and len(offsets) == len(
-                campaign["relief"]
-            ):
-                limits = placement_limits(
-                    offsets,
-                    origin=campaign.get("offset_reference", {}).get("local_zero_m", 0),
-                )
-                for offset, _ in limits:
-                    plot.axes[0].axvline(
-                        offset, linestyle=":", linewidth=1.1, color="#644858"
-                    )
-                if limits:
-                    labels = ", ".join(
-                        f"{offset:+.2g} m ({kind})"
-                        if abs(offset) < 10
-                        else f"{offset:+.0f} m ({kind})"
-                        for offset, kind in limits
-                    )
-                    limits_note = f" Dotted lines mark the nearest changes for {active}: {labels}."
-            placement = io.BytesIO()
-            plot.savefig(placement, format="png", dpi=125)
-            image = base64.b64encode(placement.getvalue()).decode("ascii")
-            navigation.append(("placement", "Array placement"))
-            placement_view = {
-                "image": image,
-                "axis": plot.axes[0].get_xlabel(),
-                "note": limits_note,
-                "width": width,
+        band = interesting_span(offsets)[:2] if np.ptp(offsets) else ()
+        station_offsets = [
+            site["offset"] for site in campaign["stations"] if "offset" in site
+        ]
+        limits = [
+            min([offsets.min(), *station_offsets]),
+            max([offsets.max(), *station_offsets]),
+        ]
+        click = None
+        if editable and active_station_name and campaign.get("transect_height_scale"):
+            ridge, _, counts = plot.axes[:3]
+            height = np.asarray(ridge.get_ylim())
+            frame = campaign["offset_reference"]
+            zero = frame["local_zero_m"]
+            metres = (
+                1000
+                * frame["offset_scale"]
+                / np.asarray(campaign["transect_height_scale"])
+            )
+            projected_offsets = zero + height[:, None] * metres
+            limits = [
+                min(limits[0], projected_offsets.min()),
+                max(limits[1], projected_offsets.max()),
+            ]
+            click = {
+                "height_km": height.tolist(),
+                "zero_m": zero,
+                "ground_m_per_km": metres.tolist(),
             }
-        guide = placement_guide(campaign, plot.axes[0], band)
+            times = np.asarray(campaign["profile"])[:, 0]
+            for axis, bounds, name in (
+                (ridge, (times[0], times[-1]), "limb"),
+                (counts, counts.get_xlim(), "counts"),
+            ):
+                axis.axvspan(*bounds, color="none", zorder=20, gid=f"place-{name}")
+        if abs(campaign.get("offset_reference", {}).get("offset_scale", 1)) > 1e-12:
+            guide = placement_guide(campaign, limits, band)
+            guide["click"] = click
     prediction_title = (
         "Limb and station timeline" if "relief" in campaign else "Station timeline"
     )
@@ -179,7 +169,7 @@ def prediction_view(campaign, *, editable=False):
     if inputs.get("event", {}).get("terrain", inputs.get("dem")) == "ldem_16.lbl":
         prediction_title += " · coarse terrain preview"
     navigation.append(("prediction", prediction_title))
-    timeline = inline_svg(profile_figure(campaign, timeline=True))
+    timeline = inline_svg(plot)
     epoch = datetime.fromisoformat(campaign["epoch"]).astimezone(UTC)
     predicted = [site for site in campaign["stations"] if "dark" in site]
     table_sites = (
@@ -232,7 +222,7 @@ def prediction_view(campaign, *, editable=False):
     navigation.append(("inputs", "Model and accuracy"))
     report_html = render_page(
         "report.html",
-        placement=placement_view,
+        click_to_place=bool(guide and guide["click"]),
         editable=editable,
         station=active_station_name,
         title=prediction_title,

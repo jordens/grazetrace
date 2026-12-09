@@ -1,10 +1,17 @@
 """Drawing scale for figures displayed at the same report width."""
 
+from matplotlib import colormaps
 from matplotlib.figure import Figure
 from matplotlib.ticker import AutoMinorLocator
 
-SELECTED_STATION = "#983d26"
-OTHER_STATION = "#214a42"
+
+def station_colours(campaign):
+    """Keep instrument colours in array order across plots and station selections."""
+    palette = colormaps["Dark2"].colors
+    return {
+        site["name"]: palette[i % len(palette)]
+        for i, site in enumerate(campaign["stations"])
+    }
 
 
 def report_figure(height):

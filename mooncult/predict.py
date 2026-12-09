@@ -434,6 +434,7 @@ def predict(
         "stations": stations,
         "placement": placement,
         "station_step_seconds": 2 * half_window / (intervals * subdivisions),
+        "transect_height_scale": scale.tolist(),
         "transect_delay_s": (
             profile * np.interp(profile_seconds, seconds, delay)
         ).tolist(),

@@ -1,28 +1,12 @@
-{% if placement %}
-  <section id="placement">
-    <h2>Array placement</h2>
-    <figure>
-      <div class="chart">
-        <img alt="Predicted contacts. {{ placement.axis }}"
-             src="data:image/png;base64,{{ placement.image }}">
-      </div>
-      <figcaption>
-        The curve estimates counts along the transect at {% if station %}{{ station }}’s{% else %}the reference{% endif %} aperture elevation.
-        Labelled points give each instrument’s own count{% if station %} (filled for {{ station }}){% endif %}. {{ placement.note }} {{ placement.width }}
-        {% if editable and station %}
-          <span id="placement-action" role="status">Click an offset to move station {{ station }}.</span>
-        {% endif %}
-      </figcaption>
-    </figure>
-  </section>
-{% endif %}
 <section id="prediction">
   <h2>{{ title }}</h2>
   <figure>
     <div class="chart" role="img" aria-label="Lunar limb and station visibility against reception time">
       {{ timeline | safe }}
     </div>
-    <figcaption>{{ caption }}</figcaption>
+    <figcaption>{{ caption }}
+      {% if click_to_place %}<span id="placement-action" role="status">Click a height on the limb to move {{ station }} across track at that scan angle. The count panel uses the start of the scan.</span>{% endif %}
+    </figcaption>
   </figure>
 </section>
 {% if synoptic %}
@@ -32,8 +16,8 @@
       <div class="chart" role="img" aria-label="Stellar tracks and predicted contacts in lunar limb coordinates">
         {{ synoptic | safe }}
       </div>
-      <figcaption>The grey skyline belongs to {{ station }}. Ticks above each stellar track mark disappearances,
-        ticks below mark reappearances, calculated with that station’s own skyline.
+      <figcaption>The grey skyline belongs to {{ station }}. Ticks below each stellar track mark disappearances,
+        ticks above mark reappearances, calculated with that station’s own skyline.
         The angular scale uses {{ station }}’s lunar distance.</figcaption>
     </figure>
   </section>

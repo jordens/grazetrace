@@ -32,7 +32,9 @@ figure {
 .chart {
   overflow-x: auto;
 }
-#placement:has(#placement-action) img {
+#place-limb path,
+#place-counts path {
+  pointer-events: all;
   cursor: crosshair;
 }
 .chart svg,
