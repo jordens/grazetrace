@@ -14,27 +14,6 @@ def contact_times(site):
     return times[int(left) : len(times) - int(right)]
 
 
-def contact_height_bounds(tracks, stations):
-    """Bounds of all contact ticks relative to each selectable stellar cut (km)."""
-    angles, heights = [], []
-    for station in stations:
-        time, angle, height = np.asarray(tracks[station["name"]]).T
-        contacts = contact_times(station)
-        angles.extend(np.interp(contacts, time, angle))
-        heights.extend(np.interp(contacts, time, height))
-    low = high = 0.0
-    for track in tracks.values():
-        _, angle, height = np.asarray(track).T
-        if angle[-1] < angle[0]:
-            angle, height = angle[::-1], height[::-1]
-        if np.all(np.diff(angle) > 0):
-            reference = np.interp(angles, angle, height, left=np.nan, right=np.nan)
-            delta = heights - reference
-            low = min(low, np.nanmin(delta, initial=0))
-            high = max(high, np.nanmax(delta, initial=0))
-    return low, high
-
-
 def mark_contacts(axis, x, height, colour):
     shift = ScaledTranslation(0, 1.75 / 72, axis.figure.dpi_scale_trans)
     axis.plot(

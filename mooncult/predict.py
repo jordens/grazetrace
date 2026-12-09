@@ -64,7 +64,6 @@ from .station_prediction import (
     station_contacts,  # noqa: F401 - existing batch-script import
     station_epoch,
 )
-from .station_tracks import contact_height_bounds
 from .stations import array_sites, station_grid
 from .terrain import load_terrain
 from .transect import crossing_bands
@@ -311,7 +310,7 @@ def predict(
     else:
         placement = "Station timelines use the selected instrument coordinates and ellipsoidal heights."
     map_frame = []
-    relief_bounds = [0.0]
+    reference_bounds = []
     sphere_bounds = []
     max_count = 0
     map_args = None
@@ -355,8 +354,13 @@ def predict(
             angles = np.degrees(axis_angle(radial, rays))
             angles += 360 * round((angle.mean() - angles.mean()) / 360)
             heights = np.linalg.norm(sightline_track[0], axis=1) - REFERENCE_KM
+            # The campaign mean-limit ray grazes the reference sphere. Express
+            # each skyline in that datum before combining their display ranges.
+            ray_height = np.interp(0, samples, heights)
             edge = -timeline.clearance_m / 1000
-            relief_bounds.extend((edge.min(), edge.max()))
+            reference_bounds.extend((edge.min() + ray_height, edge.max() + ray_height))
+            if selected["name"] == reference["name"]:
+                selected_ray_height = ray_height
             above_sphere = edge + np.interp(timeline.seconds, samples, heights)
             sphere_bounds.extend((above_sphere.min(), above_sphere.max()))
             bands = crossing_bands(edge)
@@ -414,12 +418,11 @@ def predict(
                 *modes,
             )
         stations.append(record)
-    if tracks := cut.get("station_limb_tracks"):
-        relief_bounds.extend(contact_height_bounds(tracks, stations))
+    if reference_bounds:
         cut["plot_limits"] = {
             "relief_km": [
-                min(-0.2, min(relief_bounds) - 0.1),
-                max(0.2, max(relief_bounds) + 0.1),
+                min(reference_bounds) - selected_ray_height - 0.1,
+                max(reference_bounds) - selected_ray_height + 0.1,
             ],
             "sphere_km": [min(sphere_bounds) - 0.1, max(sphere_bounds) + 0.1],
             "contacts": max(1, max_count),

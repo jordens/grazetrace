@@ -238,9 +238,15 @@ class StationWindows(unittest.TestCase):
             ]
         east, west = views[0]["stations"]
         figures = [profile_figure(view, timeline=True) for view in views]
-        np.testing.assert_allclose(
-            figures[0].axes[0].get_ylim(), figures[1].axes[0].get_ylim()
-        )
+        reference_limits = []
+        for view, figure in zip(views, figures):
+            low, high = figure.axes[0].get_ylim()
+            edge = np.asarray(view["relief"]) / 1000
+            self.assertLess(low, edge.min())
+            self.assertGreater(high, edge.max())
+            sphere = view["sphere_height_km"]
+            reference_limits.append(np.array([low, high]) - sphere[len(sphere) // 2])
+        np.testing.assert_allclose(*reference_limits, atol=1e-6)
         np.testing.assert_allclose(
             figures[0].axes[2].get_xlim(), figures[1].axes[2].get_xlim()
         )
