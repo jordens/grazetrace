@@ -33,7 +33,7 @@ document.addEventListener("input", (e) => {
   if (e.target.closest("form, #sites-table")) projectStatus(true);
 });
 document.addEventListener("formdata", (e) => {
-  if (!e.target.elements.plan) return;
+  if (!e.target.elements.plan || e.target.target === "_blank") return;
   if (projectBinding?.key)
     e.formData.set("desktop", JSON.stringify(projectBinding));
   if (unsaved) {

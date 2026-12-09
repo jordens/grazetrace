@@ -1,0 +1,32 @@
+{% extends "base.html" %}
+{% block title %}Update stellar solution{% endblock %}
+{% block content %}
+  <main>
+    <h1>Update stellar solution</h1>
+    <p>{{ event.title }} · Current solution: {{ event.star.source | default("project astrometry") }}</p>
+    <form action="/plan?stellar" method="post">
+      <input type="hidden" name="plan" value="{{ event | tojson | forceescape }}">
+      <input type="hidden" name="edited" value="1">
+      {% if candidates %}
+        <fieldset>
+          <legend>Choose the observed component</legend>
+          {% for row in candidates %}
+            <label>
+              <input type="radio" name="designation" value="Gaia DR4 {{ row.source_id }}" required>
+              Gaia DR4 {{ row.source_id }} · {{ "%.2f" | format(row.angular_distance | float) }} mas separation
+              {% if row.magnitude_difference %} · ΔG {{ "%+.3f" | format(row.magnitude_difference | float) }} mag (DR4 − DR3){% endif %}
+              {% if row.probable_match | lower in ["true", "1"] %} · probable match{% endif %}
+            </label>
+          {% endfor %}
+        </fieldset>
+      {% else %}
+        {% if candidates == [] %}<p>ESA lists no DR4 counterpart. Verify the component before entering its designation.</p>{% endif %}
+        <label>Gaia designation of the observed component
+          <input name="designation" placeholder="Gaia DR4 or DR3 followed by source ID" required>
+        </label>
+      {% endif %}
+      <p>The copy uses your current stations and observing conditions.</p>
+      <button>Recalculate as a new project</button>
+    </form>
+  </main>
+{% endblock %}

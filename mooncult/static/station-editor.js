@@ -128,10 +128,12 @@ async function downloadFieldSheet(site) {
 }
 
 function bindPlacementControls() {
-  const rescout = document.getElementById("rescout");
-  rescout.onsubmit = () => {
-    rescout.elements.plan.value = JSON.stringify(plan());
-  };
+  for (const id of ["rescout", "update-star"]) {
+    const form = document.getElementById(id);
+    form.onsubmit = () => {
+      form.elements.plan.value = JSON.stringify(plan());
+    };
+  }
   const count = size.querySelector("input");
   place.onclick = () => {
     count.value = plan().stations.length;

@@ -1,5 +1,6 @@
 """Desktop HTTP boundaries, exercised without a browser or astronomy data."""
 
+import json
 import unittest
 from io import BytesIO
 from pathlib import Path
@@ -27,6 +28,47 @@ class StationMap(unittest.TestCase):
 
 
 class DesktopRequests(unittest.TestCase):
+    def test_stellar_copy_uses_chosen_counterpart_and_keeps_array(self):
+        project = {
+            "title": "Target",
+            "star": {"source": "Gaia DR3 41", "identifiers": ["Target"]},
+            "stations": [{"name": "B", "height": 73.1}],
+            "active_station": "B",
+            "prediction": {"epoch": "previous forecast"},
+        }
+        client = create_app(
+            SimpleNamespace(data_directory=ROOT), [], None, None, ROOT
+        ).test_client()
+        local = {"base_url": LOCAL, "headers": {"Origin": LOCAL}}
+        data = {"plan": json.dumps(project)}
+        neighbours = (
+            b"source_id,angular_distance,magnitude_difference,probable_match\n"
+            b"42,2.1,0.01,true\n43,80.1,1.5,false\n"
+        )
+        with patch("mooncult.catalogue.urlopen", return_value=BytesIO(neighbours)):
+            choices = client.post("/stellar-solution", data=data, **local)
+        self.assertEqual(choices.status_code, 200)
+        for candidate in ("Gaia DR4 42", "Gaia DR4 43"):
+            self.assertIn(candidate, choices.get_data(as_text=True))
+        with (
+            patch(
+                "mooncult.web.gaia_star", return_value={"source": "Gaia DR4 43"}
+            ) as lookup,
+            patch("mooncult.web.open_event", return_value="new prediction") as opened,
+        ):
+            result = client.post(
+                "/plan?stellar", data=dict(data, designation="Gaia DR4 43"), **local
+            )
+        self.assertEqual(result.status_code, 200)
+        lookup.assert_called_once_with("Gaia DR4 43")
+        revised = opened.call_args.args[0]
+        self.assertEqual(
+            revised["star"], {"source": "Gaia DR4 43", "identifiers": ["Target"]}
+        )
+        self.assertEqual(revised["stations"], project["stations"])
+        self.assertEqual(revised["active_station"], "B")
+        self.assertNotIn("prediction", revised)
+
     def test_gaia_orbit_requires_component_solution(self):
         client = create_app(
             SimpleNamespace(data_directory=ROOT), [], None, None, ROOT

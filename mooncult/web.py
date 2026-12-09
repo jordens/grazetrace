@@ -23,7 +23,7 @@ from flask import (
 )
 
 from .campaign import editable_project, load_campaign
-from .catalogue import gaia_star
+from .catalogue import dr4_counterparts, gaia_star
 from .fetch import KERNELS, AstronomyChanged
 from .ground import instrument_offset
 from .occult import annual_paths, read_path
@@ -461,9 +461,29 @@ def selected_stretch(event, model):
     return event
 
 
+@routes.post("/stellar-solution")
+def stellar_solution():
+    with project_input():
+        event = editable_project(json.loads(request.form["plan"]))
+        candidates = dr4_counterparts(event["star"].get("source", ""))
+    return page("stellar-solution.html", event=event, candidates=candidates)
+
+
 @routes.post("/plan.html")
 @routes.post("/plan")
 def plan():
+    if "stellar" in request.args:
+        with project_input():
+            event = editable_project(json.loads(request.form["plan"]))
+            old = event["star"]
+            star = gaia_star(request.form["designation"])
+            if old.get("identifiers"):
+                star["identifiers"] = old["identifiers"]
+            if event["title"] == old.get("source"):
+                event["title"] = star["source"]
+            event["star"] = star
+        # A recalculation starts a new desktop project, even when the parent has a binding.
+        return open_event(event)
     if "star" in request.args:
         with project_input():
             return gaia_star(request.form["id"])

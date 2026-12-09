@@ -7,6 +7,41 @@ from itertools import combinations
 from urllib.parse import urlencode
 from urllib.request import urlopen
 
+ESA_TAP = "https://gea.esac.esa.int/tap-server/tap/sync"
+
+
+def tap_rows(endpoint, query):
+    url = (
+        endpoint
+        + "?"
+        + urlencode(
+            {"REQUEST": "doQuery", "LANG": "ADQL", "FORMAT": "csv", "QUERY": query}
+        )
+    )
+    with urlopen(url, timeout=20) as response:
+        rows = csv.DictReader(response.read().decode().splitlines())
+        if "source_id" not in (rows.fieldnames or ()):
+            raise ValueError(
+                "The Gaia archive returned an unreadable catalogue response."
+            )
+        return url, list(rows)
+
+
+def dr4_counterparts(source):
+    """DR4 neighbours of an identified DR3 target, nearest first."""
+    match = re.fullmatch(r"Gaia DR3\s+([0-9]{1,19})", source, re.IGNORECASE)
+    if not match:
+        return None
+    _, rows = tap_rows(
+        ESA_TAP,
+        (
+            "SELECT source_id,angular_distance,magnitude_difference,probable_match "
+            "FROM gaiadr4.dr3_neighbourhood "
+            f"WHERE dr3_source_id={match[1]} ORDER BY angular_distance"
+        ),
+    )
+    return rows
+
 
 def gaia_star(identifier):
     match = re.fullmatch(
@@ -31,7 +66,7 @@ def gaia_star(identifier):
         *correlations,
     ]
     if release == "4":
-        endpoint = "https://gea.esac.esa.int/tap-server/tap/sync"
+        endpoint = ESA_TAP
         table, provider = "gaiadr4.gaia_source", "ESA Gaia Archive"
         columns.extend(
             ("astrometry_origin", "winning_source_id_astro", "unreliable_astrometry")
@@ -40,17 +75,10 @@ def gaia_star(identifier):
         endpoint = "https://irsa.ipac.caltech.edu/TAP/sync"
         table, provider = "gaia_dr3_source", "NASA/IPAC IRSA"
     query = f"SELECT {','.join(columns)} FROM {table} WHERE source_id={source_id}"
-    url = (
-        endpoint
-        + "?"
-        + urlencode(
-            {"REQUEST": "doQuery", "LANG": "ADQL", "FORMAT": "csv", "QUERY": query}
-        )
-    )
-    with urlopen(url, timeout=20) as response:
-        row = next(csv.DictReader(response.read().decode().splitlines()), None)
-    if not row or row.get("source_id") != source_id:
+    url, rows = tap_rows(endpoint, query)
+    if len(rows) != 1 or rows[0]["source_id"] != source_id:
         raise ValueError(f"No record was returned for {designation}.")
+    row = rows[0]
     provenance = {
         "provider": f"{provider} · Gaia DR{release}",
         "url": url,
