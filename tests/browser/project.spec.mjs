@@ -140,9 +140,20 @@ test("a saved scouting choice reopens and produces a reusable station project", 
   await page.getByLabel("Latitude").fill("52.32");
   await page.getByLabel("Longitude").fill("13.16");
   await page.getByLabel("Ellipsoidal height").fill("80");
+  // Enter the scouting choices before the map script arrives, as on a slow connection.
+  await page.route(
+    "**/static/scout.js",
+    async (route) => {
+      try {
+        await page.getByLabel("Stations", { exact: true }).fill("1");
+        await page.getByLabel("Lunar terrain").selectOption("global");
+      } finally {
+        await route.continue();
+      }
+    },
+    { times: 1 },
+  );
   await page.getByRole("button", { name: "Scout", exact: true }).click();
-  await page.getByLabel("Stations", { exact: true }).fill("1");
-  await page.getByLabel("Lunar terrain").selectOption("global");
   await saveAndOpen();
   await expect(page.getByLabel("Stations", { exact: true })).toHaveValue("1");
   await expect(page.getByLabel("Lunar terrain")).toHaveValue("global");

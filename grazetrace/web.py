@@ -303,11 +303,18 @@ def scout(event, *, model=None, error=""):
         nodes = workbench().session.track_preview(event)
     return page(
         "scout.html",
+        station_count=len(event["stations"])
+        if "stations" in event
+        else event.get("station_count", 5),
+        global_terrain=(
+            model == "global"
+            if model is not None
+            else event.get("terrain") == "ldem_16.lbl"
+        ),
         payload={
             "event": event,
             "nodes": nodes,
             "half": STRETCH_SECONDS,
-            "model": model,
             "error": error,
         },
     )

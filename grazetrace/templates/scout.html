@@ -6,7 +6,7 @@
 {% endblock %}
 {% block content %}
   <a href="/">Events</a>
-  <h1></h1>
+  <h1>{{ payload.event.title }}</h1>
   {% with event=payload.event %}
     {% include "reported-stations.html" %}
   {% endwith %}
@@ -17,16 +17,17 @@
     <input type="hidden" name="plan">
     <label>
       Stations
-      <input type="number" id="station-count" min="1" max="64" required>
+      <input type="number" id="station-count" min="1" max="64" value="{{ station_count }}" required>
     </label>
     <label>
       Lunar terrain
       <select id="model" name="model">
         <option value="auto">Automatic · 60 m where covered</option>
-        <option value="global">Global · quick preview</option>
+        <option value="global"{% if global_terrain %} selected{% endif %}>Global · quick preview</option>
       </select>
     </label>
-    <button>Plan here</button><button type="button" id="save-project">Save project</button>
+    <button disabled>Plan here</button>
+    <button type="button" id="save-project" disabled{% if payload.event.stations is defined %} hidden{% endif %}>Save project</button>
     <output aria-live="polite"></output>
   </form>
   {% include "update-star.html" %}

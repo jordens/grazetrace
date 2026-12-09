@@ -4,16 +4,13 @@ const {
   event: campaign,
   nodes,
   half,
-  model: chosenModel,
   error,
 } = JSON.parse(document.querySelector("#data").textContent);
 const form = document.querySelector("#plan-stretch");
 const button = form.querySelector("button");
 const terrainModel = document.querySelector("#model");
 const count = document.querySelector("#station-count");
-document.querySelector("#save-project").hidden = Boolean(campaign.stations);
-count.value = campaign.stations?.length ?? campaign.station_count ?? 5;
-document.querySelector("h1").textContent = campaign.title;
+const saveButton = document.querySelector("#save-project");
 const map = L.map("map", { maxZoom: 22 });
 const statusOutput = document.querySelector("output");
 const streets = streetLayer()
@@ -136,8 +133,6 @@ function nearest(latlng) {
 }
 const mapOrigin = campaign.array_reference ?? campaign.reference;
 map.setView([mapOrigin.latitude, mapOrigin.longitude], 9);
-terrainModel.value =
-  chosenModel ?? (campaign.terrain === "ldem_16.lbl" ? "global" : "auto");
 select(nearest(map.getCenter()));
 map.panTo(marker.getLatLng(), { animate: false });
 map.on("click", (e) => {
@@ -166,7 +161,7 @@ function project() {
   plan.terrain = terrainModel.value === "global" ? "ldem_16.lbl" : "auto";
   return plan;
 }
-document.querySelector("#save-project").onclick = async (e) => {
+saveButton.onclick = async (e) => {
   if (form.reportValidity()) {
     form.inert = true;
     try {
@@ -191,6 +186,8 @@ form.onsubmit = () => {
       ? "Preparing the global terrain preview…"
       : "Preparing station predictions. A first download of local lunar terrain can take several minutes.";
 };
+saveButton.disabled = false;
+button.disabled = false;
 window.addEventListener("pageshow", () => {
   button.disabled = false;
   document.querySelector(".progress").textContent = "";
