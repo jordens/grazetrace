@@ -33,7 +33,7 @@ Tunstall shows the limit of a geometric contact prediction. Standard air introdu
 
 ## Regional graze search
 
-For North America in 2026, the magnitude-6.5 survey recovered all **146** eligible published stellar limits. At **3,487** tabulated positions within 170° W to 50° W and 15° N to 75° N, the median distance to the computed mean-limb track was **0.85 km**, the 95th percentile **1.73 km** and the largest **5.44 km**. The median absolute UTC difference at the nearest point was 1.1 s. The comparison matches catalogue identifiers and N/S limit and measures distance to a computed segment near the published UTC. It tests recovery of the published selection, whose observing cuts and eclipse exceptions differ from a magnitude-limited geometric search. [IOTA/RASC reference and path data](https://occultations.org/publications/rasc/2026/nam26grz.htm)
+For North America in 2026, the magnitude-6.5 survey recovered all **146** eligible published stellar limits. At **3,487** tabulated positions within 170° W to 50° W and 15° N to 75° N, the median distance to the simplified calendar track was **0.77 km**, the 95th percentile **2.15 km** and the largest **6.35 km**. The median absolute UTC difference at the nearest point was 1.6 s. The comparison matches catalogue identifiers and N/S limit and measures distance to a computed segment near the published UTC. It tests recovery of the published selection, whose observing cuts and eclipse exceptions differ from a magnitude-limited geometric search. [IOTA/RASC reference and path data](https://occultations.org/publications/rasc/2026/nam26grz.htm)
 
 ```sh
 mooncult search --year 2026 --bbox=-170,15,-50,75 --output north-america.html

@@ -27,9 +27,11 @@ def compare(calendar, publication):
     paths = defaultdict(list)
     for path in payload("paths"):
         rows = np.array(path["rows"])
-        xyz = erfa.gd2gc(1, np.radians(rows[:, 1]), np.radians(rows[:, 0]), 0) / 1000
-        for name in path["star"]["identifiers"]:
-            paths[name, path["limit"]].append((rows[:, 2], xyz))
+        # Compare with the geographic interpolation used by the Scout link.
+        # Long chords through the ellipsoid would count depth as map error.
+        star = survey["stars"][path["star"]] if "stars" in survey else path["star"]
+        for name in star["identifiers"]:
+            paths[name, path["limit"]].append(rows)
     west, south, east, north = survey["bbox"]
     first, last = (
         datetime.fromisoformat(survey[k] + "Z").timestamp() for k in ("start", "end")
@@ -54,7 +56,8 @@ def compare(calendar, publication):
             checked += 1
             point = erfa.gd2gc(1, np.radians(lon), np.radians(lat), 0) / 1000
             nearby = []
-            for times, xyz in matches:
+            for rows in matches:
+                times = rows[:, 2]
                 # Permit catalogue and published-clock differences. This also
                 # distinguishes repeated passages of the same star.
                 use = (np.minimum(times[1:], times[:-1]) < t + 300) & (
@@ -62,15 +65,22 @@ def compare(calendar, publication):
                 )
                 if not use.any():
                     continue
-                start = xyz[:-1][use]
-                segment = np.diff(xyz, axis=0)[use]
+                start = rows[:-1, :2][use]
+                segment = np.diff(rows[:, :2], axis=0)[use]
+                delta = [lat, lon] - start
+                delta[:, 1] = (delta[:, 1] + 180) % 360 - 180
+                scale = [1, np.cos(np.radians(lat))]
+                axis = segment * scale
                 f = np.clip(
-                    np.sum((point - start) * segment, axis=1)
-                    / np.maximum(np.sum(segment**2, axis=1), 1e-20),
+                    np.sum(delta * scale * axis, axis=1)
+                    / np.maximum(np.sum(axis**2, axis=1), 1e-20),
                     0,
                     1,
                 )
-                distance = np.linalg.norm(point - start - f[:, None] * segment, axis=1)
+                phi, lam = np.radians(start + f[:, None] * segment).T
+                distance = np.linalg.norm(
+                    point - erfa.gd2gc(1, lam, phi, 0) / 1000, axis=1
+                )
                 i = distance.argmin()
                 nearby.append(
                     (
@@ -91,7 +101,7 @@ def compare(calendar, publication):
     )
     if errors:
         print("Matched rows:", len(errors))
-        print("Median / p95 / max (cross-track chord km, |UTC difference| seconds):")
+        print("Median / p95 / max (ground distance km, |UTC difference| seconds):")
         print(np.percentile(errors, [50, 95, 100], axis=0))
     print(
         "Limits with missing or >20 km rows (number, target, recovered, eligible):",

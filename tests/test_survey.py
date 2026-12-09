@@ -10,10 +10,14 @@ from astropy.utils import iers
 from mooncult.fetch import default_data_directory
 from mooncult.geometry import location, propagated_star, stellar_ray, target_pointing
 from mooncult.preparation import track_preview
-from mooncult.survey import clipped_parts, search
+from mooncult.survey import clipped_parts, map_rows, search
 
 
 class RegionalSearch(unittest.TestCase):
+    def test_map_keeps_timing_fold_on_a_straight_track(self):
+        rows = [[0, x, t, 30, -15, -0.5, 50] for x, t in enumerate([0, 10, 20, 30, 15])]
+        self.assertEqual(map_rows(rows, 5), [rows[0], rows[3], rows[4]])
+
     def test_crosses_box_between_samples_at_dateline(self):
         rows = np.array([[10, 178, 0, 10], [10, -178, 8, 10]], dtype=float)
         [part] = clipped_parts(rows, (179, 0, 181, 20, 0, 8))

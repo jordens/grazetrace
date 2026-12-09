@@ -2,6 +2,7 @@
 
 import argparse
 from collections import defaultdict
+from itertools import pairwise
 from pathlib import Path
 
 import erfa
@@ -219,6 +220,51 @@ def search(stars, start, end, bbox):
     return sorted(paths, key=lambda p: p["rows"][0][2])
 
 
+def map_rows(rows, magnitude):
+    """Thin a continuous track for geographic picking and linear UTC interpolation."""
+    data = np.asarray(rows)
+    # Leaflet draws straight chords in Web Mercator; Scout interpolates a
+    # geographic position. Check both at the same fraction along each chord.
+    mercator = np.degrees(
+        np.arcsinh(np.tan(np.radians(np.clip(data[:, 0], -85.05113, 85.05113))))
+    )
+    # Keep both ends of observing/style transitions so clipping stays local.
+    margins = data[:, [3, 4, 4, 5]] - [magnitude, -magnitude, 0, 0]
+    transitions = np.nonzero(np.any(np.diff(margins >= 0, axis=0), axis=1))[0]
+    keep = {0, len(data) - 1, *transitions, *(transitions + 1)}
+    pending = list(pairwise(sorted(keep)))
+    while pending:
+        i, j = pending.pop()
+        if j <= i + 1:
+            continue
+        delta = data[i + 1 : j] - data[i]
+        chord = data[j] - data[i]
+        scale = np.array(
+            [111.7, 111.7 * np.cos(np.radians(np.min(abs(data[i : j + 1, 0]))))]
+        )
+        axis = chord[:2] * scale
+        fraction = np.clip(
+            (delta[:, :2] * scale) @ axis / max(axis @ axis, 1e-20), 0, 1
+        )
+        residual = delta - fraction[:, None] * chord
+        # 2 km of ground displacement, 5 seconds at the selected point, and
+        # 0.25 degrees of star/Sun altitude are ample for the regional map.
+        score = np.maximum(
+            np.linalg.norm(residual[:, :2] * scale, axis=1) / 2,
+            np.max(abs(residual[:, 2:5]) / [5, 0.25, 0.25], axis=1),
+        )
+        northing = (
+            mercator[i + 1 : j] - mercator[i] - fraction * (mercator[j] - mercator[i])
+        )
+        score = np.maximum(score, np.hypot(northing, residual[:, 1]) * scale[1] / 2)
+        k = score.argmax()
+        if score[k] > 1:
+            split = i + 1 + k
+            keep.add(split)
+            pending.extend(((i, split), (split, j)))
+    return data[sorted(keep)].round(3).tolist()
+
+
 def main(argv=None):
     parser = argparse.ArgumentParser(
         description="Map regional mean-limb stellar grazes on WGS84."
@@ -274,9 +320,18 @@ def main(argv=None):
         "faintest": args.max_vmag,
         "catalogue_sha256": digest(catalogue),
         "eop_end": table_end,
+        "stars": {p["star"]["source"]: p["star"] for p in paths},
     }
+    tracks = [
+        {
+            "star": p["star"]["source"],
+            "limit": p["limit"],
+            "rows": map_rows(p["rows"], p["star"]["magnitude"]),
+        }
+        for p in paths
+    ]
     args.output.write_text(
-        render_page("survey.html", standalone=True, paths=paths, survey=metadata),
+        render_page("survey.html", standalone=True, paths=tracks, survey=metadata),
         encoding="utf-8",
     )
     print(
