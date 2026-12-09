@@ -29,7 +29,9 @@ def tap_rows(endpoint, query):
 
 def dr4_counterparts(source):
     """DR4 neighbours of an identified DR3 target, nearest first."""
-    match = re.fullmatch(r"Gaia DR3\s+([0-9]{1,19})", source, re.IGNORECASE)
+    match = re.fullmatch(
+        r"Gaia DR3\s+([0-9]{1,19})(?:\s+\([^()]+\))?", source, re.IGNORECASE
+    )
     if not match:
         return None
     _, rows = tap_rows(

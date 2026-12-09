@@ -25,7 +25,9 @@
           <input name="designation" placeholder="Gaia DR4 or DR3 followed by source ID" required>
         </label>
       {% endif %}
-      <p>The copy uses your current stations and observing conditions.</p>
+      {% if event.get("observations") %}
+        <p>Recorded UTCs and observing sites carry over. The observed limb is reduced again with the selected solution.</p>
+      {% endif %}
       <button>Recalculate as a new project</button>
     </form>
   </main>

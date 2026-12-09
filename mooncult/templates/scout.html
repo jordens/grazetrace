@@ -13,7 +13,7 @@
   <p>Choose a stretch of the graze limit. Along this line the stellar ray grazes the smooth reference Moon. Ticks show local closest approach in UTC.</p>
   <div id="map" aria-label="Regional graze limit"></div>
   <p id="loc"></p>
-  <form class="controls" action="/plan?selected" method="post">
+  <form id="plan-stretch" class="controls" action="/plan?selected" method="post">
     <input type="hidden" name="plan">
     <label>
       Stations
@@ -29,6 +29,7 @@
     <button>Plan here</button><button type="button" id="save-project">Save project</button>
     <output aria-live="polite"></output>
   </form>
+  {% include "update-star.html" %}
   <output class="progress" aria-live="polite"></output>
   <script id="data" type="application/json">{{ payload | tojson }}</script>
 {% endblock %}

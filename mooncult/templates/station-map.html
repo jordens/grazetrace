@@ -60,10 +60,7 @@
         <input type="hidden" name="plan">
         <button>Scout a new array</button>
       </form>
-      <form id="update-star" action="/stellar-solution" method="post" target="_blank" rel="noopener">
-        <input type="hidden" name="plan">
-        <button>Update stellar solution…</button>
-      </form>
+      {% include "update-star.html" %}
     {% endif %}
     {% if map_data.event %}
       <button type="button" id="save-plan">Save project</button>

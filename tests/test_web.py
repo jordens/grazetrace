@@ -31,9 +31,10 @@ class DesktopRequests(unittest.TestCase):
     def test_stellar_copy_uses_chosen_counterpart_and_keeps_array(self):
         project = {
             "title": "Target",
-            "star": {"source": "Gaia DR3 41", "identifiers": ["Target"]},
+            "star": {"source": "Gaia DR3 41 (Target)", "identifiers": ["Target"]},
             "stations": [{"name": "B", "height": 73.1}],
             "active_station": "B",
+            "observations": [{"records": [{"dark": [[1, 2]]}]}],
             "prediction": {"epoch": "previous forecast"},
         }
         client = create_app(
@@ -67,6 +68,7 @@ class DesktopRequests(unittest.TestCase):
         )
         self.assertEqual(revised["stations"], project["stations"])
         self.assertEqual(revised["active_station"], "B")
+        self.assertEqual(revised["observations"], project["observations"])
         self.assertNotIn("prediction", revised)
 
     def test_gaia_orbit_requires_component_solution(self):

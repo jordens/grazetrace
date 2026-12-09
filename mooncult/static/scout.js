@@ -5,7 +5,7 @@ const {
   model: chosenModel,
   error,
 } = JSON.parse(document.querySelector("#data").textContent);
-const form = document.querySelector("form");
+const form = document.querySelector("#plan-stretch");
 const button = form.querySelector("button");
 const model = document.querySelector("#model");
 const count = document.querySelector("#station-count");
@@ -172,6 +172,13 @@ document.querySelector("#save-project").onclick = async (e) => {
       form.inert = false;
     }
   }
+};
+document.querySelector("#update-star").onsubmit = (e) => {
+  if (!form.reportValidity()) {
+    e.preventDefault();
+    return;
+  }
+  e.currentTarget.elements.plan.value = JSON.stringify(project());
 };
 form.onsubmit = () => {
   form.elements.plan.value = JSON.stringify(project());
