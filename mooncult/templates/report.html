@@ -1,25 +1,13 @@
 <section id="prediction">
   <h2>{{ title }}</h2>
   <figure>
-    <div class="chart" role="img" aria-label="Lunar limb and station visibility against reception time">
+    <div id="station-limb" class="chart" role="img" aria-label="Lunar limb profiles and station visibility timelines">
       {{ timeline | safe }}
     </div>
     <figcaption>{{ caption }}</figcaption>
   </figure>
-  {% if click_to_place %}<p id="placement-action" class="screen-only" role="status">Click a height to move {{ station }} across track. The limb uses the clicked angle, the count panel the start of the scan.</p>{% endif %}
+  {% if click_to_place %}<p id="placement-action" class="screen-only" role="status">Click the detailed limb or its count panel to move {{ station }} across track. The limb uses the clicked angle, the count panel the start of the scan.</p>{% endif %}
 </section>
-{% if synoptic %}
-  <section id="station-limb">
-    <h2>Stations on the lunar limb</h2>
-    <figure>
-      <div class="chart" role="img" aria-label="Stellar tracks and predicted contacts in lunar limb coordinates">
-        {{ synoptic | safe }}
-      </div>
-      <figcaption>The grey skyline and angular scale use {{ station }}’s viewpoint.
-        Each track shows its own predicted disappearances (ticks below) and reappearances (ticks above).</figcaption>
-    </figure>
-  </section>
-{% endif %}
 {{ contacts | safe }}
 {% if terrain_image %}
   <section id="lunar-terrain">

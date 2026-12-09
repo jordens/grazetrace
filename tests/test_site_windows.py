@@ -7,10 +7,13 @@ import spiceypy as spice
 from astropy import units as u
 from astropy.time import Time
 from astropy.utils import iers
+from matplotlib.markers import TICKDOWN, TICKUP
 from scipy.integrate import quad
 
 from mooncult.astrometry import cut_errors
+from mooncult.comparison import draw_station_limb, matched_angle_clock
 from mooncult.fetch import KERNELS, default_data_directory
+from mooncult.figures import report_figure
 from mooncult.geometry import (
     atmospheric_offset,
     bright_limb_gap,
@@ -27,6 +30,46 @@ DATA = default_data_directory()
 
 
 class CampaignClock(unittest.TestCase):
+    def test_synoptic_projection_preserves_contacts_and_frames_terrain(self):
+        # A scans angles 14, 11, 10 at seconds 0, 2, 4. B reaches 11 at second 21.
+        event = {
+            "active_station": "A",
+            "axis_angle_track": [[0, 14], [2, 11], [4, 10]],
+            "relief": [0, 1000, 0],
+            "sphere_height_km": [0, 0, 0],
+            "stations": [
+                {"name": "A", "dark": [], "clipped": [False, False]},
+                {"name": "B", "dark": [[21, 22]], "clipped": [False, False]},
+            ],
+            "station_limb_tracks": {
+                "A": [[0, 14, 0], [2, 11, 0], [4, 10, 0]],
+                "B": [[20, 10, 100], [21, 11, 1], [22, 12, 2], [23, 13, 90]],
+            },
+        }
+
+        def display():
+            axis = report_figure(3).subplots()
+            clock = matched_angle_clock(event)
+            draw_station_limb(axis, event, clock, inspect=False)
+            d, r = [
+                line.get_xdata()[0]
+                for line in axis.lines
+                if line.get_marker() in (TICKDOWN, TICKUP) and len(line.get_xdata())
+            ]
+            self.assertLess(axis.get_ylim()[1], 3)
+            self.assertGreater(axis.get_ylim()[1], 2)
+            return clock, [d, r]
+
+        clock, contacts = display()
+        self.assertIsNotNone(clock)
+        np.testing.assert_allclose(contacts, [2, 4 / 3])
+        event["station_limb_tracks"]["B"][2][1] = 15
+        clock, contacts = display()
+        self.assertIsNone(clock)
+        np.testing.assert_equal(contacts, [11, 15])
+        event["axis_angle_track"][-1][1] = 16
+        self.assertIsNone(matched_angle_clock(event))
+
     def test_round_across_midnight_and_leap_second(self):
         for utc, minute in (
             ("2026-12-30T23:59:30", "2026-12-31T00:00"),

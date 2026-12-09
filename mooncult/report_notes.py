@@ -232,6 +232,10 @@ def model_sources(campaign, predicted):
 def profile_caption(campaign):
     field_station = campaign.get("active_station")
     notes = []
+    if campaign.get("station_limb_tracks"):
+        notes.append(
+            f"Above, the grey skyline and angular height scale use {field_station}’s viewpoint. Ticks below and above each stellar track mark that station’s disappearances and reappearances."
+        )
     if "relief" in campaign:
         skyline = (
             f"{field_station}’s skyline" if field_station else "the reference skyline"
@@ -244,7 +248,7 @@ def profile_caption(campaign):
                 f"Dashed cuts align stations at the same lunar angle on {field_station}’s clock. Their starting heights extend into the count panel. Labels give each instrument’s predicted count."
             )
     if any("dark" in site for site in campaign["stations"]):
-        notes.append("Bars show predicted dark intervals.")
+        notes.append("Timeline bars give each station’s dark intervals in reception time.")
     elif placement := campaign.get("placement"):
         notes.append(placement)
     if any(any(site.get("clipped", [])) for site in campaign["stations"]):

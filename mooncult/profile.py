@@ -13,6 +13,7 @@ from matplotlib.patches import Patch, Polygon
 from matplotlib.ticker import MaxNLocator
 from scipy.ndimage import minimum_filter
 
+from .comparison import draw_station_limb, matched_angle_clock
 from .crests import crest_pixels
 from .figures import (
     angular_height_axis,
@@ -143,7 +144,7 @@ def draw_station_cuts(ridge, counts, campaign, scan):
             )
 
 
-def draw_limb(ridge, counts, timeline_axis, campaign, time):
+def draw_limb(ridge, counts, timeline_axis, campaign, time, *, aligned_panel=None):
     relief = np.asarray(campaign["relief"]) / 1000
     trace_time = np.linspace(time[0], time[-1], relief.size)
     floor = np.min(campaign.get("side_relief", campaign["relief"])) / 1000
@@ -277,12 +278,19 @@ def draw_limb(ridge, counts, timeline_axis, campaign, time):
         sample_time, arc = (scan if scan[0, 1] < scan[-1, 1] else scan[::-1]).T
         ticks = MaxNLocator(nbins=6).tick_values(arc[0], arc[-1])
         ticks = ticks[(ticks >= arc[0]) & (ticks <= arc[-1])]
-        upper = ridge.secondary_xaxis("top")
+        ruler_panel = aligned_panel if aligned_panel is not None else ridge
+        upper = ruler_panel.secondary_xaxis("top")
+        tick_times = np.interp(ticks, arc, sample_time)
         upper.set_xticks(
-            np.interp(ticks, arc, sample_time),
+            tick_times,
             labels=[f"{tick:g}" for tick in ticks],
         )
         upper.set_xlabel("Axis angle east of lunar north (°)")
+        if aligned_panel is not None:
+            for panel in (ridge, aligned_panel):
+                panel.set_xticks(tick_times)
+                panel.set_axisbelow(True)
+                panel.grid(axis="x", linewidth=0.5, color="0.80")
         if campaign.get("station_limb_tracks"):
             draw_station_cuts(ridge, counts, campaign, scan)
         for value, tick in zip(ticks, upper.xaxis.get_major_ticks()):
@@ -313,7 +321,8 @@ def draw_limb(ridge, counts, timeline_axis, campaign, time):
             fontsize="small",
         )
     ridge.spines[["top", "right"]].set_visible(False)
-    reading_grid(ridge)
+    if aligned_panel is None:
+        reading_grid(ridge)
 
 
 def draw_timeline(ax, ridge, campaign, time, reference):
@@ -401,15 +410,36 @@ def profile_figure(campaign, *, timeline=False, standalone=False):
             )
             rows = len(sites) + sum(len(site["records"]) for site in observations)
             timeline_height = max(0.7, 0.21 * rows)
-            figure.set_figheight(6.1 + timeline_height)
+            synoptic = bool(campaign.get("station_limb_tracks"))
+            heights = [4.8, timeline_height]
+            if synoptic:
+                heights.insert(0, 3.2)
+            figure.set_figheight(sum(heights) + 1.3)
             figure.get_layout_engine().set(h_pad=0.015, w_pad=0.015, hspace=0, wspace=0)
             grid = figure.add_gridspec(
-                2, 2, width_ratios=(1.15, 8), height_ratios=(4.8, timeline_height)
+                len(heights), 2, width_ratios=(1.15, 8), height_ratios=heights
             )
-            ridge = figure.add_subplot(grid[0, 1])
-            ax = figure.add_subplot(grid[1, 1], sharex=ridge)
-            counts = figure.add_subplot(grid[0, 0], sharey=ridge)
-            draw_limb(ridge, counts, ax, campaign, time)
+            ridge = figure.add_subplot(grid[-2, 1])
+            ax = figure.add_subplot(
+                grid[-1, :] if synoptic else grid[-1, 1],
+                sharex=None if synoptic else ridge,
+            )
+            counts = figure.add_subplot(grid[-2, 0], sharey=ridge)
+            aligned_panel = None
+            if synoptic:
+                panel = figure.add_subplot(grid[0, 1])
+                clock = matched_angle_clock(campaign)
+                draw_station_limb(panel, campaign, clock, inspect=not standalone)
+                ridge.set_xlim(time[0], time[-1])
+                if clock is not None:
+                    aligned_panel = panel
+                else:
+                    panel.xaxis.tick_top()
+                    panel.xaxis.set_label_position("top")
+                    panel.set_xlabel(
+                        "Axis angle east of lunar north (°, independent scale)"
+                    )
+            draw_limb(ridge, counts, ax, campaign, time, aligned_panel=aligned_panel)
             bands = crossing_bands(np.asarray(campaign["relief"]) / 1000)
             if bands:
                 counts.stairs(
@@ -426,7 +456,11 @@ def profile_figure(campaign, *, timeline=False, standalone=False):
             counts.xaxis.tick_top()
             counts.xaxis.set_label_position("top")
             ridge.set_ylabel("")
-            ridge.tick_params(labelleft=False, labelbottom=False)
+            ridge.tick_params(
+                labelleft=False, labelbottom=synoptic and aligned_panel is None
+            )
+            if synoptic and aligned_panel is None:
+                ridge.set_xlabel(f"Reception time at {campaign['active_station']} (s)")
             counts.spines[["bottom", "right"]].set_visible(False)
         else:
             ax = figure.subplots()
@@ -439,7 +473,7 @@ def profile_figure(campaign, *, timeline=False, standalone=False):
         )
         if ridge is not None:
             ax.set_ylabel("")
-        ax.set_xlabel(time_label)
+        ax.set_xlabel("Reception time (s)" if not standalone else time_label)
         return figure
 
     bands = crossing_bands(nominal)

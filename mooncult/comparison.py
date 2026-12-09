@@ -60,22 +60,49 @@ def observed_profiles(observations, star, terrain, step, pressure_scale=1.0):
     return profiles
 
 
-def station_limb_figure(campaign):
-    """Compare station rays in a shared angular frame, with one identified skyline."""
-    fig = report_figure(3.8)
-    ax = fig.subplots()
+def matched_angle_clock(campaign):
+    """Selected-station (time, angle) samples in increasing angle order, or None."""
+    scan = np.asarray(campaign["axis_angle_track"])
+    if scan[-1, 1] < scan[0, 1]:
+        scan = scan[::-1]
+    if not np.all(np.diff(scan[:, 1]) > 0):
+        return None
+    low, high = scan[[0, -1], 1]
+    for site in campaign["stations"]:
+        t, angle, _ = np.asarray(campaign["station_limb_tracks"][site["name"]]).T
+        left, right = site["clipped"]
+        contacts = np.ravel(site["dark"])
+        angles = np.interp(contacts[int(left) : len(contacts) - int(right)], t, angle)
+        if (
+            angle.max() < low
+            or angle.min() > high
+            or np.any((angles < low) | (angles > high))
+        ):
+            return None
+    return scan
+
+
+def draw_station_limb(ax, campaign, clock, *, inspect):
+    """Use the selected scan's clock for aligned geometry, or each track's native angle."""
     time, angle = np.asarray(campaign["axis_angle_track"]).T
     relief = np.asarray(campaign["relief"]) / 1000
     sample_time = np.linspace(time[0], time[-1], relief.size)
     sphere = np.asarray(campaign["sphere_height_km"])
     edge = relief - np.interp(sample_time, time, sphere)
-    ax.plot(np.interp(sample_time, time, angle), edge, color="0.22", linewidth=0.75)
+    edge_x = sample_time if clock is not None else np.interp(sample_time, time, angle)
+    ax.plot(edge_x, edge, color="0.22", linewidth=0.75)
+    terrain_bounds = ax.dataLim.frozen()
 
     colours = station_colours(campaign)
     for site in campaign["stations"]:
         t, a, height = np.asarray(campaign["station_limb_tracks"][site["name"]]).T
+        x = (
+            a
+            if clock is None
+            else np.interp(a, clock[:, 1], clock[:, 0], left=np.nan, right=np.nan)
+        )
         (track,) = ax.plot(
-            a,
+            x,
             height,
             linewidth=0.65,
             color=colours[site["name"]],
@@ -86,10 +113,13 @@ def station_limb_figure(campaign):
             if site["clipped"][side]:
                 contacts = contacts[1:] if side == 0 else contacts[:-1]
             i = np.searchsorted(t, contacts)
+            terrain_bounds.update_from_data_xy(
+                np.column_stack((x[i], height[i])), ignore=False
+            )
             # Keep the contact angle exact. A one-point gap exposes the intersection.
-            shift = ScaledTranslation(0, sign / 72, fig.dpi_scale_trans)
+            shift = ScaledTranslation(0, sign / 72, ax.figure.dpi_scale_trans)
             ax.plot(
-                a[i],
+                x[i],
                 height[i],
                 linestyle="none",
                 marker=marker,
@@ -98,15 +128,30 @@ def station_limb_figure(campaign):
                 color=track.get_color(),
                 transform=ax.transData + shift,
             )
+            if inspect and site["name"] == campaign["active_station"]:
+                first = 2 if side == 0 and site["clipped"][0] else side
+                for j, index in enumerate(i):
+                    ax.plot(
+                        x[index],
+                        height[index],
+                        "o",
+                        markersize=9,
+                        fillstyle="none",
+                        color=track.get_color(),
+                        gid=f"inspect-synoptic-{first + 2 * j}",
+                    )
+    # Clear stellar tracks can extend far above the relief. Frame the terrain
+    # and the edge actually sampled at every station's contact.
+    ax.dataLim.set(terrain_bounds)
+    ax.autoscale_view()
     if ax.get_ylim()[0] <= 0 <= ax.get_ylim()[1]:
         ax.axhline(0, linewidth=0.6, linestyle=":", color="0.5", zorder=0)
     if scale := campaign.get("height_arcsec_per_km"):
         angular_height_axis(ax, scale, above="reference sphere")
-    ax.set(
-        xlabel="Axis angle east of lunar north (°)",
-        ylabel="Projected height above reference sphere (km)",
-    )
-    return fig
+    ax.set_ylabel("Projected height above reference sphere (km)")
+    if clock is not None:
+        ax.set_xlim(time[0], time[-1])
+        ax.tick_params(bottom=False, labelbottom=False)
 
 
 def comparison_figure(profiles):

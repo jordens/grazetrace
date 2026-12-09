@@ -12,6 +12,8 @@ test("the station sheet links contacts offline and prints in light", async ({ pa
   await expect(page.locator("#coordinates tr")).toHaveCount(mapData.stations.length);
   await page.locator(".contact-time").first().click();
   await expect(page.locator("#lunar-terrain .selected")).toBeVisible();
+  if (mapData.stations.length > 1)
+    await expect(page.locator('#prediction [id^="inspect-synoptic-"].selected')).toBeVisible();
   const control = page.getByLabel("Appearance");
   const figure = page.locator("#prediction svg");
   await page.emulateMedia({ colorScheme: "dark" });

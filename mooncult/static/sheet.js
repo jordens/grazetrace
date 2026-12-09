@@ -17,7 +17,7 @@ report.addEventListener("click", (event) => {
     .forEach((mark) => mark.classList.remove("selected"));
   if (select) {
     button.setAttribute("aria-pressed", "true");
-    for (const panel of ["limb", "timeline", "terrain"])
+    for (const panel of ["synoptic", "limb", "timeline", "terrain"])
       document
         .getElementById("inspect-" + panel + "-" + button.dataset.contact)
         ?.classList.add("selected");
