@@ -67,7 +67,7 @@ jobs:
       - uses: actions/cache@v6
         with:
           path: data
-          key: reference-${{ hashFiles('mooncult/fetch.py') }}
+          key: reference-${{ hashFiles('mooncult/fetch.py', 'mooncult/zodiac.py') }}
       - run: python -m mooncult.fetch
       - run: python -m unittest discover -s tests
       - uses: actions/setup-node@v7
@@ -89,6 +89,9 @@ jobs:
       - run: npm run test:browser -- --grep download-only
         env:
           MOONCULT_DOWNLOAD_ONLY: "1"
+      - name: Build regional graze calendars with the installed planner
+        if: github.ref == 'refs/heads/main'
+        run: python tools/build_calendars.py "$RUNNER_TEMP/pages/calendars"
       - uses: actions/upload-pages-artifact@v5
         if: github.ref == 'refs/heads/main'
         with:
