@@ -25,7 +25,7 @@ from .report_notes import (
     profile_caption,
 )
 from .roads import read_road_features, road_metadata
-from .station_tracks import last_shared_angle
+from .station_tracks import count_guide_reference
 from .templating import render_page
 from .transect import interesting_span
 
@@ -123,7 +123,7 @@ def prediction_view(campaign, *, editable=False):
     active_station_name = campaign.get("active_station")
     navigation = []
     guide = None
-    count_reference = last_shared_angle(campaign)
+    count_reference = count_guide_reference(campaign)
     plot = profile_figure(campaign, timeline=True)
     if "transect" in campaign:
         navigation.append(("sites", "Station map"))
@@ -153,7 +153,11 @@ def prediction_view(campaign, *, editable=False):
                 max(limits[1], projected_offsets.max()),
             ]
             times = np.asarray(campaign["profile"])[:, 0]
-            count_time = times[-1] if count_reference is None else count_reference[1]
+            count_time = (
+                (times[0] + times[-1]) / 2
+                if count_reference is None
+                else count_reference[1]
+            )
             click = {
                 "height_km": height.tolist(),
                 "zero_m": zero,

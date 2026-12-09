@@ -48,8 +48,8 @@ def matched_angle_clock(campaign):
     return scan
 
 
-def last_shared_angle(campaign):
-    """Return (lunar axis angle, selected reception time) at the common scan end."""
+def count_guide_reference(campaign):
+    """Shared angle nearest selected closest approach and its selected reception time."""
     tracks = campaign.get("station_limb_tracks")
     if not tracks:
         return None
@@ -63,9 +63,12 @@ def last_shared_angle(campaign):
         high = min(high, max(samples[0], samples[-1]))
     if low > high:
         return None
+    # Each station scan is centred in time on its own closest approach.
+    centre = (time[0] + time[-1]) / 2
+    target = np.clip(np.interp(centre, time, angle), low, high)
     if angle[0] > angle[-1]:
-        return low, np.interp(low, angle[::-1], time[::-1])
-    return high, np.interp(high, angle, time)
+        angle, time = angle[::-1], time[::-1]
+    return target, np.interp(target, angle, time)
 
 
 def synoptic_skyline(campaign):
@@ -107,7 +110,7 @@ def draw_station_limb(ax, campaign, clock, *, inspect, counts=None):
         terrain_bounds = ax.dataLim.frozen()
     scan = np.asarray(campaign["axis_angle_track"])
     sphere = campaign["sphere_height_km"]
-    reference = last_shared_angle(campaign) if counts is not None else None
+    reference = count_guide_reference(campaign) if counts is not None else None
 
     colours = station_colours(campaign)
     for site in campaign["stations"]:

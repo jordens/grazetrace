@@ -28,8 +28,8 @@ from .figures import (
 from .geometry import location
 from .station_tracks import (
     contact_times,
+    count_guide_reference,
     draw_station_limb,
-    last_shared_angle,
     mark_contacts,
     matched_angle_clock,
 )
@@ -256,7 +256,7 @@ def draw_limb(ridge, counts, campaign, time, *, standalone):
         ticks = ticks[(ticks >= arc[0]) & (ticks <= arc[-1])]
         upper = ridge.secondary_xaxis("top")
         tick_times = np.interp(ticks, arc, sample_time)
-        reference = last_shared_angle(campaign)
+        reference = count_guide_reference(campaign)
         labels = [f"{tick:g}" for tick in ticks]
         if reference is not None:
             angle, instant = reference
@@ -273,11 +273,12 @@ def draw_limb(ridge, counts, campaign, time, *, standalone):
         if reference is not None:
             tick = upper.xaxis.get_major_ticks()[-1]
             tick.label2.set_weight("bold")
-            tick.label2.set_ha("right")
-            tick.label2.set_transform(
-                tick.label2.get_transform()
-                + ScaledTranslation(-5 / 72, 0, ridge.figure.dpi_scale_trans)
-            )
+            if instant > scan[-1, 0] - 0.09 * np.ptp(sample_time):
+                tick.label2.set_ha("right")
+                tick.label2.set_transform(
+                    tick.label2.get_transform()
+                    + ScaledTranslation(-5 / 72, 0, ridge.figure.dpi_scale_trans)
+                )
             tick.tick2line.set_markersize(6)
     station = campaign.get("active_station")
     for site in campaign["stations"]:
