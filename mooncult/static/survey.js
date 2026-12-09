@@ -2,7 +2,16 @@
 // signed limb illumination and illuminated disc percentage.
 const field = (id) => document.getElementById(id);
 const survey = JSON.parse(field("survey").textContent);
-const paths = JSON.parse(field("paths").textContent);
+const paths = JSON.parse(field("paths").textContent).map(
+  ({ star, limit, deltas }) => {
+    const scale = [1000, 1000, 10, 1000, 1000, 1000, 1000];
+    const point = scale.map(() => 0);
+    const rows = deltas.map((delta) =>
+      delta.map((d, i) => (point[i] += d) / scale[i]),
+    );
+    return { star, limit, rows };
+  },
+);
 const iso = (t) => new Date(t * 1000).toISOString();
 const mix = (a, b, f) => a.map((v, i) => v + f * (b[i] - v));
 const map = L.map("map", { preferCanvas: true });

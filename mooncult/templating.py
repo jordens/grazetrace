@@ -14,7 +14,7 @@ templates = Environment(
     trim_blocks=True,
     lstrip_blocks=True,
 )
-templates.policies["json.dumps_kwargs"] = {"allow_nan": False}
+templates.policies["json.dumps_kwargs"] = {"allow_nan": False, "separators": (",", ":")}
 
 
 @cache

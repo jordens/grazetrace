@@ -265,6 +265,12 @@ def map_rows(rows, magnitude):
     return data[sorted(keep)].round(3).tolist()
 
 
+def encode_map_rows(rows):
+    """Encode the map's decimal grid as an initial point and integer differences."""
+    points = np.rint(np.asarray(rows) * [1000, 1000, 10, 1000, 1000, 1000, 1000])
+    return np.diff(points.astype(np.int64), axis=0, prepend=0).tolist()
+
+
 def main(argv=None):
     parser = argparse.ArgumentParser(
         description="Map regional mean-limb stellar grazes on WGS84."
@@ -326,7 +332,7 @@ def main(argv=None):
         {
             "star": p["star"]["source"],
             "limit": p["limit"],
-            "rows": map_rows(p["rows"], p["star"]["magnitude"]),
+            "deltas": encode_map_rows(map_rows(p["rows"], p["star"]["magnitude"])),
         }
         for p in paths
     ]

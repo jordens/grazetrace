@@ -8,10 +8,11 @@ test("magnitude changes preserve the map and a qualifying scout selection", asyn
 import sys
 from pathlib import Path
 from mooncult.templating import render_page
+from mooncult.survey import encode_map_rows
 star = {"identifiers":["XZ 1"], "source":"XZ80Q 1", "magnitude":4}
 survey = {"start":"2027-01-01", "end":"2027-02-01", "bbox":[0,0,2,2],
           "faintest":6.5, "eop_end":"2027-12-01", "catalogue_sha256":"test", "stars":{"1":star}}
-track = {"star":"1", "limit":"N", "rows":[[0,0,1798800000,30,-15,-1,50],[1,1,1798800060,30,-15,-1,50]]}
+track = {"star":"1", "limit":"N", "deltas":encode_map_rows([[0,0,1798800000,30,-15,-1,50],[1,1,1798800060,30,-15,-1,50]])}
 Path(sys.argv[1]).write_text(render_page("survey.html", standalone=True, survey=survey, paths=[track]), encoding="utf-8")
 `, file]);
   await page.context().setOffline(true);
@@ -23,6 +24,9 @@ Path(sys.argv[1]).write_text(render_page("survey.html", standalone=True, survey=
   const rect = await map.boundingBox();
   const scout = page.getByRole("link", { name: "Download event for Scout" });
   const event = await scout.getAttribute("href");
+  const picked = JSON.parse(decodeURIComponent(event.split(",")[1]));
+  expect(picked.reference).toEqual({ latitude: 1, longitude: 1, height: 0 });
+  expect(picked.epoch).toBe("2027-01-01T10:41:00.000Z");
   await mag.fill("5");
   await expect(scout).toHaveAttribute("href", event);
   await expect(scout).toBeVisible();
