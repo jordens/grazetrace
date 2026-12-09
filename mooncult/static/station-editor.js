@@ -6,6 +6,7 @@ import {
   plan,
   localPoint,
   apertureBasis,
+  showTerrainHeight,
   map,
   stationPins,
   guide,
@@ -251,8 +252,7 @@ function fillCells(row, site) {
   coordinateCells(row, site);
   const surface = row.insertCell();
   if (site.mapped_surface) {
-    surface.textContent = site.mapped_surface.height.toFixed(1);
-    surface.title = site.mapped_surface.source;
+    showTerrainHeight(surface, site.mapped_surface);
   } else {
     const lookup = document.createElement("button");
     lookup.textContent = "Look up";
@@ -270,6 +270,7 @@ function fillCells(row, site) {
   input.step = "any";
   input.required = true;
   input.value = site.height;
+  input.title = site.height_source ?? "";
   input.setAttribute(
     "aria-label",
     "Aperture height in metres for station " + site.name,
