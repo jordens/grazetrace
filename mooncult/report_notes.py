@@ -231,54 +231,41 @@ def model_sources(campaign, predicted):
 
 def profile_caption(campaign):
     field_station = campaign.get("active_station")
-    caption = (
-        "Bars span each station’s predicted dark intervals."
-        if any("dark" in s for s in campaign["stations"])
-        else campaign.get("placement", "")
-    )
+    notes = []
     if "relief" in campaign:
-        caption = (
-            "The solid zero line is the stellar ray. The left panel counts crossings of the displayed skyline at each constant height. "
-            + caption
+        skyline = (
+            f"{field_station}’s skyline" if field_station else "the reference skyline"
+        )
+        notes.append(
+            f"The count panel gives crossings of {skyline} at each constant height."
         )
         if campaign.get("station_limb_tracks"):
-            caption += " Dashed cuts compare ray heights at matching lunar axis angles on the selected station’s clock. The count panel carries over their starting heights. Labels give each station’s own contact count."
-        if "sphere_height_km" in campaign:
-            caption += " The dotted curve marks the lunar reference sphere."
+            notes.append(
+                f"Dashed cuts align stations at the same lunar angle on {field_station}’s clock. Their starting heights extend into the count panel. Labels give each instrument’s predicted count."
+            )
+    if any("dark" in site for site in campaign["stations"]):
+        notes.append("Bars show predicted dark intervals.")
+    elif placement := campaign.get("placement"):
+        notes.append(placement)
     if any(any(site.get("clipped", [])) for site in campaign["stations"]):
-        caption += " Arrowheads mark intervals extending beyond the prediction window."
-    active = next((s for s in campaign["stations"] if s["name"] == field_station), {})
-    if active.get("penetration_time"):
-        caption += " Filled dots mark deepest penetration."
-    if active.get("clearance_time"):
-        caption += " Open circles mark greatest clearance between dark intervals."
+        notes.append("Arrowheads mark intervals continuing beyond the time window.")
     if campaign.get("inputs", {}).get("event", {}).get("observations"):
-        caption += " Observed rows show reported intervals. Gaps carry no information about recording coverage."
-    if "stellar_cut" in campaign:
-        caption += (
-            " The band around the ray gives the stellar position uncertainty (±1σ)."
+        notes.append(
+            "Observed rows show reported intervals. Recording coverage between them is unknown."
         )
     sensitive = [
-        site["name"]
-        for site in campaign["stations"]
-        if site.get("sampling_sensitive")
-        and (not field_station or site["name"] == field_station)
+        site["name"] for site in campaign["stations"] if site.get("sampling_sensitive")
     ]
     if sensitive:
-        caption += (
-            " Record through the gaps at "
-            + ", ".join(sensitive)
-            + ", where coarser time sampling changes the contact count."
+        notes.append(
+            f"Coarser time sampling changes the predicted count at {', '.join(sensitive)}."
         )
-    if field := campaign.get("crests"):
-        caption += (
-            " Zero depth is the sky plane through the lunar centre."
-            if "depth_unit" in field
-            else " Colour distinguishes Earthward and starward crests."
-        )
-        if field["partial"]:
-            caption += " Cropped DEM coverage is partial."
-    return caption
+    field = campaign.get("crests", {})
+    if field and "depth_unit" not in field:
+        notes.append("Crest colours distinguish earthward and starward terrain.")
+    if field.get("partial"):
+        notes.append("The DEM crop covers only part of the crest search.")
+    return " ".join(notes)
 
 
 def observing_summary(campaign, table_sites, epoch):

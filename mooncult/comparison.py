@@ -3,6 +3,7 @@
 import numpy as np
 from astropy import units as u
 from astropy.time import Time
+from matplotlib.lines import Line2D
 from matplotlib.markers import TICKDOWN, TICKUP
 from matplotlib.transforms import ScaledTranslation
 
@@ -78,7 +79,6 @@ def station_limb_figure(campaign):
             height,
             linewidth=0.65,
             color=colours[site["name"]],
-            label=site["name"],
         )
         intervals = np.asarray(site["dark"]).reshape(-1, 2)
         for side, marker, sign in ((0, TICKDOWN, -1), (1, TICKUP, 1)):
@@ -105,11 +105,6 @@ def station_limb_figure(campaign):
     ax.set(
         xlabel="Axis angle east of lunar north (°)",
         ylabel="Projected height above reference sphere (km)",
-    )
-    fig.legend(
-        loc="outside upper center",
-        ncols=min(8, len(campaign["stations"])),
-        frameon=False,
     )
     return fig
 
@@ -161,10 +156,30 @@ def comparison_figure(profiles):
                     fillstyle="none",
                     color=marker_colour,
                 )
-    key = "━ DEM limb"
+    styles = [Line2D([], [], color="0.3", label="DEM limb")]
     if any("ray_m" in profile for profile in profiles):
-        key += "    – – stellar track"
-    limb.set_title(key + "    ▽ observed D    △ observed R", loc="left")
+        styles.append(
+            Line2D([], [], color="0.3", linestyle="--", label="Stellar track")
+        )
+    for marker, label in (("v", "Observed D"), ("^", "Observed R")):
+        styles.append(
+            Line2D(
+                [],
+                [],
+                color="0.3",
+                linestyle="none",
+                marker=marker,
+                fillstyle="none",
+                label=label,
+            )
+        )
+    figure.legend(
+        handles=styles,
+        loc="outside lower center",
+        ncols=len(styles),
+        frameon=False,
+        fontsize="small",
+    )
     limb.set_ylabel("Projected height above\nreference sphere (m)")
     residual.axhline(0, color="0.5", linewidth=0.7, zorder=0)
     residual.set_ylabel("Observed − predicted\nheight (m)")

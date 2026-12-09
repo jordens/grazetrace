@@ -47,7 +47,7 @@ def depth_colormap():
 
 def draw_sunlight(ridge, campaign, time, trace_time, relief):
     if "skyline_sunlight" not in campaign:
-        return
+        return []
     light = np.asarray(campaign["skyline_sunlight"])
     face = campaign["crests"]["face_sunlight"]
     levels = np.asarray(face["levels_m"]) / 1000
@@ -96,8 +96,7 @@ def draw_sunlight(ridge, campaign, time, trace_time, relief):
         )
     if missing.any() or np.any(light == -1):
         keys.append(Patch(color="#a6a6af", label="Solar visibility unresolved"))
-    if keys:
-        ridge.legend(handles=keys, loc="best", framealpha=0.9)
+    return keys
 
 
 def draw_station_cuts(ridge, counts, campaign, scan):
@@ -159,6 +158,7 @@ def draw_limb(ridge, counts, timeline_axis, campaign, time):
             linewidth=0.65,
             zorder=1.8,
             gid="reference-sphere",
+            label="Reference sphere",
         )
     depth = np.asarray(campaign.get("limb_depth_km", []))
     if field := campaign.get("crests"):
@@ -222,7 +222,11 @@ def draw_limb(ridge, counts, timeline_axis, campaign, time):
                 ticks=[-limit, 0, limit],
             )
             key.set_ticklabels(
-                [f"{limit:g} km earthward", "0", f"{limit:g} km starward"]
+                [
+                    f"{limit:g} km earthward",
+                    "Lunar centre plane",
+                    f"{limit:g} km starward",
+                ]
             )
             key.ax.tick_params(length=2, labelsize=8, pad=2)
     if depth.size and field and "depth_unit" in field:
@@ -256,6 +260,7 @@ def draw_limb(ridge, counts, timeline_axis, campaign, time):
             sigma,
             color="#845e95",
             alpha=0.35,
+            label="Stellar position ±1σ",
             zorder=3,
         )
     ray_colour = station_colours(campaign).get(campaign.get("active_station"), "0.25")
@@ -297,7 +302,16 @@ def draw_limb(ridge, counts, timeline_axis, campaign, time):
                 sign * np.asarray(site[kind + "_m"]) / 1000,
                 kind,
             )
-    draw_sunlight(ridge, campaign, time, trace_time, relief)
+    sunlight = draw_sunlight(ridge, campaign, time, trace_time, relief)
+    handles, _ = ridge.get_legend_handles_labels()
+    if handles or sunlight:
+        ridge.figure.legend(
+            handles=[*handles, *sunlight],
+            loc="outside lower center",
+            ncols=4,
+            frameon=False,
+            fontsize="small",
+        )
     ridge.spines[["top", "right"]].set_visible(False)
     reading_grid(ridge)
 

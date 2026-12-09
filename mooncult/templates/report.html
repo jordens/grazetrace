@@ -4,10 +4,9 @@
     <div class="chart" role="img" aria-label="Lunar limb and station visibility against reception time">
       {{ timeline | safe }}
     </div>
-    <figcaption>{{ caption }}
-      {% if click_to_place %}<span id="placement-action" role="status">Click a height on the limb to move {{ station }} across track at that scan angle. The count panel uses the start of the scan.</span>{% endif %}
-    </figcaption>
+    <figcaption>{{ caption }}</figcaption>
   </figure>
+  {% if click_to_place %}<p id="placement-action" class="screen-only" role="status">Click a height to move {{ station }} across track. The limb uses the clicked angle, the count panel the start of the scan.</p>{% endif %}
 </section>
 {% if synoptic %}
   <section id="station-limb">
@@ -16,9 +15,8 @@
       <div class="chart" role="img" aria-label="Stellar tracks and predicted contacts in lunar limb coordinates">
         {{ synoptic | safe }}
       </div>
-      <figcaption>The grey skyline belongs to {{ station }}. Ticks below each stellar track mark disappearances,
-        ticks above mark reappearances, calculated with that station’s own skyline.
-        The angular scale uses {{ station }}’s lunar distance.</figcaption>
+      <figcaption>The grey skyline and angular scale use {{ station }}’s viewpoint.
+        Each track shows its own predicted disappearances (ticks below) and reappearances (ticks above).</figcaption>
     </figure>
   </section>
 {% endif %}
@@ -39,7 +37,7 @@
         {% endfor %}
       </div>
       <figcaption>
-        Contours give elevation in km above the lunar reference sphere.
+        Contours give elevation above the lunar reference sphere (km). Contact markers locate the crest that intercepts the stellar ray.
         {% if terrain_clock %}This map counts seconds from {{ terrain_clock }} UTC.{% endif %}
         <output id="crest-coordinate"></output>
       </figcaption>
@@ -55,9 +53,7 @@
         {{ comparison | safe }}
       </div>
       <figcaption>
-        Each reported contact is compared with the terrain edge at its instrument and reception time.
-        A positive residual places the observed limb farther from the lunar centre.
-        Coincident reports overlap.
+        At each reported contact time, the residual gives the stellar ray’s height above the predicted skyline at that instrument.
       </figcaption>
     </figure>
   </section>
