@@ -1,14 +1,36 @@
-"""Identity of the software that produced an issued prediction."""
+"""Software and reference data used to produce an issued prediction."""
 
 import hashlib
 import platform
 import sys
+from datetime import UTC, datetime
 from functools import cache
 from importlib.metadata import version
 from pathlib import Path
 
 import rasterio
 import spiceypy as spice
+
+from .fetch import FILES
+
+
+def prediction_provenance(terrain, astronomy, *, used_height_errors):
+    hashes = {**astronomy, **terrain.checksums}
+    sources = {}
+    for url, checksum in FILES.items():
+        name = Path(url).name
+        if hashes.get(name) == checksum:
+            sources[name] = url
+    result = {
+        "computed_utc": datetime.now(UTC).isoformat(timespec="seconds"),
+        "software": prediction_software(),
+        "reference_files": sources,
+    }
+    if terrain.parent_url:
+        result["lunar_dem_parent"] = terrain.parent_url
+    if used_height_errors:
+        result["lunar_error_file"] = terrain.error_path.name
+    return result
 
 
 @cache

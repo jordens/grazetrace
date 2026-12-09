@@ -50,6 +50,22 @@ def height_rasters(directory, kind):
         yield sorted(maps, key=lambda r: abs(r.transform.determinant))
 
 
+def station_aperture(site, rasters, default_source):
+    """Instrument position and its height above mapped ground, where available."""
+    record = {key: site[key] for key in ("name", "latitude", "longitude", "height")}
+    source = site.get("height_source", default_source)
+    sample = site.get("mapped_surface") or ground_sample(site, rasters)
+    if sample:
+        surface = surface_record(sample)
+        record["mapped_surface"] = surface
+        if source == sample.get("source"):
+            source = surface["source"]
+        if source != "reference" and surface.get("kind") == "ground":
+            record["height_above_ground_m"] = record["height"] - surface["height"]
+    record["height_source"] = source
+    return record
+
+
 def ground_sample(site, rasters):
     lon, lat = site["longitude"], site["latitude"]
     for raster in rasters:

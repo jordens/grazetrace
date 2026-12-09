@@ -1,7 +1,6 @@
 """Prepare a nominal terrain transect for an event near a known grazing limit."""
 
 from datetime import UTC, datetime, timedelta
-from pathlib import Path
 
 import numpy as np
 import spiceypy as spice
@@ -9,7 +8,7 @@ from astropy import units as u
 from astropy.time import Time
 from astropy.utils import iers
 
-from .astrometry import contact_modes, cut_errors, stellar_cut
+from .astrometry import cut_errors, stellar_cut
 from .comparison import observed_profiles
 from .corridor import (
     closest_approach,
@@ -19,7 +18,7 @@ from .corridor import (
     transect_geometry,
 )
 from .crests import crest_raster
-from .fetch import FILES, digest
+from .fetch import digest
 from .geometry import (
     REFERENCE_KM,
     ground_transect,
@@ -32,10 +31,10 @@ from .geometry import (
     target_pointing,
     unit,
 )
-from .ground import ground_sample, surface_record
+from .ground import station_aperture
 from .lighting import skyline_illumination
 from .lunar_map import lunar_map, project_limb
-from .provenance import prediction_software
+from .provenance import prediction_provenance
 from .shadow import (
     axis_angle,
     clearance,
@@ -140,22 +139,25 @@ class SynopticTracks:
         self.sphere_bounds = []
         self.max_contacts = 1
 
-    def add(self, name, site, epoch, shift, timeline):
+    def add(self, name, passage):
+        timeline = passage.timeline
         # Include every contact when sampling the otherwise smooth stellar track.
         half = self.scan.half_window
         samples = np.union1d(
             np.linspace(-half, half, int(np.ceil(half)) + 1), np.ravel(timeline.dark)
         )
         track = shadow_track(
-            site,
-            Time(epoch) + samples * u.s,
+            passage.site,
+            passage.centre + samples * u.s,
             self.scan.star,
             pressure_scale=self.scan.pressure_scale,
         )
         angles = np.degrees(axis_angle(*depth_meridians(*track)))
         angles += 360 * round((self.mean_angle - angles.mean()) / 360)
         heights = np.linalg.norm(track[0], axis=1) - REFERENCE_KM
-        self.tracks[name] = np.column_stack((samples + shift, angles, heights)).tolist()
+        self.tracks[name] = np.column_stack(
+            (samples + passage.shift, angles, heights)
+        ).tolist()
 
         # Express all skylines in the mean-limit datum before combining extents.
         edge = -timeline.clearance_m / 1000
@@ -347,81 +349,41 @@ def predict(
         if draw_crests and reference and len(sites) > 1
         else None
     )
-    for selected in sites:
-        actual = location(selected)
-        record = {k: selected[k] for k in ("name", "latitude", "longitude", "height")}
-        record["height_source"] = selected.get(
-            "height_source",
-            "manual" if reference or event.get("stations") else "reference",
-        )
-        record["offset"] = float(
-            (actual.itrs.cartesian.xyz.to_value(u.m) - origin_xyz) @ normal
-        )
-        if sample := selected.get("mapped_surface") or ground_sample(selected, ground):
-            record["mapped_surface"] = surface_record(sample)
-            if record["height_source"] == sample.get("source"):
-                record["height_source"] = record["mapped_surface"]["source"]
-            if (
-                record["height_source"] != "reference"
-                and record["mapped_surface"].get("kind") == "ground"
-            ):
-                record["height_above_ground_m"] = record["height"] - sample["height"]
-        coords = tuple(selected[k] for k in ("longitude", "latitude", "height"))
-        local_epoch = station_epoch(
-            coords, tuple(star), event["epoch"], pressure_scale=pressure_scale
-        )
-        shift = (Time(local_epoch) - anchor).to_value(u.s)
-        timeline = scan.timeline(coords, local_epoch)
-        record.update(timeline.visibility(shift))
-        if synoptic:
-            synoptic.add(selected["name"], actual, local_epoch, shift, timeline)
-        selected_view = reference is None or reference["name"] == record["name"]
-        if selected_view:
-            record["sightline"] = sightline(
-                coords,
-                local_epoch,
-                half_window,
-                tuple(star),
-                tuple(surfaces) if record["height_source"] != "reference" else (),
-            )
-        diagnostics, gaps = scan.diagnostics(
-            actual,
-            Time(local_epoch),
-            timeline,
-            shift,
+    default_source = "manual" if reference or event.get("stations") else "reference"
+    for station in sites:
+        passage = scan.at_station(station, event["epoch"], anchor)
+        modes = stellar_modes(passage.site, passage.centre)
+        measurements, gaps = scan.measurements(
+            passage,
+            error_grid,
+            modes,
             height_errors=error_hash,
             error_warning=error_warning,
         )
-        record.update(diagnostics)
-        if draw_crests and reference and selected_view:
-            cut["lunar_map_epoch"] = anchor.utc.isot + "Z"
-            projected_limb = project_limb(
-                terrain,
-                site,
-                centre,
-                star,
-                timeline.dark,
-                half_window,
-                shift,
-                skyline=np.column_stack((timeline.seconds, relief, depth)),
-                stride=stride,
-                gaps=gaps,
-                basis=lunar_basis,
-                pressure_scale=pressure_scale,
-            )
-            cut.update(lunar_map(terrain, projected_limb))
-        modes = stellar_modes(actual, Time(local_epoch))
-        if modes is not None:
-            if reference and selected_view:
-                cut["stellar_cut"] = stellar_cut(error_grid, shift, modes)
-            record["stellar_contact_modes_s"] = contact_modes(
-                timeline.seconds,
-                timeline.clearance_m,
-                timeline.dark,
-                error_grid,
-                *modes,
-            )
+        record = station_aperture(station, ground, default_source)
+        record.update(measurements)
+        position = passage.site.itrs.cartesian.xyz.to_value(u.m)
+        record["offset"] = float((position - origin_xyz) @ normal)
         stations.append(record)
+
+        if synoptic:
+            synoptic.add(station["name"], passage)
+        if reference and reference["name"] != station["name"]:
+            continue
+        record["sightline"] = sightline(
+            passage.coords,
+            passage.centre.utc.isot,
+            half_window,
+            tuple(star),
+            tuple(surfaces) if record["height_source"] != "reference" else (),
+        )
+        if reference:
+            if modes is not None:
+                cut["stellar_cut"] = stellar_cut(error_grid, passage.shift, modes)
+            if draw_crests:
+                cut["lunar_map_epoch"] = anchor.utc.isot + "Z"
+                projected_limb = project_limb(scan, passage, gaps, lunar_basis)
+                cut.update(lunar_map(terrain, projected_limb))
     if synoptic:
         cut["station_limb_tracks"] = synoptic.tracks
         cut["plot_limits"] = synoptic.plot_limits(reference["name"])
@@ -429,22 +391,11 @@ def predict(
         "title": event["title"],
         "source": f"{terrain.description}.",
         "ray_model": "solar-midpoint-standard-air-v1",
-        "provenance": {
-            "computed_utc": datetime.now(UTC).isoformat(timespec="seconds"),
-            "software": prediction_software(),
-            "reference_files": {
-                Path(url).name: url
-                for url, expected in FILES.items()
-                if expected == terrain.checksums.get(Path(url).name)
-                or expected == event.get("astronomy_sha256", {}).get(Path(url).name)
-            },
-            **({"lunar_dem_parent": terrain.parent_url} if terrain.parent_url else {}),
-            **(
-                {"lunar_error_file": terrain.error_path.name}
-                if error_hash and not error_warning
-                else {}
-            ),
-        },
+        "provenance": prediction_provenance(
+            terrain,
+            event.get("astronomy_sha256", {}),
+            used_height_errors=error_hash and not error_warning,
+        ),
         "terrain_error_sha256": expected_error_hash,
         "epoch": anchor.utc.isot + "Z",
         "closest_approach": centre.utc.isot + "Z",

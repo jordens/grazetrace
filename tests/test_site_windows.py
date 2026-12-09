@@ -25,6 +25,7 @@ from grazetrace.geometry import (
 )
 from grazetrace.predict import nearest_utc_minute, predict
 from grazetrace.profile import profile_figure
+from grazetrace.session import PlanningSession
 from grazetrace.station_tracks import (
     contact_edge_difference_m,
     count_guide_reference,
@@ -244,6 +245,19 @@ class StationWindows(unittest.TestCase):
                 )
                 for active in sites
             ]
+        # A portable project can be recomputed in batch with the same station results.
+        original = issued_project(dict(views[0], inputs={"event": event}))
+        batch_input = dict(
+            editable_project(original),
+            terrain="ldem_16.lbl",
+            sampling={"step": 1, "station_step": 1, "half_window": 150},
+            scouting={"ground": [], "surface": []},
+        )
+        with PlanningSession(DATA) as session:
+            compact = session.predict(None, batch_input, project_only=True)
+        self.assertEqual(
+            compact["prediction"]["stations"], original["prediction"]["stations"]
+        )
         east, west = views[0]["stations"]
         for view in views:
             project = issued_project(dict(view, inputs={"event": event}))

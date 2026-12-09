@@ -15,6 +15,11 @@ def main():
     parser.add_argument("output", type=Path)
     parser.add_argument("--data", type=Path)
     parser.add_argument(
+        "--project-only",
+        action="store_true",
+        help="write a portable project with station measurements and skip report graphics and the map corridor",
+    )
+    parser.add_argument(
         "--terrain", help="select auto or override the event's terrain filename"
     )
     parser.add_argument(
@@ -71,7 +76,11 @@ def main():
     }
     with PlanningSession(args.data or default_data_directory()) as session:
         campaign = session.predict(
-            None, event, mean_limb=args.mean_limb or "stations" not in event, grid=grid
+            None,
+            event,
+            mean_limb=args.mean_limb or "stations" not in event,
+            grid=grid,
+            project_only=args.project_only,
         )
     args.output.write_text(
         json.dumps(campaign, indent=2, allow_nan=False), encoding="utf-8"

@@ -10,8 +10,9 @@ from astropy.coordinates import EarthLocation
 from astropy.time import Time
 from rasterio.errors import RasterioIOError
 
+from .astrometry import contact_modes
 from .corridor import closest_approach
-from .geometry import fresnel_length, shadow_track, visible_pointing
+from .geometry import fresnel_length, location, shadow_track, visible_pointing
 from .shadow import (
     clearance,
     contact_radial_rates,
@@ -65,24 +66,39 @@ class ContactScan:
             pressure_scale=self.pressure_scale,
         )
 
-    def diagnostics(
-        self, site, epoch, timeline, shift, *, height_errors, error_warning
-    ):
-        """Contact slopes and uncertainties, plus indices of the bright-interval extrema."""
+    def at_station(self, station, event_epoch, anchor):
+        coords = tuple(station[k] for k in ("longitude", "latitude", "height"))
+        epoch = station_epoch(
+            coords, tuple(self.star), event_epoch, pressure_scale=self.pressure_scale
+        )
+        centre = Time(epoch)
+        centre.precision = 6
+        return StationPass(
+            coords,
+            location(station),
+            centre,
+            (centre - anchor).to_value(u.s),
+            self.timeline(coords, epoch),
+        )
+
+    def measurements(self, passage, error_grid, modes, *, height_errors, error_warning):
+        """Campaign-clock measurements and indices of bright-interval extrema."""
+        timeline = passage.timeline
         seconds, distance, dark = timeline.seconds, timeline.clearance_m, timeline.dark
         rates = contact_radial_rates(seconds, distance, dark)
         peaks, gaps = interval_extrema(seconds, distance, dark)
         result = {
+            **timeline.visibility(passage.shift),
             "radial_rate_m_s": rates,
             "penetration_m": (-distance[peaks]).tolist(),
-            "penetration_time": (seconds[peaks] + shift).tolist(),
+            "penetration_time": (seconds[peaks] + passage.shift).tolist(),
             "clearance_m": distance[gaps].tolist(),
-            "clearance_time": (seconds[gaps] + shift).tolist(),
+            "clearance_time": (seconds[gaps] + passage.shift).tolist(),
         }
         result["fresnel_s"] = fresnel_times(
             self.terrain,
-            site,
-            epoch,
+            passage.site,
+            passage.centre,
             self.star,
             seconds,
             distance,
@@ -96,8 +112,8 @@ class ContactScan:
             try:
                 result["terrain_contact_errors"] = terrain_contact_errors(
                     self.terrain,
-                    site,
-                    epoch,
+                    passage.site,
+                    passage.centre,
                     self.star,
                     seconds,
                     distance,
@@ -106,7 +122,22 @@ class ContactScan:
                 )
             except (RasterioIOError, ValueError) as exc:
                 result["terrain_error_warning"] = str(exc)
+        if modes is not None:
+            result["stellar_contact_modes_s"] = contact_modes(
+                seconds, distance, dark, error_grid, *modes
+            )
         return result, gaps
+
+
+@dataclass(frozen=True)
+class StationPass:
+    """Station clearance samples on a local clock centred on closest approach."""
+
+    coords: tuple
+    site: EarthLocation
+    centre: Time
+    shift: float  # Local time zero in seconds on the campaign clock.
+    timeline: StationTimeline
 
 
 @lru_cache(maxsize=128)

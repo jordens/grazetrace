@@ -9,7 +9,7 @@ from pathlib import Path
 import spiceypy as spice
 from astropy.utils import iers
 
-from .campaign import sampling_settings
+from .campaign import issued_project, sampling_settings
 from .fetch import KERNELS, astronomy_inputs, verify_astronomy
 from .ground import (
     deployment_rasters,
@@ -117,9 +117,16 @@ class PlanningSession:
         return self._corridors[key]
 
     def predict(
-        self, campaign, event, *, estimate_height=False, mean_limb=False, grid=None
+        self,
+        campaign,
+        event,
+        *,
+        estimate_height=False,
+        mean_limb=False,
+        grid=None,
+        project_only=False,
     ):
-        """Resolve the array and return its prediction and reproducible inputs."""
+        """Return a report-ready campaign, or its portable station project with project_only."""
         if "stations" not in event and not mean_limb:
             count = event.get("station_count", 5)
             if type(count) is not int or not 1 <= count <= 64:
@@ -158,6 +165,7 @@ class PlanningSession:
                 surfaces=surfaces,
                 sites=sites,
                 timeline_epoch=event.get("timeline_epoch"),
+                draw_crests=not project_only,
                 **(grid or {}),
             )
             inputs = {
@@ -168,8 +176,10 @@ class PlanningSession:
                 "timeline_epoch": updated["epoch"],
                 "sampling": settings,
             }
+            updated["inputs"] = {"event": inputs}
+            if project_only:
+                return issued_project(updated)
             updated["corridor"] = self._corridor(
                 campaign, inputs, updated["ray_model"], terrain, settings
             )
-            updated["inputs"] = {"event": inputs}
         return updated

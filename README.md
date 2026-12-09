@@ -78,7 +78,7 @@ python -m grazetrace.predict station-plan.json build/prediction.json
 python -m grazetrace.planner build/prediction.json build/field.html
 ```
 
-Run `python -m grazetrace.predict --help` for array placement and plot options. [Local surveys, maps and offline data](docs/data-acquisition.md)
+For station measurements in a portable project, run `python -m grazetrace.predict station-plan.json result.project.json --project-only`. Open the result in the planner to continue editing. [Local surveys, maps and offline data](docs/data-acquisition.md)
 
 [Published observations and forecast comparisons](benchmarks/README.md) · [Planner design](docs/design.md) · [Geometry and numerical methods](docs/graze_geometry.md) · [BSD 2-Clause licence](LICENSE) · [Third-party notices](NOTICE.md)
 

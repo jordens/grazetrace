@@ -61,26 +61,16 @@ class ProjectedLimb:
     incomplete: bool
 
 
-def project_limb(
-    terrain,
-    site,
-    centre,
-    star,
-    dark,
-    half_window,
-    clock_offset,
-    *,
-    skyline,
-    stride,
-    gaps,
-    basis,
-    pressure_scale=1.0,
-):
+def project_limb(scan, passage, gaps, basis):
     """Project crest pixels, ray crossings and contact points onto the station map."""
     # At fixed depth angle, u' = n' cos(beta) + s' sin(beta).
     # Estimate the speed of the moving meridian in the lunar body frame.
-    epochs = centre + np.array([-half_window, 0, half_window]) * u.s
-    motion = shadow_track(site, epochs, star, pressure_scale=pressure_scale)
+    terrain, half_window = scan.terrain, scan.half_window
+    timeline, clock_offset = passage.timeline, passage.shift
+    epochs = passage.centre + np.array([-half_window, 0, half_window]) * u.s
+    motion = shadow_track(
+        passage.site, epochs, scan.star, pressure_scale=scan.pressure_scale
+    )
     n, s = depth_meridians(*motion)
     angular_step = np.hypot(
         np.linalg.norm(np.diff(n, axis=0), axis=1),
@@ -89,7 +79,7 @@ def project_limb(
     sweep_m_s = terrain.outer_radius * angular_step.max() / half_window
     # Each strip belongs to one dark interval, including sub-display-width pairs.
     midpoints, edges, contacts = [], [], []
-    for interval, (start, end) in enumerate(dark):
+    for interval, (start, end) in enumerate(timeline.dark):
         nodes = np.linspace(
             start,
             end,
@@ -111,28 +101,36 @@ def project_limb(
     ticks = ticks[abs(ticks) <= half_window]
     if abs(clock_offset) <= half_window:
         ticks = np.union1d(ticks, [-clock_offset])
-    crest_times, relief, depth = skyline.T
+    crest_times = timeline.seconds
     times = np.unique(
         np.r_[
             -half_window,
             0,
             half_window,
             ticks,
-            crest_times[::stride],
+            crest_times[:: scan.subdivisions],
             midpoints,
             np.ravel(edges),
             [t for _, t in contacts],
         ]
     )
     track = shadow_track(
-        site, centre + times * u.s, star, pressure_scale=pressure_scale
+        passage.site,
+        passage.centre + times * u.s,
+        scan.star,
+        pressure_scale=scan.pressure_scale,
     )
     radial, rays = depth_meridians(*track)
     impact = np.linalg.norm(track[0], axis=1) * 1000
     map_axes = basis[1:]
     # Interpolate the moving meridian, preserving every sampled winning depth.
     weights = unit(
-        np.column_stack((np.interp(crest_times, times, impact) + relief, depth))
+        np.column_stack(
+            (
+                np.interp(crest_times, times, impact) - timeline.clearance_m,
+                timeline.depth_m,
+            )
+        )
     )
     projected_meridians = REFERENCE_KM * (np.stack((radial, rays), axis=1) @ map_axes.T)
     meridians = make_interp_spline(times, projected_meridians, k=1)(crest_times)
