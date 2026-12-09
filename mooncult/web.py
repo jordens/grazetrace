@@ -141,7 +141,10 @@ def workbench():
 
 def create_app(session, sources, desktop, dialogs, root):
     app = Flask(__name__)
-    app.config["MAX_CONTENT_LENGTH"] = 64 * 2**20
+    project_limit = 64 * 2**20
+    app.config.update(
+        MAX_CONTENT_LENGTH=project_limit, MAX_FORM_MEMORY_SIZE=project_limit
+    )
     app.extensions["mooncult"] = Workbench(session, sources, desktop, dialogs, root)
     app.register_blueprint(routes)
     app.before_request(check_local_request)

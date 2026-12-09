@@ -48,6 +48,16 @@ class DesktopRequests(unittest.TestCase):
             )
             self.assertEqual(edited.status_code, 200)
             update.assert_called_once_with(event, None)
+        with patch("mooncult.web.open_event", return_value="scouting") as opened:
+            plan = '{"title":"' + "x" * 510_000 + '"}'
+            rescout = client.post(
+                "/plan?scout",
+                base_url=LOCAL,
+                headers={"Origin": LOCAL},
+                data={"plan": plan},
+            )
+            self.assertEqual(rescout.status_code, 200)
+            self.assertEqual(len(opened.call_args.args[0]["title"]), 510_000)
         malformed = client.post(
             "/plan",
             base_url=LOCAL,
