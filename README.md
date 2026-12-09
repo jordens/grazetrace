@@ -18,7 +18,7 @@ The first search caches the DE440s ephemeris and a fixed edition of the XZ80Q zo
 
 **If you received a field sheet**, open the HTML named for your station. It works offline. The timeline shows the array on one UTC scale. Select a contact time to highlight the crossing on the limb, timeline and terrain map. [Profile coordinates](docs/graze_geometry.md#angular-coordinates-on-the-station-profile) · [Timing uncertainties](docs/graze_geometry.md#uncertainty-on-the-stellar-cut)
 
-Open the [Berlin station project](events/berlin.project.json) to explore six instrument sites for 30 December 2026. For an offline preview using the coarse global lunar terrain, sign in to GitHub and download the station B HTML artifact from the [latest successful main build](https://github.com/jordens/grazetrace/actions/workflows/test.yml?query=branch%3Amain+status%3Asuccess).
+Preview the [station B field sheet](https://jordens.github.io/grazetrace/) for the Berlin graze on 30 December 2026. The preview uses the coarse global lunar terrain. Open the [Berlin station project](events/berlin.project.json) to explore all six instrument sites.
 
 **To organise an array on Windows**, run the [Windows x64 installer](https://github.com/jordens/mooncult/releases/latest/download/Mooncult-windows-x64.exe), then open Mooncult from Start. Before the first release, the installer and Linux wheel are available as temporary downloads from successful [manual package builds](https://github.com/jordens/mooncult/actions/workflows/test.yml?query=event%3Aworkflow_dispatch).
 
