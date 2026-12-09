@@ -163,12 +163,22 @@ def draw_limb(ridge, counts, campaign, time, *, standalone):
         cmap = None
         if "depth_unit" in field:
             cmap = depth_colormap()
+            # The raster includes the winning crest. Remove its height bin at
+            # the original sample time before spreading ink into nearby columns.
+            rows, columns = pixels.shape
+            dt = (extent[1] - extent[0]) / columns
+            dh = (extent[3] - extent[2]) / rows
+            times = extent[0] + (np.arange(columns) + 0.5) * dt
+            skyline = np.interp(times, trace_time, relief)
+            levels = extent[2] + (np.arange(rows) + 0.5) * dh
+            below = levels[:, None] < skyline - dh
+            pixels = np.where(below, pixels, np.nan)
             # Widen sparse marks along time while preserving each height bin.
             ink = minimum_filter(
                 np.where(np.isfinite(pixels), pixels, np.inf),
                 size=(1, 3),
             )
-            pixels = np.where(np.isnan(pixels) & np.isfinite(ink), ink, pixels)
+            pixels = np.where(below & np.isnan(pixels) & np.isfinite(ink), ink, pixels)
             # Symmetric hundreds of km keep the same scale for nearby stations.
             limit = max(
                 100,
