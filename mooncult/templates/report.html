@@ -30,7 +30,7 @@
       </div>
       <figcaption>
         Contours give elevation above the reference sphere (km). Blue and red mark earthward and starward terrain crossings. Black follows the skyline crest, with dashes across depth changes.
-        Downward and upward triangles locate disappearances and reappearances. A cross marks the mean-limb origin when in view.
+        Away from zero depth, the time ruler is approximate. Downward and upward triangles locate disappearances and reappearances. A cross marks the mean-limb origin when in view.
         {% if terrain_clock %}This map counts seconds from {{ terrain_clock }} UTC.{% endif %}
         <output id="crest-coordinate"></output>
       </figcaption>
@@ -46,7 +46,7 @@
         {{ comparison | safe }}
       </div>
       <figcaption>
-        Solid curves show the predicted skyline and dashed curves the stellar track. Downward and upward triangles mark reported disappearances and reappearances. The residual is the ray’s height above the instrument’s predicted skyline at the reported UTC.
+        Solid curves show the predicted skyline and dashed curves the stellar track. Triangles give ray heights inferred from reported disappearances (down) and reappearances (up).
       </figcaption>
     </figure>
   </section>

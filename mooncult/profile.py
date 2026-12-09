@@ -295,7 +295,10 @@ def draw_limb(ridge, counts, campaign, time, *, standalone):
             tick_times,
             labels=labels,
         )
-        upper.set_xlabel("Axis angle east of lunar north (°)")
+        station = campaign.get("active_station")
+        upper.set_xlabel(
+            "Axis angle east of lunar north (°)" + (f" · {station}" if station else "")
+        )
         if reference is not None:
             tick = upper.xaxis.get_major_ticks()[-1]
             tick.label2.set_weight("bold")
@@ -435,6 +438,8 @@ def profile_figure(campaign, *, timeline=False, standalone=False):
             counts = figure.add_subplot(grid[0, 1], sharey=ridge)
             draw_limb(ridge, counts, campaign, time, standalone=standalone)
             if synoptic:
+                if standalone:
+                    time_label += " · shared skyline approximate for other stations"
                 panel = figure.add_subplot(grid[1, 0]) if independent else ridge
                 draw_station_limb(
                     panel, campaign, clock, inspect=not standalone, counts=counts
@@ -478,7 +483,7 @@ def profile_figure(campaign, *, timeline=False, standalone=False):
             maximum = campaign.get("plot_limits", {}).get("contacts")
             counts.set_xlim(0, 1.05 * maximum if maximum is not None else None)
             counts.xaxis.set_major_locator(MaxNLocator(nbins=3, integer=True))
-            counts.set_xlabel("Contacts")
+            counts.set_xlabel("Cut crossings")
             counts.xaxis.tick_top()
             counts.xaxis.set_label_position("top")
             counts.tick_params(axis="y", left=False, labelleft=False)
@@ -533,7 +538,7 @@ def profile_figure(campaign, *, timeline=False, standalone=False):
             orientation="horizontal",
             color="#647f79",
         )
-    counts.set_xlabel("Contact count")
+    counts.set_xlabel("Estimated contacts")
     counts.xaxis.set_major_locator(MaxNLocator(nbins=3, integer=True, min_n_ticks=1))
     counts.spines[["top", "right"]].set_visible(False)
     boundary_time = time + campaign.get("transect_delay_s", 0)
@@ -558,7 +563,7 @@ def profile_figure(campaign, *, timeline=False, standalone=False):
             annotation_clip=False,
         )
     ax.set_xlabel(time_label)
-    ax.set_ylabel(offset_label)
+    ax.set_ylabel(offset_label + "\n(linearized transect)")
     ax.axhline(0, color="#233e36", linewidth=0.9)
     levels = [site["offset"] for site in sites]
     padding = max(100, np.ptp(levels) * 0.4)

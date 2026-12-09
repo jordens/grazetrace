@@ -235,11 +235,11 @@ def profile_caption(campaign):
             f"{field_station}’s skyline" if field_station else "the reference skyline"
         )
         notes.append(
-            f"The count panel gives crossings of {skyline} at each constant height."
+            f"Horizontal cuts through {skyline} estimate contact counts at nearby sites."
         )
         if campaign.get("station_limb_tracks"):
             notes.append(
-                "Stellar tracks align by lunar axis angle. Read each contact’s angle at its tick and its station time on the timeline. Row labels give contact counts."
+                "Contact ticks align by lunar axis angle."
             )
         if cut := campaign.get("stellar_cut"):
             notes.append(
@@ -248,11 +248,11 @@ def profile_caption(campaign):
             )
     if campaign.get("station_limb_tracks"):
         notes.append(
-            "The Moon rotates between stations’ passages at the same lunar angle."
+            "Lunar rotation between passages makes the shared skyline approximate for other stations."
         )
         if (difference := contact_edge_difference_m(campaign)) is not None:
             notes.append(
-                f"At matched contacts, other stations’ rays differ from the displayed skyline by up to {difference:.2g} m."
+                f"Their contact ticks differ from it by up to {difference:.2g} m."
             )
     if any("dark" in site for site in campaign["stations"]):
         notes.append(

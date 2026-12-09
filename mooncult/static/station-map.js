@@ -309,9 +309,9 @@ function drawCorridor(value) {
       "Graze limit · " + Math.round(value.length_km) + " km";
     document.querySelector("#track-key").textContent =
       "The dashed graze limit joins sites where the star just grazes the smooth reference Moon. " +
-      "The outline connects cross-track bands with at least " +
+      "The outline estimates the band with at least " +
       value.minimum_crossings +
-      " predicted contacts at the sampled locations.";
+      " contacts from sampled cross-track cuts.";
   }
   drawTimes();
 }

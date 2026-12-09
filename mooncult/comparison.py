@@ -142,7 +142,7 @@ def comparison_figure(profiles, *, standalone=True):
         )
     limb.set_ylabel("Projected height above\nreference sphere (m)")
     residual.axhline(0, color="0.5", linewidth=0.7, zorder=0)
-    residual.set_ylabel("Observed − predicted\nheight (m)")
+    residual.set_ylabel("Ray height at contact\n− DEM skyline (m)")
     residual.set_xlabel("Axis angle east of lunar north (°)")
     for ax in (limb, residual):
         ax.spines[["top", "right"]].set_visible(False)
