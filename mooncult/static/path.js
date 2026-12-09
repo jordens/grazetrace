@@ -21,7 +21,7 @@ const status = document.querySelector("output");
 const map = L.map("map");
 streetLayer(19).addTo(map);
 solutions.forEach(addSolution);
-catalogue.add(new Option("Look up a Gaia DR3 source…", "lookup"));
+catalogue.add(new Option("Look up a Gaia DR4 or DR3 source…", "lookup"));
 function selectKnown(identifiers) {
   const matches = solutions.filter(({ star }) =>
     star.identifiers?.some((id) => identifiers.includes(id)),

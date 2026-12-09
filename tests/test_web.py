@@ -27,6 +27,21 @@ class StationMap(unittest.TestCase):
 
 
 class DesktopRequests(unittest.TestCase):
+    def test_gaia_orbit_requires_component_solution(self):
+        client = create_app(
+            SimpleNamespace(data_directory=ROOT), [], None, None, ROOT
+        ).test_client()
+        orbit = b"source_id,astrometry_origin\n42,nss_two_body_orbit\n"
+        with patch("mooncult.catalogue.urlopen", return_value=BytesIO(orbit)):
+            result = client.post(
+                "/plan?star",
+                base_url=LOCAL,
+                headers={"Origin": LOCAL},
+                data={"id": "Gaia DR4 42"},
+            )
+        self.assertEqual(result.status_code, 400)
+        self.assertIn("nss_two_body_orbit", result.get_data(as_text=True))
+
     def test_bad_import_and_broken_renderer_have_distinct_responses(self):
         app = create_app(SimpleNamespace(data_directory=ROOT), [], None, None, ROOT)
         client = app.test_client()

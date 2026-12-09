@@ -51,7 +51,7 @@ The desktop file chooser saves work on `event.json` beside it as `event.project.
 
 ## Prepare your own event
 
-Choose **New project** if you know the approximate UTC, a position near the graze limit and the target. Select a loaded target or enter its Gaia DR3 source ID.
+Choose **New project** if you know the approximate UTC, a position near the graze limit and the target. Select a loaded target or paste its full Gaia designation, e.g. `Gaia DR4 3599492076508072704`. Bare numeric IDs select DR3.
 
 Otherwise open a file:
 

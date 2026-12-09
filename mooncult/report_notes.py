@@ -77,6 +77,8 @@ def model_sources(campaign, predicted):
             links = ((origin.get("provider", "Catalogue record"), origin["url"]),)
         if "rv_km_s" in origin.get("assumed", []):
             text += " Adopted radial velocity 0 km/s (unavailable in catalogue)."
+        if origin.get("unreliable_astrometry"):
+            text += " Gaia flags this astrometry as unreliable. Check the target solution before placing stations."
         rows.append(ModelNote("Star", text, links))
     if orientation := campaign.get("earth_orientation"):
         text = (
