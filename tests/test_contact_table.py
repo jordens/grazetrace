@@ -39,11 +39,18 @@ class ContactTable(unittest.TestCase):
             "penetration_m": [4, 6],
             "clearance_m": [2.5],
         }
-        table = contact_table([site])
+        table = contact_table([site], active_station="A")
         rows = ElementTree.fromstring(table).findall(".//tbody/tr")
         self.assertEqual(
-            [[td.text for td in row.findall("td")] for row in rows],
+            [
+                ["".join(td.itertext()).strip() for td in row.findall("td")]
+                for row in rows
+            ],
             [["R", "3.00", "5.00", "-2.5"], ["D", "8.00", "≥ 4.00", "≥ +6.0"]],
+        )
+        # Map highlights use indices in the original sequence, including window edges.
+        self.assertEqual(
+            [row.find(".//button").get("data-contact") for row in rows], ["1", "2"]
         )
         self.assertIn(
             "dark at window start · duration ≥ 3.00 s · penetration ≥ 4.0 m", table

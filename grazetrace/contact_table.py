@@ -40,28 +40,106 @@ def timing_with_uncertainty(value, *components):
     )
 
 
-def contact_table(predicted, *, active_station=None, fresnel_length_m=None):
-    if not predicted:
-        return ""
-    terrain_terms = [
-        entry["shift_s"]
-        for site in predicted
-        for pair in site.get("terrain_contact_errors", [])
-        for entry in pair
-        if entry is not None
-    ]
+class StationContacts:
+    """Format a station's paired D/R endpoints in their original prediction order."""
+
+    def __init__(self, site):
+        self.site = site
+        self.times = np.ravel(site["dark"])
+        self.clipped_start, self.clipped_end = site.get("clipped", (False, False))
+        self.rates = station_radial_rates(site)
+        missing = [(None, None)] * len(site["dark"])
+        self.modes = site.get("stellar_contact_modes_s", missing)
+        self.errors = site.get("terrain_contact_errors", missing)
+        self.fresnel = site.get("fresnel_s", missing)
+
+    def contact_row(self, index, show_terrain_error):
+        pair, side = divmod(index, 2)
+        mode = self.modes[pair][side]
+        terms = [np.linalg.norm(mode) if mode is not None else None]
+        if show_terrain_error:
+            error = self.errors[pair][side]
+            terms.append(error["shift_s"] if error else None)
+        rate = self.rates[pair][side] if self.rates is not None else None
+        fresnel = self.fresnel[pair][side]
+        return {
+            "index": index,
+            "kind": "R" if side else "D",
+            "time": timing_with_uncertainty(self.times[index], *terms),
+            "rate": f"{rate:+.1f}" if rate is not None else "—",
+            "fresnel": f"{fresnel:.3f}" if fresnel is not None else "—",
+        }
+
+    def following_interval(self, index, fresnel_length_m):
+        """Duration and signed extremum up to the next contact or window boundary."""
+        pair, side = divmod(index, 2)
+        next_pair, next_side = divmod(index + 1, 2)
+        duration = self.times[index + 1] - self.times[index]
+        truncated = self.clipped_end and index + 2 == len(self.times)
+        if truncated:
+            duration_text = f"≥ {duration:.2f}"
+        else:
+            start_mode = self.modes[pair][side]
+            end_mode = self.modes[next_pair][next_side]
+            # Both endpoints respond to the same catalogue perturbation.
+            sigma = (
+                np.linalg.norm(np.subtract(end_mode, start_mode))
+                if start_mode is not None and end_mode is not None
+                else None
+            )
+            duration_text = timing_with_uncertainty(duration, sigma)
+
+        values = self.site.get("clearance_m" if side else "penetration_m", [])
+        peak = "—"
+        shallow = False
+        if pair < len(values):
+            magnitude = values[pair]
+            peak = f"{(-magnitude if side else magnitude):+.1f}"
+            if truncated:
+                peak = "≥ " + peak
+            else:
+                shallow = fresnel_length_m is not None and magnitude < fresnel_length_m
+        return {"duration": duration_text, "peak": peak, "shallow": shallow}
+
+    def group(self, show_terrain_error, fresnel_length_m):
+        rows = []
+        # Clipped endpoints bound intervals but have no D/R to report.
+        for index in range(
+            int(self.clipped_start), len(self.times) - int(self.clipped_end)
+        ):
+            row = self.contact_row(index, show_terrain_error)
+            row["interval"] = (
+                self.following_interval(index, fresnel_length_m)
+                if index + 1 < len(self.times)
+                else None
+            )
+            rows.append(row)
+
+        surface = self.site.get("sightline", {}).get("surface")
+        warning = " · check sightline" if surface and surface["margin"] < 0 else ""
+        opening = ""
+        if self.clipped_start:
+            opening = "dark at window start" if rows else "Dark throughout this window"
+            opening += f" · duration ≥ {self.times[1] - self.times[0]:.2f} s"
+            if peaks := self.site.get("penetration_m"):
+                opening += f" · penetration ≥ {peaks[0]:.1f} m"
+            if rows:
+                warning += " · " + opening
+        return {
+            "name": self.site["name"],
+            "has_diagnostics": self.rates is not None
+            or any(
+                key in self.site
+                for key in ("fresnel_s", "penetration_m", "clearance_m")
+            ),
+            "warning": warning,
+            "rows": rows,
+            "empty": opening or "No occultation in this window",
+        }
+
+
+def table_notes(predicted, terrain_terms, *, extrema, slopes, optical):
     notes = []
-    extrema = any("penetration_m" in s or "clearance_m" in s for s in predicted)
-    station_rates = [station_radial_rates(site) for site in predicted]
-    slopes = any(rates is not None for rates in station_rates)
-    headers = ["Duration (s)"]
-    if slopes:
-        headers.append("Radial rate (m/s)")
-    optical = any("fresnel_s" in s for s in predicted)
-    if optical:
-        headers.append("Fresnel timescale (s)")
-    if extrema:
-        headers.append("Peak separation (m)")
     notes.append("D = disappearance, R = reappearance.")
     if extrema:
         notes.append(
@@ -85,98 +163,45 @@ def contact_table(predicted, *, active_station=None, fresnel_length_m=None):
         if any("stellar_contact_modes_s" in site for site in predicted):
             notes.append("Parentheses give stellar 1σ in the last digits.")
         notes.append("Local lunar height errors are unavailable.")
-    for warning in dict.fromkeys(
-        site.get("terrain_error_warning") for site in predicted
+    warnings = (site.get("terrain_error_warning") for site in predicted)
+    notes.extend(dict.fromkeys(warning for warning in warnings if warning))
+    return notes
+
+
+def contact_table(predicted, *, active_station=None, fresnel_length_m=None):
+    if not predicted:
+        return ""
+    stations = [StationContacts(site) for site in predicted]
+    terrain_terms = {
+        entry["shift_s"]
+        for station in stations
+        for pair in station.errors
+        for entry in pair
+        if entry is not None
+    }
+    groups = [
+        station.group(bool(terrain_terms), fresnel_length_m) for station in stations
+    ]
+    slopes = any(station.rates is not None for station in stations)
+    optical = any("fresnel_s" in site for site in predicted)
+    extrema = any(
+        "penetration_m" in site or "clearance_m" in site for site in predicted
+    )
+    headers = ["Duration (s)"]
+    if slopes:
+        headers.append("Radial rate (m/s)")
+    if optical:
+        headers.append("Fresnel timescale (s)")
+    if extrema:
+        headers.append("Peak separation (m)")
+    notes = table_notes(
+        predicted, terrain_terms, extrema=extrema, slopes=slopes, optical=optical
+    )
+    if any(
+        row["interval"] and row["interval"]["shallow"]
+        for group in groups
+        for row in group["rows"]
     ):
-        if warning:
-            notes.append(warning)
-    shallow = False
-    groups = []
-    for site, rates in zip(predicted, station_rates, strict=True):
-        rows = []
-        times = np.ravel(site["dark"])
-        clipped_start, clipped_end = site.get("clipped", (False, False))
-        missing = [(None, None)] * len(site["dark"])
-        modes = site.get("stellar_contact_modes_s", missing)
-        for contact_index in range(int(clipped_start), len(times) - int(clipped_end)):
-            interval_index, side = divmod(contact_index, 2)
-            mode = modes[interval_index][side]
-            terms = [np.linalg.norm(mode) if mode is not None else None]
-            if terrain_terms:
-                error = site.get("terrain_contact_errors", missing)[interval_index][
-                    side
-                ]
-                terms.append(error["shift_s"] if error else None)
-            kind = "R" if side else "D"
-            row = {
-                "kind": kind,
-                "time": timing_with_uncertainty(times[contact_index], *terms),
-                "index": contact_index,
-                "duration": "",
-                "peak": "",
-            }
-            rows.append(row)
-            if slopes:
-                rate = rates[interval_index][side] if rates is not None else None
-                row["rate"] = f"{rate:+.1f}" if rate is not None else "—"
-            if optical:
-                value = site.get("fresnel_s", missing)[interval_index][side]
-                row["fresnel"] = f"{value:.3f}" if value is not None else "—"
-            if contact_index + 1 == len(times):
-                continue
-            duration_s = times[contact_index + 1] - times[contact_index]
-            next_interval, next_side = divmod(contact_index + 1, 2)
-            next_mode = modes[next_interval][next_side]
-            duration_sigma_s = (
-                np.linalg.norm(np.subtract(next_mode, mode))
-                if next_mode is not None and mode is not None
-                else None
-            )
-            row["duration"] = (
-                f"≥ {duration_s:.2f}"
-                if clipped_end and contact_index + 2 == len(times)
-                else timing_with_uncertainty(duration_s, duration_sigma_s)
-            )
-            if extrema:
-                values = site.get("clearance_m" if side else "penetration_m", [])
-                peak = (
-                    f"{(-values[interval_index] if side else values[interval_index]):+.1f}"
-                    if interval_index < len(values)
-                    else "—"
-                )
-                if clipped_end and contact_index + 2 == len(times) and peak != "—":
-                    peak = "≥ " + peak
-                elif (
-                    fresnel_length_m is not None
-                    and interval_index < len(values)
-                    and values[interval_index] < fresnel_length_m
-                ):
-                    peak += " †"
-                    shallow = True
-                row["peak"] = peak
-        surface = site.get("sightline", {}).get("surface")
-        warning = " · check sightline" if surface and surface["margin"] < 0 else ""
-        opening = ""
-        if clipped_start:
-            opening = "dark at window start" if rows else "Dark throughout this window"
-            opening += f" · duration ≥ {times[1] - times[0]:.2f} s"
-            if peaks := site.get("penetration_m"):
-                opening += f" · penetration ≥ {peaks[0]:.1f} m"
-            if rows:
-                warning += " · " + opening
-        groups.append(
-            {
-                "name": site["name"],
-                "has_diagnostics": rates is not None
-                or any(
-                    key in site for key in ("fresnel_s", "penetration_m", "clearance_m")
-                ),
-                "warning": warning,
-                "rows": rows,
-                "empty": opening or "No occultation in this window",
-            }
-        )
-    if shallow:
         notes.append(
             "† Peak separation below one Fresnel length. Diffraction can shape the whole interval."
         )
@@ -188,4 +213,5 @@ def contact_table(predicted, *, active_station=None, fresnel_length_m=None):
         notes=notes,
         slopes=slopes,
         optical=optical,
+        extrema=extrema,
     )
