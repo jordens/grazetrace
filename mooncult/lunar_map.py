@@ -44,24 +44,6 @@ def surface_crossings(terrain, radial, ray, impact, angle):
     )
 
 
-def meridian_bounds(radial, rays, basis, impact_m, timeline, outer_radius):
-    """Enclose the scanned meridians, their skyline crests and all possible hits."""
-    # A hit lies inside the DEM's bounding sphere. A clear ray can still
-    # have a winning crest beyond this angle; include its attained depth.
-    beta = max(
-        np.arccos(np.clip(impact_m.min() / outer_radius, 0, 1)),
-        np.arctan2(
-            np.abs(timeline.depth_m).max(), impact_m.min() - timeline.clearance_m.max()
-        ),
-    )
-    centre = REFERENCE_KM * (radial @ basis[1:].T)
-    span = REFERENCE_KM * np.abs(rays @ basis[1:].T) * np.sin(beta)
-    inner = centre * np.cos(beta)
-    return (np.minimum(centre, inner) - span).min(axis=0), (
-        np.maximum(centre, inner) + span
-    ).max(axis=0)
-
-
 def lunar_map(
     terrain,
     site,
@@ -75,7 +57,6 @@ def lunar_map(
     stride,
     gaps,
     basis,
-    campaign_frame=(),
     pressure_scale=1.0,
 ):
     """Render a station locator from the local DEM and its nominal dark intervals."""
@@ -147,21 +128,11 @@ def lunar_map(
     starts[1:] -= np.einsum("ni,nij->nj", weights[1:], half_steps)
     ends[:-1] += np.einsum("ni,nij->nj", weights[:-1], half_steps)
 
-    def project(i, angle):
-        q = radial[i] * np.cos(angle) + rays[i] * np.sin(angle)
-        return REFERENCE_KM * (basis @ q)
-
     band = np.arccos(np.clip(impact.min() / terrain.outer_radius, 0, 1)) + 0.0001
     angles = np.linspace(
         -band, band, 2 * int(np.ceil(band * terrain.outer_radius / HIT_SPACING_M)) + 1
     )
     earthward, starward = [], []
-    frame = [
-        project(i, 0)
-        for i in np.searchsorted(times, np.r_[-half_window, ticks, half_window])
-    ]
-    frame.extend((crest_xy.min(axis=0), crest_xy.max(axis=0)))
-    frame.extend(campaign_frame)
     incomplete = False
     for (a, b), t in zip(edges, midpoints):
         i = np.searchsorted(times, t)
@@ -177,7 +148,6 @@ def lunar_map(
                 axis=1,
             )
             strokes.extend(segments)
-            frame.extend(segments.reshape(-1, 2))
     markers = {"D": [], "R": []}
     contact_points = {}
     contact_latlon = {}
@@ -192,11 +162,19 @@ def lunar_map(
                 [np.arctan2(q[2], np.hypot(q[0], q[1])), np.arctan2(q[1], q[0])]
             ).tolist()
             contact_points[key] = point
-            frame.append(point)
             markers[label].append(point)
 
-    low, high = np.min(frame, axis=0), np.max(frame, axis=0)
-    pad = max(3, 0.07 * max(high - low))
+    frame = np.vstack(
+        (
+            starts,
+            ends,
+            np.reshape(earthward, (-1, 2)),
+            np.reshape(starward, (-1, 2)),
+            *contact_points.values(),
+        )
+    )
+    low, high = frame.min(axis=0), frame.max(axis=0)
+    pad = max(0.1, 0.04 * max(high - low))
     low, high = low - pad, high + pad
     step = max(high - low) / 540
     x, y = [np.arange(a, b + step, step) for a, b in zip(low, high)]
@@ -206,8 +184,20 @@ def lunar_map(
     elevation = (
         terrain.display_radii(q.reshape(-1, 3)).reshape(xx.shape) / 1000 - REFERENCE_KM
     )
-    fig = report_figure(8.25)
-    ax = fig.subplots()
+    # Size the page to the map. Fixed space in inches accommodates the two
+    # horizontal rulers while the data rectangle keeps square kilometres.
+    fig = report_figure(1)
+    fig.set_layout_engine(None)
+    width = fig.get_figwidth()
+    left, right, bottom, top = 0.85, 0.2, 0.55 + 0.25 * incomplete, 0.55
+    map_width = width - left - right
+    dx, dy = high - low
+    map_height = map_width * dy / dx
+    height = bottom + map_height + top
+    fig.set_figheight(height)
+    ax = fig.add_axes(
+        (left / width, bottom / height, map_width / width, map_height / height)
+    )
     if np.isfinite(elevation).any():
         ax.imshow(
             elevation,

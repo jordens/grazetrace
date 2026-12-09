@@ -50,7 +50,7 @@ from .ground import (
     resolve_stations,
 )
 from .lighting import skyline_illumination
-from .lunar_map import lunar_map, meridian_bounds
+from .lunar_map import lunar_map
 from .preparation import resolve_terrain
 from .provenance import prediction_software
 from .shadow import (
@@ -309,11 +309,9 @@ def predict(
         sites = array_sites(site, axis, offsets, event, ground)
     else:
         placement = "Station timelines use the selected instrument coordinates and ellipsoidal heights."
-    map_frame = []
     reference_bounds = []
     sphere_bounds = []
     max_count = 0
-    map_args = None
     for selected in sites:
         actual = location(selected)
         record = {k: selected[k] for k in ("name", "latitude", "longitude", "height")}
@@ -365,16 +363,6 @@ def predict(
             sphere_bounds.extend((above_sphere.min(), above_sphere.max()))
             bands = crossing_bands(edge)
             max_count = max(max_count, max((n for _, _, n in bands), default=0))
-            map_frame.extend(
-                meridian_bounds(
-                    radial,
-                    rays,
-                    lunar_basis,
-                    (heights + REFERENCE_KM) * 1000,
-                    timeline,
-                    terrain.outer_radius,
-                )
-            )
             cut.setdefault("station_limb_tracks", {})[selected["name"]] = (
                 np.column_stack((samples + shift, angles, heights)).tolist()
             )
@@ -400,11 +388,21 @@ def predict(
         record.update(diagnostics)
         if draw_crests and reference:
             cut["lunar_map_epoch"] = anchor.utc.isot + "Z"
-            map_args = (
-                timeline.dark,
-                shift,
-                np.column_stack((timeline.seconds, relief, depth)),
-                gaps,
+            cut.update(
+                lunar_map(
+                    terrain,
+                    site,
+                    centre,
+                    star,
+                    timeline.dark,
+                    half_window,
+                    shift,
+                    skyline=np.column_stack((timeline.seconds, relief, depth)),
+                    stride=stride,
+                    gaps=gaps,
+                    basis=lunar_basis,
+                    pressure_scale=pressure_scale,
+                )
             )
         modes = stellar_modes(actual, Time(local_epoch))
         if modes is not None:
@@ -427,25 +425,6 @@ def predict(
             "sphere_km": [min(sphere_bounds) - 0.1, max(sphere_bounds) + 0.1],
             "contacts": max(1, max_count),
         }
-    if map_args is not None:
-        dark, shift, skyline, gaps = map_args
-        cut.update(
-            lunar_map(
-                terrain,
-                site,
-                centre,
-                star,
-                dark,
-                half_window,
-                shift,
-                skyline=skyline,
-                stride=stride,
-                gaps=gaps,
-                basis=lunar_basis,
-                campaign_frame=map_frame,
-                pressure_scale=pressure_scale,
-            )
-        )
     return {
         "title": event["title"],
         "source": f"{terrain.description}.",

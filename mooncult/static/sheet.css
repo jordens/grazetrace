@@ -38,15 +38,16 @@ figure {
   cursor: crosshair;
 }
 .chart svg,
-.chart img {
+.terrain-image img {
   display: block;
   width: 100%;
-  min-width: 860px;
   height: auto;
+}
+.chart svg {
+  min-width: 860px;
 }
 .terrain-image {
   position: relative;
-  min-width: 860px;
 }
 [id^="inspect-"]:not(.selected) {
   display: none;
