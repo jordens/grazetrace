@@ -25,8 +25,16 @@ jobs:
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
           $version = python -c "from importlib.metadata import version; print(version('grazetrace'))"
           & "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe" "/DAppVersion=$version" tools/windows.iss
+      - name: Cache the native Paint Rock terrain window
+        if: env.PACKAGE_BUILD == 'true'
+        uses: actions/cache@v6
+        with:
+          path: ${{ runner.temp }}/paint-rock/lola60-cut-*.tif
+          key: paint-rock-native-${{ hashFiles('benchmarks/paint-rock-2024.json', 'grazetrace/preparation.py', 'grazetrace/polar_cache.py', 'grazetrace/terrain.py') }}
       - name: Replay both Paint Rock instruments on native lunar terrain
         if: env.PACKAGE_BUILD == 'true'
+        env:
+          GRAZETRACE_DATA: ${{ runner.temp }}/paint-rock
         run: |
           python -m grazetrace.fetch --event benchmarks/paint-rock-2024.json
           if ($LASTEXITCODE) { exit $LASTEXITCODE }

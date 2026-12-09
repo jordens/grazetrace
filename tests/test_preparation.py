@@ -1,19 +1,36 @@
 import tempfile
 import unittest
 from pathlib import Path
-from unittest.mock import Mock
+from unittest.mock import MagicMock, Mock, patch
+from urllib.error import HTTPError
 
 import numpy as np
 import rasterio
 from rasterio.coords import BoundingBox
 from rasterio.transform import from_origin
 
-from grazetrace.polar_cache import cached_crops, polar_crop, raster_rows
+from grazetrace.polar_cache import (
+    cached_crops,
+    polar_crop,
+    raster_rows,
+    remote_revision,
+)
 from grazetrace.preparation import depth_window, resolve_terrain, scan_terrain
 from grazetrace.terrain import PolarLola, terrain_checksums
 
 
 class NativeCrop(unittest.TestCase):
+    def test_revision_survives_temporary_service_failure(self):
+        url = "https://example.org/terrain.tif"
+        unavailable = HTTPError(url, 503, "Unavailable", {}, None)
+        reply = MagicMock()
+        reply.__enter__.return_value.headers = {"ETag": '"revision"'}
+        with (
+            patch("grazetrace.polar_cache.sleep"),
+            patch("grazetrace.polar_cache.urlopen", side_effect=[unavailable, reply]),
+        ):
+            self.assertEqual(remote_revision(url), ('"revision"', "", ""))
+
     def test_polar_margin_selects_fine_grid_on_first_visit_and_offline(self):
         # A meridional cut through 69° N passes below 60° under the global
         # radius bound, but its contributing terrain stays poleward of 60°.

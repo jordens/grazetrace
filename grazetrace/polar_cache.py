@@ -4,6 +4,7 @@ import re
 from hashlib import sha256
 from pathlib import Path
 from tempfile import NamedTemporaryFile, TemporaryDirectory
+from time import sleep
 from urllib.error import HTTPError
 from urllib.request import Request, urlopen
 
@@ -85,13 +86,19 @@ def restore_crop(path, expected):
 
 def remote_revision(url):
     """HTTP representation validators for reusing decoded rows across requests."""
-    try:
-        with urlopen(Request(url, method="HEAD"), timeout=30) as reply:
-            headers = reply.headers
-    except HTTPError as error:
-        if error.code in (405, 501):
-            return None
-        raise
+    request = Request(url, method="HEAD")
+    for attempt in range(3):
+        try:
+            with urlopen(request, timeout=30) as reply:
+                headers = reply.headers
+            break
+        except HTTPError as error:
+            error.close()
+            if error.code in (405, 501):
+                return None
+            if error.code not in (502, 503, 504) or attempt == 2:
+                raise
+            sleep(2**attempt)
     etag = headers.get("ETag", "")
     modified = headers.get("Last-Modified", "")
     if etag and not etag.startswith("W/") or modified:
