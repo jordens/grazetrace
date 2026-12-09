@@ -37,5 +37,7 @@ For North America in 2026, the magnitude-6.5 survey recovered all **146** eligib
 
 ```sh
 grazetrace search --year 2026 --bbox=-170,15,-50,75 --output north-america.html
-python benchmarks/survey.py north-america.html nam26grz.txt
+python benchmarks/survey.py north-america.html
 ```
+
+CI runs this comparison on pushes and pull requests. The benchmark caches a checksum-pinned copy of the published table and requires all 3,487 positions across the 146 limits to fall within 20 km of a matching track.

@@ -163,7 +163,15 @@ function magnitude() {
       if (entry === selected) choose(null);
     }
   }
-  field("count").textContent = count + " matching tracks";
+  const period = month.value || "all months";
+  field("count").textContent =
+    count +
+    (count === 1 ? " track" : " tracks") +
+    (circle ? " within 100 km" : "") +
+    " · " +
+    period;
+  field("all-months").hidden =
+    !circle || !month.value || month.options.length <= 2;
 }
 
 function rebuild() {
@@ -223,6 +231,10 @@ function rebuild() {
   magnitude();
 }
 month.onchange = field("observing").onchange = rebuild;
+field("all-months").onclick = () => {
+  month.value = "";
+  rebuild();
+};
 field("mag").oninput = magnitude;
 function locationFilter(point) {
   circle?.remove();

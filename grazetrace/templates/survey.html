@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% block title %}Lunar graze calendar{% endblock %}
+{% block title %}{{ survey.title }}{% endblock %}
 {% block styles %}
   {{ stylesheet("vendor/leaflet/leaflet.css", standalone) }}
   <style>
@@ -7,7 +7,8 @@
     main { max-width:94rem; margin:auto }
     .workspace { display:grid; grid-template-columns:minmax(0, 2fr) minmax(18rem,1fr); margin:.7rem 0; gap:.75rem }
     #map,.calendar { height:clamp(22rem,63vh,55rem) }
-    .calendar { overflow:auto; scrollbar-gutter:stable; overflow-anchor:none }
+    .calendar { display:flex; flex-direction:column; min-width:0 }
+    .track-list { overflow:auto; scrollbar-gutter:stable; overflow-anchor:none }
     table { width:100%; table-layout:fixed; border-collapse:collapse; font-variant-numeric:tabular-nums }
     th,td { text-align:left; padding:.25rem; border-bottom:1px solid #87958f55 }
     th { position:sticky; top:0; background:Canvas }
@@ -17,13 +18,13 @@
     .legend { display:flex; flex-wrap:wrap; gap:.3rem 1rem; font-size:.9rem }
     .legend i { display:inline-block; width:1.6rem; border-top:3px solid #245f85; vertical-align:middle }
     .legend .bright { border-top-style:dashed } .legend .day { border-top-style:dotted }
-    #detail { min-height:2.9em } #detail a { white-space:nowrap }
-    @media(max-width:700px) { .workspace { grid-template-columns:1fr } #map { height:48vh; min-height:16rem } .calendar { height:13rem } }
+    #detail { margin:.3rem 0 } #detail a { white-space:nowrap }
+    @media(max-width:700px) { .workspace { grid-template-columns:1fr } #map { height:42vh; min-height:14rem } .calendar { height:auto } .track-list { max-height:13rem } }
   </style>
 {% endblock %}
 {% block content %}
 <main>
-  <h1>Lunar graze calendar</h1>
+  <h1>{{ survey.title }}</h1>
   <div class="controls">
     <label>UTC month <select id="month"><option value="">All months</option></select></label>
     <label>Faintest magnitude <input id="mag" type="number" step="0.1" max="{{ survey.faintest }}" value="{{ survey.faintest }}" style="width:4.5rem"></label>
@@ -33,12 +34,12 @@
   <div class="workspace">
     <div id="map" aria-label="Regional grazing limits"></div>
     <section class="calendar" aria-label="Matching tracks">
-      <strong id="count" aria-live="polite"></strong>
-      <table><thead><tr><th>Day · UTC</th><th>Star</th><th>Mag.</th><th>Limit</th></tr></thead><tbody></tbody></table>
+      <div><strong id="count" aria-live="polite"></strong> <button id="all-months" hidden>Show all months</button></div>
+      <p id="detail"><span id="position">Select a track for its local UTC, or click the map to find tracks within 100 km.</span> <a id="scout" hidden download>Download event for Scout</a></p>
+      <div class="track-list"><table><thead><tr><th>Day · UTC</th><th>Star</th><th>Mag.</th><th>Limit</th></tr></thead><tbody></tbody></table></div>
     </section>
   </div>
   <div class="legend"><span><i></i> Dark limb at night</span><span><i class="bright"></i> Bright limb at night</span><span><i class="day"></i> Daylight</span></div>
-  <p id="detail"><span id="position">Select a track for its local UTC, or click the map to find tracks within 100 km.</span> <a id="scout" hidden download>Download event for Scout</a></p>
   <details><summary>Coverage and observing cuts</summary>
     <p>{{ survey.start.removesuffix('T00:00:00.000') }} to {{ survey.end.removesuffix('T00:00:00.000') }} UTC (end exclusive). XZ80Q through magnitude {{ survey.faintest }}. N and S mark the northern and southern mean-limb limits at WGS84 height zero. Observing cuts require star altitude ≥ catalogue magnitude and Sun altitude ≤ its negative, in degrees. Illumination excludes lunar eclipses.</p>
     <p>Open the selected event JSON in Grazetrace to scout the stretch. Street tiles require internet. Earth orientation uses bundled IERS data through {{ survey.eop_end }}. <a href="https://cdsarc.cds.unistra.fr/viz-bin/cat/I/291">XZ80Q catalogue</a> · <a href="https://occultations.org/publications/rasc/2026/nam26grz.htm">IOTA map conventions</a></p>

@@ -10,7 +10,7 @@ from pathlib import Path
 from grazetrace.templating import render_page
 from grazetrace.survey import encode_map_rows
 star = {"identifiers":["XZ 1"], "source":"XZ80Q 1", "magnitude":4}
-survey = {"start":"2027-01-01", "end":"2027-02-01", "bbox":[0,0,2,2],
+survey = {"title":"Test calendar", "start":"2027-01-01", "end":"2027-03-01", "bbox":[0,0,2,2],
           "faintest":6.5, "eop_end":"2027-12-01", "catalogue_sha256":"test", "stars":{"1":star}}
 track = {"star":"1", "limit":"N", "deltas":encode_map_rows([[0,0,1798800000,30,-15,-1,50],[1,1,1798800060,30,-15,-1,50]])}
 Path(sys.argv[1]).write_text(render_page("survey.html", standalone=True, survey=survey, paths=[track]), encoding="utf-8")
@@ -33,4 +33,7 @@ Path(sys.argv[1]).write_text(render_page("survey.html", standalone=True, survey=
   await mag.fill("3");
   await expect(scout).toBeHidden();
   expect(await map.boundingBox()).toEqual(rect);
+  await map.click({ position: { x: Math.round(rect.width / 2), y: Math.round(rect.height / 2) + 10 } });
+  await page.getByRole("button", { name: "Show all months" }).click();
+  await expect(page.locator("#count")).toContainText("within 100 km · all months");
 });

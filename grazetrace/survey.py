@@ -265,9 +265,12 @@ def map_rows(rows, magnitude):
     return data[sorted(keep)].round(3).tolist()
 
 
+MAP_ROW_SCALE = np.array([1000, 1000, 10, 1000, 1000, 1000, 1000])
+
+
 def encode_map_rows(rows):
     """Encode the map's decimal grid as an initial point and integer differences."""
-    points = np.rint(np.asarray(rows) * [1000, 1000, 10, 1000, 1000, 1000, 1000])
+    points = np.rint(np.asarray(rows) * MAP_ROW_SCALE)
     return np.diff(points.astype(np.int64), axis=0, prepend=0).tolist()
 
 
@@ -306,13 +309,36 @@ def main(argv=None):
     except (ValueError, TypeError) as error:
         parser.error(str(error))
     bbox = (west, south, east + 360 if east < west else east, north)
-    catalogue = args.catalogue or args.data / "xz80q.dat"
-    if args.catalogue is None:
-        fetch(args.data, files={XZ_URL: XZ_SHA256})
-    fetch(args.data, ["de440s.bsp"])
-    stars = read_stars(catalogue, args.max_vmag)
+    write_calendar(
+        args.output,
+        (start, end),
+        bbox,
+        args.max_vmag,
+        data=args.data,
+        catalogue=args.catalogue,
+    )
+
+
+def write_calendar(
+    output,
+    interval,
+    bbox,
+    faintest,
+    *,
+    data=None,
+    catalogue=None,
+    title="Lunar graze calendar",
+):
+    """Write a standalone calendar for a UTC interval and continuous-longitude box."""
+    start, end = interval
+    data = default_data_directory() if data is None else data
+    if catalogue is None:
+        fetch(data, files={XZ_URL: XZ_SHA256})
+        catalogue = data / "xz80q.dat"
+    fetch(data, ["de440s.bsp"])
+    stars = read_stars(catalogue, faintest)
     with (
-        spice.KernelPool([str(args.data / "de440s.bsp")]),
+        spice.KernelPool([str(data / "de440s.bsp")]),
         iers.conf.set_temp("auto_download", False),
     ):
         paths = search(stars, start, end, bbox)
@@ -323,7 +349,8 @@ def main(argv=None):
         "start": start.isot,
         "end": end.isot,
         "bbox": bbox,
-        "faintest": args.max_vmag,
+        "title": title,
+        "faintest": faintest,
         "catalogue_sha256": digest(catalogue),
         "eop_end": table_end,
         "stars": {p["star"]["source"]: p["star"] for p in paths},
@@ -336,10 +363,9 @@ def main(argv=None):
         }
         for p in paths
     ]
-    args.output.write_text(
+    output.write_text(
         render_page("survey.html", standalone=True, paths=tracks, survey=metadata),
         encoding="utf-8",
     )
-    print(
-        f"{len(stars)} catalogue entries; {len(paths)} regional stretches → {args.output}"
-    )
+    print(f"{len(stars)} catalogue entries; {len(paths)} regional stretches → {output}")
+    return metadata

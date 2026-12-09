@@ -5,14 +5,14 @@ from datetime import UTC, datetime
 from pathlib import Path
 
 from astropy.time import Time
-from astropy.utils import iers
 
-from grazetrace.survey import main as search
+from grazetrace.survey import write_calendar
 
 
 def build(directory):
     year = 2027
     faintest = 7.0
+    interval = Time(f"{year}-01-01"), Time(f"{year + 1}-01-01")
     (directory / str(year)).mkdir(parents=True, exist_ok=True)
     links = []
     for region, bounds in (
@@ -25,24 +25,17 @@ def build(directory):
     ):
         west, south, east, north = bounds
         path = f"{year}/{region.lower().replace(' ', '-')}.html"
-        search(
-            [
-                "--year",
-                str(year),
-                "--bbox=" + ",".join(map(str, bounds)),
-                "--max-vmag",
-                str(faintest),
-                "--output",
-                str(directory / path),
-            ]
+        metadata = write_calendar(
+            directory / path,
+            interval,
+            bounds,
+            faintest,
+            title=f"{region} · {year} lunar grazes",
         )
         links.append(
             f'<li><a href="{path}">{region}</a> · {south}° to {north}° latitude, '
             f"{west}° to {east}° longitude</li>"
         )
-    coverage = Time(iers.IERS_A.open(iers.IERS_A_FILE)["MJD"][-1], format="mjd").isot[
-        :10
-    ]
     today = datetime.now(UTC).date()
     (directory / "index.html").write_text(
         f"""<!doctype html>
@@ -53,7 +46,7 @@ def build(directory):
 <h2>{year}</h2><p>Stars through magnitude {faintest}. Choose a map, then click near an observing site to find grazing occultations within 100 km.</p>
 <ul>{"".join(links)}</ul>
 <p>Dates and times are UTC. Negative latitudes are south and negative longitudes are west.</p>
-<small>Generated {today} UTC. Bundled Earth-orientation data through {coverage}.</small></main></html>
+<small>Generated {today} UTC. Bundled Earth-orientation data through {metadata["eop_end"]}.</small></main></html>
 """,
         encoding="utf-8",
     )

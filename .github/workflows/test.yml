@@ -67,9 +67,13 @@ jobs:
       - uses: actions/cache@v6
         with:
           path: data
-          key: reference-${{ hashFiles('grazetrace/fetch.py', 'grazetrace/zodiac.py') }}
+          key: reference-${{ hashFiles('grazetrace/fetch.py', 'grazetrace/zodiac.py', 'benchmarks/survey.py') }}
       - run: python -m grazetrace.fetch
       - run: python -m unittest discover -s tests
+      - name: Verify the regional calendar against published 2026 North American limits
+        run: |
+          grazetrace search --year 2026 --bbox=-170,15,-50,75 --max-vmag 6.5 --output "$RUNNER_TEMP/north-america-2026.html"
+          python benchmarks/survey.py "$RUNNER_TEMP/north-america-2026.html"
       - uses: actions/setup-node@v7
         with:
           node-version: 26
