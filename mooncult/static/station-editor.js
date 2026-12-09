@@ -44,10 +44,10 @@ document.addEventListener("click", async (e) => {
     y = 1 - (e.clientY - box.top) / box.height;
   const { height_km, zero_m, ground_m_per_km } = guide.click;
   const height = height_km[0] + y * (height_km[1] - height_km[0]);
+  const fractionAcrossScan =
+    panel.id === "place-counts" ? guide.click.count_fraction : x;
   const index =
-    panel.id === "place-counts"
-      ? ground_m_per_km.length - 1
-      : Math.max(0, Math.min(1, x)) * (ground_m_per_km.length - 1);
+    Math.max(0, Math.min(1, fractionAcrossScan)) * (ground_m_per_km.length - 1);
   const first = Math.floor(index);
   const scale =
     ground_m_per_km[first] +

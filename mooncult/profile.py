@@ -371,7 +371,7 @@ def profile_figure(campaign, *, timeline=False, standalone=False):
         raise ValueError("the profile epoch needs a time zone")
     reference = reference.astimezone(UTC)
     clock = reference.replace(tzinfo=None).isoformat(sep=" ")
-    time_label = f"Seconds from {clock} UTC" if standalone else "Time (s)"
+    time_label = f"Reception time from {clock} UTC (s)" if standalone else "Time (s)"
     sites = campaign["stations"]
     figure = report_figure(6.3)
     if timeline and all("dark" in site for site in sites):
@@ -475,7 +475,7 @@ def profile_figure(campaign, *, timeline=False, standalone=False):
                 extra = margin - figure.subplotpars.left * figure.get_figwidth()
                 figure.set_figwidth(figure.get_figwidth() + extra)
                 figure.subplots_adjust(left=margin / figure.get_figwidth())
-        ax.set_xlabel("Reception time (s)" if not standalone else time_label)
+        ax.set_xlabel(time_label)
         return figure
 
     bands = crossing_bands(nominal)

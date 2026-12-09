@@ -27,6 +27,7 @@ from mooncult.profile import profile_figure
 from mooncult.station_tracks import (
     contact_edge_difference_m,
     draw_station_limb,
+    last_shared_angle,
     matched_angle_clock,
 )
 from mooncult.terrain import load_terrain
@@ -79,6 +80,15 @@ class CampaignClock(unittest.TestCase):
         self.assertAlmostEqual(limb.bbox.ymin, timeline.bbox.ymax)
         self.assertEqual(limb.get_xlim(), timeline.get_xlim())
         self.assertGreaterEqual(timeline.get_xlim()[1], 22)
+        # B ends short of A's final angle on the descending scan. Both the
+        # count guide and its ground scale must use A's time at the overlap edge.
+        event["station_limb_tracks"]["B"][0][1] = 10.5
+        self.assertEqual(last_shared_angle(event), (10.5, 3))
+        event["sphere_height_km"] = [-1, -2, -4]
+        counts = profile_figure(event, timeline=True).axes[2]
+        (guide,) = (line for line in counts.lines if line.get_linestyle() == "--")
+        np.testing.assert_allclose(guide.get_ydata(), 100 - 3)
+        event["sphere_height_km"] = [0, 0, 0]
         event["station_limb_tracks"]["B"][2][1] = 15
         clock, contacts = display()
         self.assertIsNone(clock)
@@ -90,6 +100,7 @@ class CampaignClock(unittest.TestCase):
         )
         event["axis_angle_track"][-1][1] = 16
         self.assertIsNone(matched_angle_clock(event))
+        self.assertIsNone(last_shared_angle(event))
         self.assertIsNone(contact_edge_difference_m(event))
 
     def test_round_across_midnight_and_leap_second(self):

@@ -237,7 +237,7 @@ def profile_caption(campaign):
         )
         if campaign.get("station_limb_tracks"):
             notes.append(
-                "Stellar tracks align by lunar axis angle. Ticks above each track mark predicted contacts. Timeline labels give contact counts."
+                "Stellar tracks align by lunar axis angle. Read each contact’s angle at its tick and its station time on the timeline. Row labels give contact counts."
             )
         if cut := campaign.get("stellar_cut"):
             notes.append(
@@ -254,7 +254,7 @@ def profile_caption(campaign):
             )
     if any("dark" in site for site in campaign["stations"]):
         notes.append(
-            "Timeline bars give dark intervals in reception time, calculated with each station’s own skyline."
+            "Timeline bars give dark intervals calculated with each station’s own skyline."
         )
     elif placement := campaign.get("placement"):
         notes.append(placement)
@@ -272,7 +272,7 @@ def profile_caption(campaign):
 def observing_summary(campaign, table_sites, epoch):
     fraction = epoch.microsecond / 1e6
     field_station = campaign.get("active_station")
-    note = f"Time zero {epoch.replace(tzinfo=None).isoformat(sep=' ')} UTC"
+    note = f"Station reception time zero {epoch.replace(tzinfo=None).isoformat(sep=' ')} UTC"
     if frame := campaign.get("offset_reference"):
         note += f" · WGS84 origin (lat, lon) {frame['latitude']:.5f}°, {frame['longitude']:.5f}°, height {frame['height']:g} m · Cross-track azimuth {frame['azimuth_deg']:.1f}°"
     elif transect := campaign.get("transect"):

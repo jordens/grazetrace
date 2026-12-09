@@ -9,7 +9,7 @@
       {{ caption }}
     </figcaption>
   </figure>
-  {% if click_to_place %}<p id="placement-action" class="screen-only" role="status">Click the detailed limb or its count panel to move {{ station }} across track. The limb uses the clicked angle, the count panel the end of the scan.</p>{% endif %}
+  {% if click_to_place %}<p id="placement-action" class="screen-only" role="status">Click the limb or count panel to move {{ station }} across track. The limb uses the clicked angle. The count panel uses {% if count_reference is not none %}the last shared angle ({{ "%.3f"|format(count_reference[0]) }}°){% else %}the end of {{ station }}’s scan{% endif %}.</p>{% endif %}
 </section>
 {{ contacts | safe }}
 {% if terrain_image %}

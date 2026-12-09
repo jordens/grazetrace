@@ -57,7 +57,7 @@ def contact_table(predicted, *, active_station=None, fresnel_length_m=None):
         headers.append("Radial rate (m/s)")
     optical = any("fresnel_s" in s for s in predicted)
     if optical:
-        headers.append("Fresnel time (s)")
+        headers.append("Fresnel timescale (s)")
     if extrema:
         headers.append("Peak separation (m)")
     notes.append("D = disappearance, R = reappearance.")
@@ -69,7 +69,7 @@ def contact_table(predicted, *, active_station=None, fresnel_length_m=None):
         notes.append("Positive radial rate means the skyline rises past the ray.")
     if optical:
         notes.append(
-            "Fresnel time is the crossing time normal to the edge over one Fresnel length. A dash marks an unresolved or irregular crossing."
+            "The Fresnel timescale is one Fresnel length divided by the crossing speed normal to the edge. A dash marks an unresolved or irregular crossing."
         )
     if terrain_terms:
         notes.append(

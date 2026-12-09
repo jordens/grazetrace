@@ -66,7 +66,7 @@ class ContactTable(unittest.TestCase):
             "clearance_m": [2, 12],
         }
         table = contact_table([site], fresnel_length_m=10)
-        self.assertIn("<th>Fresnel time (s)</th>", table)
+        self.assertIn("<th>Fresnel timescale (s)</th>", table)
         self.assertIn("<td>0.038</td>", table)
         for value in ("+4.0 †", "-2.0 †", "+10.0", "-12.0", "≥ +3.0"):
             self.assertIn(f">{value}</td>", table)

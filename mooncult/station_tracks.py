@@ -48,6 +48,26 @@ def matched_angle_clock(campaign):
     return scan
 
 
+def last_shared_angle(campaign):
+    """Return (lunar axis angle, selected reception time) at the common scan end."""
+    tracks = campaign.get("station_limb_tracks")
+    if not tracks:
+        return None
+    time, angle = np.asarray(campaign["axis_angle_track"]).T
+    low, high = min(angle[0], angle[-1]), max(angle[0], angle[-1])
+    for samples in (angle, *(np.asarray(track)[:, 1] for track in tracks.values())):
+        steps = np.diff(samples)
+        if not (np.all(steps > 0) or np.all(steps < 0)):
+            return None
+        low = max(low, min(samples[0], samples[-1]))
+        high = min(high, max(samples[0], samples[-1]))
+    if low > high:
+        return None
+    if angle[0] > angle[-1]:
+        return low, np.interp(low, angle[::-1], time[::-1])
+    return high, np.interp(high, angle, time)
+
+
 def synoptic_skyline(campaign):
     """Selected skyline in lunar axis degrees and kilometres above the reference sphere."""
     time, angle = np.asarray(campaign["axis_angle_track"]).T
@@ -87,6 +107,7 @@ def draw_station_limb(ax, campaign, clock, *, inspect, counts=None):
         terrain_bounds = ax.dataLim.frozen()
     scan = np.asarray(campaign["axis_angle_track"])
     sphere = campaign["sphere_height_km"]
+    reference = last_shared_angle(campaign) if counts is not None else None
 
     colours = station_colours(campaign)
     for site in campaign["stations"]:
@@ -98,23 +119,14 @@ def draw_station_limb(ax, campaign, clock, *, inspect, counts=None):
         )
         colour = colours[site["name"]]
         selected = site["name"] == campaign["active_station"]
+        if reference is not None and not selected:
+            angle, time = reference
+            angles, radii = (a, height) if a[0] < a[-1] else (a[::-1], height[::-1])
+            cut = np.interp(angle, angles, radii) + np.interp(time, scan[:, 0], sphere)
+            counts.axhline(cut, linestyle="--", linewidth=CUT_WIDTH, color=colour)
         if clock is None:
             ax.plot(x, height, linewidth=CUT_WIDTH, color=colour)
         else:
-            if (
-                not selected
-                and counts is not None
-                and (np.all(np.diff(a) > 0) or np.all(np.diff(a) < 0))
-            ):
-                angles, radii = (a, height) if a[0] < a[-1] else (a[::-1], height[::-1])
-                end = np.interp(scan[-1, 1], angles, radii, left=np.nan, right=np.nan)
-                if np.isfinite(end):
-                    counts.axhline(
-                        end + sphere[-1],
-                        linestyle="--",
-                        linewidth=CUT_WIDTH,
-                        color=colour,
-                    )
             height = height + np.interp(x, scan[:, 0], sphere)
             if not selected:
                 ax.plot(x, height, "--", linewidth=CUT_WIDTH, color=colour)
