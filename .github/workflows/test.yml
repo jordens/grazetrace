@@ -89,7 +89,7 @@ jobs:
       - uses: actions/cache@v6
         with:
           path: data
-          key: reference-${{ hashFiles('grazetrace/fetch.py', 'grazetrace/zodiac.py', 'benchmarks/survey.py') }}
+          key: reference-${{ hashFiles('grazetrace/fetch.py', 'grazetrace/zodiac.py', 'benchmarks/survey.py', 'events/berlin.project.json') }}
       - run: python -m grazetrace.fetch
       - run: python -m unittest discover -s tests
       - name: Verify the regional calendar against published 2026 North American limits
@@ -99,13 +99,21 @@ jobs:
       - run: npx playwright install --with-deps --no-shell chromium
       - name: Export a field sheet with the installed planner
         run: |
-          mkdir "$RUNNER_TEMP/pages"
-          python tests/installed_export.py "$(command -v grazetrace)" "$RUNNER_TEMP/pages/index.html"
+          python tests/installed_export.py "$(command -v grazetrace)" "$RUNNER_TEMP/smoke-sheet.html"
         env:
           BROWSER: "true"
+      - name: Generate the example field sheet on native lunar terrain
+        if: github.ref == 'refs/heads/main'
+        run: |
+          mkdir -p "$RUNNER_TEMP/pages"
+          # Keep the observing plan and acquire the native terrain and astronomy available to this build.
+          jq 'del(.prediction, .astronomy_sha256, .iers_data_version, .terrain_sha256, .terrain_error_sha256) | .terrain = "auto"' events/berlin.project.json > "$RUNNER_TEMP/example.json"
+          python -m grazetrace.fetch --event "$RUNNER_TEMP/example.json" --height-errors
+          python -m grazetrace.predict "$RUNNER_TEMP/example.json" "$RUNNER_TEMP/example-prediction.json"
+          python -m grazetrace.planner "$RUNNER_TEMP/example-prediction.json" "$RUNNER_TEMP/pages/index.html"
       - run: npm run test:browser
         env:
-          GRAZETRACE_FIELD_SHEET: ${{ runner.temp }}/pages/index.html
+          GRAZETRACE_FIELD_SHEET: ${{ runner.temp }}/${{ github.ref == 'refs/heads/main' && 'pages/index.html' || 'smoke-sheet.html' }}
       - run: npm run test:browser -- --grep download-only
         env:
           GRAZETRACE_DOWNLOAD_ONLY: "1"
