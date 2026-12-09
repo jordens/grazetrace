@@ -237,7 +237,12 @@ def profile_caption(campaign):
         else campaign.get("placement", "")
     )
     if "relief" in campaign:
-        caption = "The dotted line is the stellar ray. " + caption
+        caption = (
+            "The solid zero line is the stellar ray. The left panel counts crossings of the displayed skyline at each constant height. "
+            + caption
+        )
+        if campaign.get("station_limb_tracks"):
+            caption += " Dashed cuts compare ray heights at matching lunar axis angles on the selected station’s clock. Labels give each station’s own contact count."
         if "sphere_height_km" in campaign:
             caption += " The dashed curve marks the lunar reference sphere."
     if any(any(site.get("clipped", [])) for site in campaign["stations"]):

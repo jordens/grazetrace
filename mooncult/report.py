@@ -139,9 +139,6 @@ def prediction_view(campaign, *, editable=False):
         if np.ptp(offsets) > 0:
             a, b, count = interesting_span(offsets)
             band = (a, b)
-            plot.axes[0].axvspan(
-                a, b, color="#476760", alpha=0.11, linewidth=0, zorder=0
-            )
             width = f"The bold map segment spans {a:+.0f} to {b:+.0f} m, the widest band with at least {count} predicted contacts."
         if editable or not active_station_name:
             limits_note = ""

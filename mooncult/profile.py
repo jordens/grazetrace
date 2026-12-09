@@ -100,6 +100,40 @@ def draw_sunlight(ridge, campaign, time, trace_time, relief):
         ridge.legend(handles=keys, loc="best", framealpha=0.9)
 
 
+def draw_station_cuts(ridge, campaign, scan):
+    """Compare station impact radii at common limb angles on the selected clock."""
+    heights = -np.asarray(campaign["sphere_height_km"])
+    low, high = ridge.get_ylim()
+    for site in campaign["stations"]:
+        name = site["name"]
+        if name == campaign["active_station"]:
+            cut = np.zeros(len(scan))
+        else:
+            track = np.asarray(campaign["station_limb_tracks"][name])
+            if track[-1, 1] < track[0, 1]:
+                track = track[::-1]
+            angles, ray_height = track[:, 1:].T
+            if not np.all(np.diff(angles) > 0):
+                continue
+            cut = (
+                np.interp(scan[:, 1], angles, ray_height, left=np.nan, right=np.nan)
+                - heights
+            )
+            ridge.plot(scan[:, 0], cut, "--", linewidth=0.65, color=OTHER_STATION)
+        visible = np.flatnonzero((cut >= low) & (cut <= high))
+        if visible.size:
+            i = visible[-1]
+            count = 2 * len(site["dark"]) - sum(site["clipped"])
+            ridge.annotate(
+                f"{name} · {count}",
+                (scan[i, 0], cut[i]),
+                xytext=(-2, 1),
+                textcoords="offset points",
+                ha="right",
+                fontsize=8,
+            )
+
+
 def draw_limb(ridge, timeline_axis, campaign, time):
     relief = np.asarray(campaign["relief"]) / 1000
     trace_time = np.linspace(time[0], time[-1], relief.size)
@@ -208,7 +242,7 @@ def draw_limb(ridge, timeline_axis, campaign, time):
             alpha=0.35,
             zorder=3,
         )
-    ridge.axhline(0, color="#503752", linestyle=":", linewidth=0.8, zorder=4)
+    ridge.axhline(0, color=SELECTED_STATION, linewidth=0.65, zorder=4)
     ridge.set_ylim(bottom=low, top=high)
     ridge.set_ylabel("Projected height above stellar ray (km)")
     if scale := campaign.get("height_arcsec_per_km"):
@@ -229,6 +263,8 @@ def draw_limb(ridge, timeline_axis, campaign, time):
             labels=[f"{tick:g}" for tick in ticks],
         )
         upper.set_xlabel("Axis angle east of lunar north (°)")
+        if campaign.get("station_limb_tracks"):
+            draw_station_cuts(ridge, campaign, scan)
         for value, tick in zip(ticks, upper.xaxis.get_major_ticks()):
             if value == 0:
                 tick.label2.set_weight("bold")
@@ -340,10 +376,30 @@ def profile_figure(campaign, *, timeline=False, placement_only=False, standalone
             rows = len(sites) + sum(len(site["records"]) for site in observations)
             timeline_height = max(0.7, 0.21 * rows)
             figure.set_figheight(4.5 + timeline_height)
-            ridge, ax = figure.subplots(
-                2, 1, sharex=True, height_ratios=(3.3, timeline_height)
+            grid = figure.add_gridspec(
+                2, 2, width_ratios=(1.15, 8), height_ratios=(3.3, timeline_height)
             )
+            ridge = figure.add_subplot(grid[0, 1])
+            ax = figure.add_subplot(grid[1, 1], sharex=ridge)
+            counts = figure.add_subplot(grid[0, 0], sharey=ridge)
             draw_limb(ridge, ax, campaign, time)
+            bands = crossing_bands(np.asarray(campaign["relief"]) / 1000)
+            if bands:
+                counts.stairs(
+                    [n for _, _, n in bands],
+                    [bands[0][0], *[hi for _, hi, _ in bands]],
+                    orientation="horizontal",
+                    baseline=None,
+                    linewidth=0.9,
+                    color="0.3",
+                )
+            counts.axhline(0, color=SELECTED_STATION, linewidth=0.65)
+            counts.set_xlim(left=0)
+            counts.xaxis.set_major_locator(MaxNLocator(nbins=3, integer=True))
+            counts.set(xlabel="Contacts", ylabel=ridge.get_ylabel())
+            ridge.set_ylabel("")
+            ridge.tick_params(labelleft=False, labelbottom=False)
+            counts.spines[["top", "right"]].set_visible(False)
         else:
             ax = figure.subplots()
         draw_timeline(
