@@ -12,6 +12,7 @@ from astropy.coordinates import EarthLocation
 from astropy.time import Time
 from astropy.utils import iers
 
+from mooncult.corridor import ground_point, mean_limit, transect_geometry
 from mooncult.fetch import KERNELS, default_data_directory
 from mooncult.geometry import (
     location,
@@ -21,6 +22,7 @@ from mooncult.geometry import (
     target_pointing,
     unit,
 )
+from mooncult.shadow import axis_angle, depth_meridians
 
 DATA = default_data_directory()
 
@@ -29,6 +31,31 @@ DATA = default_data_directory()
     all((DATA / k).is_file() for k in KERNELS), "requires SPICE kernels"
 )
 class SpicaPath(unittest.TestCase):
+    def test_transect_transports_a_lunar_meridian(self):
+        event = json.loads(Path("events/berlin.json").read_text())
+        epoch = Time(event["epoch"])
+        star = propagated_star(event["star"], epoch)
+        seconds = np.arange(-120, 121, 2)
+        offset_m = -2000
+        with (
+            iers.conf.set_temp("auto_download", False),
+            spice.KernelPool([str(DATA / k) for k in KERNELS]),
+        ):
+            site, centre, axis = mean_limit(location(event["reference"]), epoch, star)
+            times, reference, scale, delay = transect_geometry(
+                site, axis, centre, seconds, star, 1
+            )
+            displaced = shadow_track(
+                ground_point(site, axis, offset_m), times + offset_m * delay * u.s, star
+            )
+            angle_change = axis_angle(*depth_meridians(*displaced)) - axis_angle(
+                *depth_meridians(*reference)
+            )
+        radius_km = np.linalg.norm(reference[0], axis=1)
+        np.testing.assert_allclose(angle_change * radius_km * 1000, 0, atol=2)
+        radius_change_m = 1000 * (np.linalg.norm(displaced[0], axis=1) - radius_km)
+        np.testing.assert_allclose(radius_change_m, offset_m * scale, atol=2)
+
     def test_published_solar_cusps(self):
         star = json.loads(Path("benchmarks/spica-2024.json").read_text())["star"]
         rows = [

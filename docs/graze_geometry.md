@@ -193,8 +193,17 @@ For a ground transect \(g(x)\), the shaded set is \(\mathcal D=\{(x,t):p(t,g(x))
 
 For the suggested array define \(F(g)=\min_t |p(g,t)|-R_0\). At a smooth interior minimum \(t_0\), the time derivative vanishes, so the horizontal gradient of \(F\) is \(J^T\hat p\), evaluated at \(t_0\). The unit vector along this gradient crosses the smooth ground limit at right angles and maximises the first-order change in \(F\) per metre walked. The optimum concerns cross-track coverage at equal instrument height. The observer chooses actual sites for road access and the desired contact sequences.
 
-With reference track \(p_0(t)\), radial derivative \(k=\partial_x|p|\) and reference position angle \(\alpha_0(t)\), the first-order boundary is
-\(x(t)=[L(t,\alpha_0)-|p_0(t)|]/k(t)\), relative to the reference site. The display shifts the offset origin to the local mean-sphere limit. The calculation assumes one boundary offset at each time and opaque ground toward decreasing offset. Azimuth change across the line, ground curvature and the height model limit this approximation. A detailed site evaluation uses its own \(O,t_m,\alpha\). General transects can require several boundary branches.
+Use lunar axis angle \(\alpha\) to carry a reference skyline across the transect. Let \(t\) be the time the reference site scans a particular angle and \(\rho=|p|\) its ray radius. A site displaced by \(x\) reaches that angle at \(t+\tau x\). Differentiating at the reference site gives
+
+\[
+\tau=-\frac{\partial_x\alpha}{\partial_t\alpha},\qquad
+K=\partial_x\rho+\tau\,\partial_t\rho,\qquad
+x=\frac{L(t,\alpha)-\rho}{K}.
+\]
+
+Each reference sample contributes a boundary point \((t+\tau x,x)\). The placement curve counts crossings along this constant-height line. A labelled station uses its actual position, aperture height and observing window. For a reversing angular scan or a poorly conditioned matched-angle scale, the placement estimate falls back to the fixed-time radial projection.
+
+Sharing assumes the body-fixed viewing direction changes little at matched angles. A small in-plane tilt \(\delta\theta\) changes a crest's projected height by approximately its ray depth times \(\delta\theta\) (0.48 m for 100 km at one arcsecond). A tilt across the meridian also samples adjacent terrain. For a simple contact, an edge error \(\delta L\) shifts time by approximately \(\delta L/|d(\rho-L)/dt|\) in magnitude. Near a clearance extremum the same error can create or remove a pair. Evaluate station-specific terrain for final timings and for sites outside the shared angular coverage.
 
 For a nominal piecewise-linear diagram, intersect the selected horizontal station line with every physical boundary segment and order the intersections by reception time. Raster shading can run by independent time strips. Clip each edge to the strip and project its span onto the offset axis. Station lines intersecting these spans contain a boundary. For all other sampled offsets, parity at mid-strip gives visibility throughout the strip. A second approach bounds a straight station segment directly in the shadow plane: its maximum radius lies at an endpoint, its minimum at the clamped perpendicular foot, and its polar angle sweeps monotonically away from an origin crossing. Compare these radii with limb bounds over the swept angles. Adjacent sampled offsets enclose an unsampled spatial interval unless the calculation includes its width.
 

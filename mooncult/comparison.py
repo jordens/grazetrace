@@ -6,7 +6,7 @@ from astropy.time import Time
 
 from .figures import report_figure
 from .geometry import REFERENCE_KM, location, shadow_track
-from .shadow import depth_meridians
+from .shadow import axis_angle, depth_meridians
 
 
 def observed_profiles(observations, star, terrain, step, pressure_scale=1.0):
@@ -24,10 +24,8 @@ def observed_profiles(observations, star, terrain, step, pressure_scale=1.0):
             location(site), times, star, pressure_scale=pressure_scale
         )
         radial, direction = depth_meridians(projected, ray, epochs)
-        # In the body frame lunar north is +z; north cross ray points east.
-        east = np.cross([0, 0, 1], direction)
-        angle = np.degrees(np.arctan2(np.sum(radial * east, axis=1), radial[:, 2]))
-        angle = np.unwrap(angle % 360, period=360)
+        angle = np.degrees(axis_angle(radial, direction))
+        angle -= 360 * np.floor(angle[0] / 360)
         if profiles:
             angle += 360 * round((profiles[0]["angle_deg"][0] - angle[0]) / 360)
         ray_height = (np.linalg.norm(projected, axis=1) - REFERENCE_KM) * 1000

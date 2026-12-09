@@ -15,7 +15,13 @@ from astropy.utils import iers
 from .astrometry import contact_modes, cut_errors, stellar_cut
 from .campaign import editable_project, load_campaign, sampling_settings
 from .comparison import observed_profiles
-from .corridor import closest_approach, ground_point, mean_limit, planning_corridor
+from .corridor import (
+    closest_approach,
+    ground_point,
+    mean_limit,
+    planning_corridor,
+    transect_geometry,
+)
 from .crests import crest_raster
 from .fetch import (
     FILES,
@@ -57,7 +63,7 @@ from .station_prediction import (
     station_contacts,  # noqa: F401 - existing batch-script import
     station_epoch,
 )
-from .stations import array_sites, station_grid, transect_geometry
+from .stations import array_sites, station_grid
 from .terrain import load_terrain
 
 
@@ -229,7 +235,7 @@ def predict(
     offset_scale = axis @ normal
     intervals = int(np.ceil(2 * half_window / step))
     seconds = np.linspace(-half_window, half_window, intervals + 1)
-    times, (projected, ray, lunar_epochs), scale = transect_geometry(
+    times, (projected, ray, lunar_epochs), scale, delay = transect_geometry(
         site, axis, centre, seconds, star, pressure_scale
     )
     subdivisions = max(1, int(np.ceil(step / station_step)))
@@ -415,6 +421,9 @@ def predict(
         "stations": stations,
         "placement": placement,
         "station_step_seconds": 2 * half_window / (intervals * subdivisions),
+        "transect_delay_s": (
+            profile * np.interp(profile_seconds, seconds, delay)
+        ).tolist(),
         "offset_reference": {
             "latitude": origin.lat.deg,
             "longitude": origin.lon.deg,

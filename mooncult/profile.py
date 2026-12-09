@@ -400,7 +400,8 @@ def profile_figure(campaign, *, timeline=False, placement_only=False, standalone
     counts.set_xlabel("Contact count")
     counts.xaxis.set_major_locator(MaxNLocator(nbins=3, integer=True, min_n_ticks=1))
     counts.spines[["top", "right"]].set_visible(False)
-    ax.plot(time, nominal, color="#214a42", linewidth=1.5)
+    boundary_time = time + campaign.get("transect_delay_s", 0)
+    ax.plot(boundary_time, nominal, color="#214a42", linewidth=1.5)
     if "bounds" in campaign:
         lower, upper = np.asarray(campaign["bounds"]).T
         if not np.all((lower <= nominal) & (nominal <= upper)):
@@ -427,6 +428,9 @@ def profile_figure(campaign, *, timeline=False, placement_only=False, standalone
     padding = max(100, np.ptp(levels) * 0.4)
     bottom = min(0, min(levels)) - padding
     top = max(max(levels), nominal.max()) + padding
-    ax.set(xlim=(time[0], time[-1]), ylim=(bottom, max(top, padding)))
+    ax.set(
+        xlim=(boundary_time.min(), boundary_time.max()),
+        ylim=(bottom, max(top, padding)),
+    )
     reading_grid(ax)
     return figure

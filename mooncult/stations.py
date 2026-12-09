@@ -1,11 +1,10 @@
 """Choose an observing array and project its offsets onto geographic station positions."""
 
 import numpy as np
-from astropy import units as u
 from astropy.time import Time
 
-from .corridor import ground_point, mean_limit
-from .geometry import location, pressure_ratio, propagated_star, shadow_track, unit
+from .corridor import ground_point, mean_limit, transect_geometry
+from .geometry import location, pressure_ratio, propagated_star
 from .ground import instrument_height, instrument_offset
 from .shadow import clearance
 from .transect import interesting_span
@@ -25,19 +24,6 @@ def station_grid(profile, count, centre=None, spacing=None, minimum=None):
         rule = "Observer-selected centre and spacing."
     offsets = centre + spacing * (np.arange(count) - (count - 1) / 2)
     return offsets, rule
-
-
-def transect_geometry(site, axis, centre, seconds, star, pressure_scale):
-    times = centre + seconds * u.s
-    track = shadow_track(site, times, star, pressure_scale=pressure_scale)
-    across, _, _ = shadow_track(
-        ground_point(site, axis, 1000), times, star, pressure_scale=pressure_scale
-    )
-    projected = track[0]
-    scale = np.sum((across - projected) * unit(projected), axis=1)
-    if np.min(scale) < 0.1:
-        raise ValueError("transect projection is ill-conditioned")
-    return times, track, scale
 
 
 def array_sites(site, axis, offsets, event, ground):
@@ -70,7 +56,7 @@ def propose_array(event, terrain, ground, settings):
     )
     half = settings["half_window"]
     seconds = np.linspace(-half, half, int(np.ceil(2 * half / settings["step"])) + 1)
-    _, track, scale = transect_geometry(site, axis, centre, seconds, star, pressure)
+    _, track, scale, _ = transect_geometry(site, axis, centre, seconds, star, pressure)
     offsets, _ = station_grid(
         -clearance(terrain, *track) / scale, event.get("station_count", 5)
     )

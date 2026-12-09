@@ -18,6 +18,12 @@ def depth_meridians(projected, ray, lunar_epochs):
     return radial, directions
 
 
+def axis_angle(radial, starward):
+    """Unwrapped radians east of projected lunar north along a body-fixed track."""
+    east = np.cross([0, 0, 1], starward)
+    return np.unwrap(np.arctan2(np.sum(radial * east, axis=1), radial[:, 2]))
+
+
 def clearance(terrain, projected, ray, lunar_epochs, *, sides=False, depth_m=None):
     """Signed metres outside the silhouette; depth_m receives the winning terrain depths."""
     radial, directions = depth_meridians(projected, ray, lunar_epochs)
