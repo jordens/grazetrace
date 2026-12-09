@@ -7,8 +7,8 @@
              src="data:image/png;base64,{{ placement.image }}">
       </div>
       <figcaption>
-        The curve follows the cross-track line{% if station %} through {{ station }}{% endif %}.
-        Each labelled point gives the count at that instrument. {{ placement.note }} {{ placement.width }}
+        The curve estimates counts along the transect at {% if station %}{{ station }}’s{% else %}the reference{% endif %} aperture elevation.
+        Labelled points give each instrument’s own count{% if station %} (filled for {{ station }}){% endif %}. {{ placement.note }} {{ placement.width }}
         {% if editable and station %}
           <span id="placement-action" role="status">Click an offset to move station {{ station }}.</span>
         {% endif %}
@@ -25,6 +25,19 @@
     <figcaption>{{ caption }}</figcaption>
   </figure>
 </section>
+{% if synoptic %}
+  <section id="station-limb">
+    <h2>Stations on the lunar limb</h2>
+    <figure>
+      <div class="chart" role="img" aria-label="Stellar tracks and predicted contacts in lunar limb coordinates">
+        {{ synoptic | safe }}
+      </div>
+      <figcaption>The grey skyline and filled contacts belong to {{ station }}.
+        Each stellar track is solid during its predicted dark intervals.
+        Open contacts use the corresponding station’s own skyline.</figcaption>
+    </figure>
+  </section>
+{% endif %}
 {{ contacts | safe }}
 {% if terrain_image %}
   <section id="lunar-terrain">

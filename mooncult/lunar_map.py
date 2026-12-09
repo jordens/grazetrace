@@ -274,7 +274,7 @@ def lunar_map(
         aspect="equal",
         xlim=(low[0], high[0]),
         ylim=(low[1], high[1]),
-        xlabel="Along-scan distance (km)",
+        xlabel="Projected along-scan distance (km)",
         ylabel="Reference depth (km, + starward)",
     )
     ax.legend(loc="upper center", bbox_to_anchor=(0.5, -0.10), ncols=4, frameon=False)

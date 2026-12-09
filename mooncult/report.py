@@ -11,7 +11,7 @@ from astropy import units as u
 from matplotlib import get_data_path
 
 from .campaign import editable_project
-from .comparison import comparison_figure
+from .comparison import comparison_figure, station_limb_figure
 from .contact_table import contact_table
 from .corridor import ground_point
 from .geometry import fresnel_length, location, unit
@@ -190,8 +190,6 @@ def prediction_view(campaign, *, editable=False):
         if active_station_name
         else predicted
     )
-    if table_sites:
-        navigation.append(("contacts", "Contact times"))
     light_time = campaign.get("circumstances", {}).get("light_time_s")
     contacts = contact_table(
         table_sites,
@@ -199,6 +197,12 @@ def prediction_view(campaign, *, editable=False):
         fresnel_length_m=fresnel_length(light_time) if light_time else None,
     )
     rings = []
+    synoptic = None
+    if campaign.get("station_limb_tracks"):
+        navigation.append(("station-limb", "Stations on the lunar limb"))
+        synoptic = inline_svg(station_limb_figure(campaign))
+    if table_sites:
+        navigation.append(("contacts", "Contact times"))
     terrain_clock = None
     if locator := campaign.get("lunar_map_png"):
         # Older embedded maps count seconds from the whole UTC second.
@@ -236,6 +240,7 @@ def prediction_view(campaign, *, editable=False):
         station=active_station_name,
         title=prediction_title,
         timeline=timeline,
+        synoptic=synoptic,
         caption=profile_caption(campaign),
         contacts=contacts,
         terrain_image=locator,

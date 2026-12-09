@@ -4,7 +4,7 @@ import numpy as np
 from astropy import units as u
 from astropy.time import Time
 
-from .figures import report_figure
+from .figures import SELECTED_STATION, report_figure
 from .geometry import REFERENCE_KM, location, shadow_track
 from .shadow import axis_angle, depth_meridians
 
@@ -55,6 +55,60 @@ def observed_profiles(observations, star, terrain, step, pressure_scale=1.0):
             }
         )
     return profiles
+
+
+def station_limb_figure(campaign):
+    """Compare station rays in a shared angular frame, with one identified skyline."""
+    fig = report_figure(3.8)
+    ax = fig.subplots()
+    time, angle = np.asarray(campaign["axis_angle_track"]).T
+    relief = np.asarray(campaign["relief"]) / 1000
+    sample_time = np.linspace(time[0], time[-1], relief.size)
+    sphere = np.asarray(campaign["sphere_height_km"])
+    edge = relief - np.interp(sample_time, time, sphere)
+    ax.plot(np.interp(sample_time, time, angle), edge, color="0.22", linewidth=1)
+
+    for site in campaign["stations"]:
+        t, a, height = np.asarray(campaign["station_limb_tracks"][site["name"]]).T
+        selected = site["name"] == campaign["active_station"]
+        (track,) = ax.plot(
+            a,
+            height,
+            "--",
+            linewidth=1,
+            color=SELECTED_STATION if selected else None,
+            label=site["name"],
+        )
+        contacts = np.ravel(site["dark"])
+        left, right = site["clipped"]
+        contacts = contacts[int(left) : len(contacts) - int(right)]
+        i = np.searchsorted(t, contacts)
+        track.set_label(f"{site['name']}  ·  {len(contacts)}")
+        for start, end in site["dark"]:
+            interval = (t >= start) & (t <= end)
+            ax.plot(
+                a[interval], height[interval], color=track.get_color(), linewidth=1.6
+            )
+        ax.scatter(
+            a[i],
+            height[i],
+            s=15,
+            facecolors=track.get_color() if selected else "none",
+            edgecolors=track.get_color(),
+            linewidths=0.9,
+            zorder=3,
+        )
+    ax.set(
+        xlabel="Axis angle east of lunar north (°)",
+        ylabel="Projected height above reference sphere (km)",
+    )
+    ax.legend(
+        title="Station · contacts",
+        loc="upper left",
+        bbox_to_anchor=(1, 1),
+        frameon=False,
+    )
+    return fig
 
 
 def comparison_figure(profiles):

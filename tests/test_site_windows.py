@@ -161,9 +161,18 @@ class StationWindows(unittest.TestCase):
         rebase = (Time(views[1]["epoch"]) - Time(views[0]["epoch"])).sec
         for view in views:
             c = view["circumstances"]
-            seconds, angle = np.asarray(view["sky_scan"]).T
+            seconds, angle = np.asarray(view["axis_angle_track"]).T
             self.assertTrue(np.all(np.diff(seconds) > 0))
-            self.assertTrue(np.all(np.diff(angle) > 0))
+            self.assertTrue(np.all(np.diff(angle) < 0) or np.all(np.diff(angle) > 0))
+            for site in view["stations"]:
+                samples, angles, _ = np.asarray(
+                    view["station_limb_tracks"][site["name"]]
+                ).T
+                contacts = np.ravel(site["dark"])
+                np.testing.assert_array_equal(
+                    samples[np.searchsorted(samples, contacts)], contacts
+                )
+                self.assertLess(abs(angles.mean() - angle.mean()), 180)
             self.assertTrue(0.49 < view["height_arcsec_per_km"] < 0.59)
             # Riedel's independently published phase and dark southern graze.
             self.assertEqual(round(100 * c["disc_illuminated_fraction"]), 57)

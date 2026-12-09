@@ -54,6 +54,7 @@ from .lunar_map import lunar_map
 from .preparation import resolve_terrain
 from .provenance import prediction_software
 from .shadow import (
+    axis_angle,
     clearance,
     depth_meridians,
 )
@@ -124,13 +125,10 @@ def campaign_axes(origin, origin_time, star, *, include_axes):
         ],
     }
     if include_axes:
-        # Set the sky and lunar axes at the campaign reference's closest approach.
-        p, direction, _ = ref_track
-        tangent = scan_tangent(p, direction)
         across = scan_tangent(ref_radial, ref_ray)
         lunar_basis = np.stack((ref_radial[1], across, ref_ray[1]))
-        return cut, tangent, lunar_basis
-    return cut, None, None
+        return cut, lunar_basis
+    return cut, None
 
 
 def placement_profile(scan, seconds, track, cross_track_scale, reference, centre):
@@ -247,25 +245,21 @@ def predict(
     )
     stations = []
     stride = subdivisions if reference is not None else 1
-    cut, tangent, lunar_basis = campaign_axes(
+    cut, lunar_basis = campaign_axes(
         origin, origin_time, star, include_axes=draw_crests
     )
     if draw_crests:
         receive = (times.tdb - Time("J2000", scale="tdb")).to_value(u.s)
         distance_km = spice.clight() * (receive - lunar_epochs)
         plane_km = np.sqrt(distance_km**2 - np.sum(projected**2, axis=1))
-        along = np.degrees(np.arctan2(projected @ tangent, plane_km)) * 3600
+        angle = np.degrees(axis_angle(*depth_meridians(projected, ray, lunar_epochs)))
+        angle += angle[0] % 360 - angle[0]
+        cut["axis_angle_track"] = np.column_stack(
+            (seconds + (centre - anchor).to_value(u.s), angle)
+        ).tolist()
         cut["height_arcsec_per_km"] = 3600 * np.degrees(
             1 / np.interp(0, seconds, plane_km)
         )
-        if np.all(np.diff(along) > 0):
-            ticks = np.linspace(seconds[0], seconds[-1], 31)
-            cut["sky_scan"] = np.column_stack(
-                (
-                    ticks + (centre - anchor).to_value(u.s),
-                    np.interp(ticks, seconds, along),
-                )
-            ).tolist()
         circumstances["skyline_sun_range_deg"], cut["skyline_sunlight"] = (
             skyline_illumination(
                 terrain, projected, ray, lunar_epochs, relief[::stride], depth[::stride]
@@ -337,6 +331,25 @@ def predict(
         shift = (Time(local_epoch) - anchor).to_value(u.s)
         timeline = scan.timeline(coords, local_epoch)
         record.update(timeline.visibility(shift))
+        if draw_crests and reference and len(sites) > 1:
+            # Sample only the smooth stellar track here. Include every contact
+            # explicitly so the plotted interval endpoints keep their own geometry.
+            samples = np.union1d(
+                np.linspace(-half_window, half_window, int(np.ceil(half_window)) + 1),
+                np.ravel(timeline.dark),
+            )
+            sightline_track = shadow_track(
+                actual,
+                Time(local_epoch) + samples * u.s,
+                star,
+                pressure_scale=pressure_scale,
+            )
+            angles = np.degrees(axis_angle(*depth_meridians(*sightline_track)))
+            angles += 360 * round((angle.mean() - angles.mean()) / 360)
+            heights = np.linalg.norm(sightline_track[0], axis=1) - REFERENCE_KM
+            cut.setdefault("station_limb_tracks", {})[selected["name"]] = (
+                np.column_stack((samples + shift, angles, heights)).tolist()
+            )
         if reference and reference["name"] != record["name"]:
             stations.append(record)
             continue

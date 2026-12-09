@@ -3,6 +3,9 @@
 from matplotlib.figure import Figure
 from matplotlib.ticker import AutoMinorLocator
 
+SELECTED_STATION = "#983d26"
+OTHER_STATION = "#214a42"
+
 
 def report_figure(height):
     return Figure(figsize=(10.5, height), layout="constrained")

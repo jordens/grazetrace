@@ -11,7 +11,7 @@ The IOTA manual illustrates station placement with four horizontal cuts through 
 | On the published chart | How to compare it |
 |---|---|
 | Central graze | Local closest approach can precede or follow the time origin on the campaign sheet. Align the UTCs. |
-| PA, AA and CA | Position angle runs east from celestial north; axis angle runs east from projected lunar north. Cusp angle starts at the named cusp and is conventionally negative on the bright limb. Mooncult’s along-scan sky angle measures a displacement in arcseconds. |
+| PA, AA and CA | Position angle runs east from celestial north. Axis angle runs east from projected lunar north. Cusp angle starts at the named cusp and is conventionally negative on the bright limb. |
 | Profile height | Some southern-limit charts draw mountains downward. On Mooncult’s station profile, positive height puts terrain above the stellar ray on either limb. |
 | Number of events | Count individual disappearances and reappearances before comparing totals. In the Paint Rock reduction one “event” is a dark interval with two contacts. |
 

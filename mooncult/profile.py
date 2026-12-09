@@ -14,7 +14,13 @@ from matplotlib.ticker import MaxNLocator
 from scipy.ndimage import minimum_filter
 
 from .crests import crest_pixels
-from .figures import mark_extremum, reading_grid, report_figure
+from .figures import (
+    OTHER_STATION,
+    SELECTED_STATION,
+    mark_extremum,
+    reading_grid,
+    report_figure,
+)
 from .geometry import location
 from .transect import crossing_bands
 
@@ -204,14 +210,17 @@ def draw_limb(ridge, timeline_axis, campaign, time):
         )
     ridge.axhline(0, color="#503752", linestyle=":", linewidth=0.8, zorder=4)
     ridge.set_ylim(bottom=low, top=high)
-    ridge.set_ylabel("Height above stellar ray (km)")
+    ridge.set_ylabel("Projected height above stellar ray (km)")
     if scale := campaign.get("height_arcsec_per_km"):
         right = ridge.secondary_yaxis(
             "right", functions=(lambda km: km * scale, lambda angle: angle / scale)
         )
-        right.set_ylabel("Height above stellar ray (arcsec)")
-    if scan := campaign.get("sky_scan"):
-        sample_time, arc = np.asarray(scan).T
+        right.set_ylabel("Approx. angular height (arcsec)")
+    scan = np.asarray(campaign.get("axis_angle_track", [])).reshape(-1, 2)
+    if len(scan) > 1 and (
+        np.all(np.diff(scan[:, 1]) > 0) or np.all(np.diff(scan[:, 1]) < 0)
+    ):
+        sample_time, arc = (scan if scan[0, 1] < scan[-1, 1] else scan[::-1]).T
         ticks = MaxNLocator(nbins=6).tick_values(arc[0], arc[-1])
         ticks = ticks[(ticks >= arc[0]) & (ticks <= arc[-1])]
         upper = ridge.secondary_xaxis("top")
@@ -219,7 +228,7 @@ def draw_limb(ridge, timeline_axis, campaign, time):
             np.interp(ticks, arc, sample_time),
             labels=[f"{tick:g}" for tick in ticks],
         )
-        upper.set_xlabel("Along-scan sky angle (arcsec)")
+        upper.set_xlabel("Axis angle east of lunar north (°)")
         for value, tick in zip(ticks, upper.xaxis.get_major_ticks()):
             if value == 0:
                 tick.label2.set_weight("bold")
@@ -258,7 +267,9 @@ def draw_timeline(ax, ridge, campaign, time, reference):
                     ax.plot(x, i, marker, color="#214a42")
         intervals = [(a, b - a) for a, b in site["dark"]]
         colour = (
-            "#983d26" if site["name"] == campaign.get("active_station") else "#214a42"
+            SELECTED_STATION
+            if site["name"] == campaign.get("active_station")
+            else OTHER_STATION
         )
         ax.broken_barh(intervals, (i - 0.26, 0.52), facecolors=colour)
         if ridge is not None and site["name"] == campaign.get("active_station"):
@@ -323,7 +334,15 @@ def profile_figure(campaign, *, timeline=False, placement_only=False, standalone
     if timeline and all("dark" in site for site in sites):
         ridge = None
         if "relief" in campaign:
-            ridge, ax = figure.subplots(2, 1, sharex=True, height_ratios=(1.4, 1))
+            observations = (
+                campaign.get("inputs", {}).get("event", {}).get("observations", [])
+            )
+            rows = len(sites) + sum(len(site["records"]) for site in observations)
+            timeline_height = max(0.7, 0.21 * rows)
+            figure.set_figheight(4.5 + timeline_height)
+            ridge, ax = figure.subplots(
+                2, 1, sharex=True, height_ratios=(3.3, timeline_height)
+            )
             draw_limb(ridge, ax, campaign, time)
         else:
             ax = figure.subplots()
@@ -370,9 +389,15 @@ def profile_figure(campaign, *, timeline=False, placement_only=False, standalone
                 count = 2 * len(site["dark"]) - sum(site.get("clipped", (False, False)))
                 markers.setdefault((site["offset"], count), []).append(site["name"])
         if markers:
-            x, y = np.array(list(markers)).T
-            ax.scatter(x, y, s=10, linewidths=0, color="#222", zorder=3)
             for point, names in markers.items():
+                active = campaign.get("active_station") in names
+                ax.scatter(
+                    *point,
+                    s=22,
+                    facecolors=SELECTED_STATION if active else "none",
+                    edgecolors=SELECTED_STATION if active else OTHER_STATION,
+                    zorder=3,
+                )
                 ax.annotate(
                     ", ".join(names),
                     point,
