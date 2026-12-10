@@ -10,6 +10,7 @@ from unittest.mock import patch
 from urllib.request import Request, urlopen
 
 from grazetrace.fetch import default_data_directory
+from grazetrace.identity import generator
 from grazetrace.workbench import main
 
 
@@ -88,8 +89,12 @@ def test_session():
                 selections["save"] = str(chosen)
                 recovered = dict(event, station_count=3)
                 assert save(binding, recovered, save_as=True) == chosen
-                assert json.loads(legacy.read_bytes()) == first_edit
-                assert json.loads(chosen.read_bytes()) == recovered
+                assert json.loads(legacy.read_bytes()) == dict(
+                    first_edit, generator=generator()
+                )
+                assert json.loads(chosen.read_bytes()) == dict(
+                    recovered, generator=generator()
+                )
                 selections["save"] = ""
                 assert save({}, event) is None
         finally:
