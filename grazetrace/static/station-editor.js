@@ -1,6 +1,7 @@
 /* global projectStatus, highlightTerrainContact */
 
 import {
+  initial,
   startStationView,
   showPrediction,
   download,
@@ -16,6 +17,18 @@ const addStation = document.querySelector("#add-station");
 const removeStation = document.querySelector("#remove-station");
 const place = document.querySelector("#place-array");
 const size = document.querySelector("#replacement-size");
+const report = document.querySelector("#report");
+const navigation = document.querySelector("#sections");
+const title = document.querySelector("header h1");
+const note = document.querySelector("header p");
+let currentView = {
+  ...initial,
+  title: title.textContent,
+  note: note.textContent,
+  navigation: navigation.innerHTML,
+  figure: report.innerHTML,
+};
+const views = new Map([[initial.active, currentView]]);
 let placement;
 let pendingMove = false;
 const terrainObserver = new IntersectionObserver((entries) => {
@@ -31,25 +44,31 @@ function observeTerrain() {
     terrainObserver.observe(button);
   }
 }
+async function fetchTerrain() {
+  const response = await fetch(location.pathname + "?terrain-map", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(plan()),
+  });
+  if (!response.ok) throw new Error(await response.text());
+  return response.text();
+}
 async function loadTerrain(button) {
   if (button.disabled) return;
   terrainObserver.unobserve(button);
   button.disabled = true;
   const status = button.nextElementSibling;
+  const view = currentView;
   status.textContent = "Drawing lunar terrain…";
   try {
-    const response = await fetch(location.pathname + "?terrain-map", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(plan()),
-    });
-    if (!response.ok) throw new Error(await response.text());
-    const figure = await response.text();
+    view.terrain ??= fetchTerrain();
+    const figure = await view.terrain;
     if (!button.isConnected) return;
     status.remove();
     button.outerHTML = figure;
     highlightTerrainContact();
   } catch (error) {
+    delete view.terrain;
     status.textContent = "Could not draw lunar terrain. " + error.message;
     button.disabled = false;
   }
@@ -100,14 +119,21 @@ document.addEventListener("click", async (e) => {
   if (status.isConnected && editStatus.textContent)
     status.textContent = editStatus.textContent;
 });
-async function submitPlan(next, keepView = true, query = "") {
+async function submitPlan(
+  next,
+  { selection = false, fitArray = false, query = "" } = {},
+) {
   if (editor.inert) return;
   editStatus.textContent = "";
   document.querySelector("#placement-hint").textContent = "";
   const name = next.active_station;
+  if (selection && views.has(name)) {
+    if (placement) chooseMode(null);
+    displayView(views.get(name), false);
+    return;
+  }
   setBusy(name ? `Calculating station ${name}…` : "Calculating array…");
   highlightStation(name);
-  const report = document.querySelector("#report");
   report.setAttribute("aria-busy", "true");
   for (const button of report.querySelectorAll(".contact-time"))
     button.disabled = true;
@@ -119,15 +145,10 @@ async function submitPlan(next, keepView = true, query = "") {
     });
     if (!response.ok) throw new Error(await response.text());
     const result = await response.json();
-    projectStatus(true);
-    document.querySelector("header h1").textContent = result.title;
-    document.title = result.title + " · Grazetrace";
-    document.querySelector("header p").textContent = result.note;
-    document.querySelector("#sections").innerHTML = result.navigation;
-    document.querySelector("#report").innerHTML = result.figure;
+    // Reports cover the whole array. Even selecting a station can extend the terrain crop.
+    if (!selection || result.event.terrain !== next.terrain) views.clear();
     pendingMove = false;
-    showPrediction(result, !keepView);
-    observeTerrain();
+    displayView(result, fitArray);
     editStatus.textContent = "";
     return result;
   } catch (error) {
@@ -139,6 +160,20 @@ async function submitPlan(next, keepView = true, query = "") {
     report.removeAttribute("aria-busy");
     setBusy();
   }
+}
+function displayView(result, fitArray) {
+  currentView = result;
+  views.delete(result.active);
+  views.set(result.active, result);
+  if (views.size > 8) views.delete(views.keys().next().value);
+  projectStatus(true);
+  title.textContent = result.title;
+  document.title = result.title + " · Grazetrace";
+  note.textContent = result.note;
+  navigation.innerHTML = result.navigation;
+  report.innerHTML = result.figure;
+  showPrediction(result, fitArray);
+  observeTerrain();
 }
 function setBusy(message = "") {
   if (message && placement) chooseMode(null);
@@ -221,7 +256,7 @@ function placeOnMap({ lat, lng }) {
       height: next.reference.height,
     };
   }
-  submitPlan(next, adding);
+  submitPlan(next, { fitArray: !adding });
 }
 
 function removeActiveStation() {
@@ -367,7 +402,7 @@ function instrumentCells(row, site, heightBasis) {
     lookup.textContent + " for station " + site.name,
   );
   lookup.onclick = () =>
-    submitPlan({ ...plan(), active_station: site.name }, true, "?height");
+    submitPlan({ ...plan(), active_station: site.name }, { query: "?height" });
   aperture.append(" ", lookup);
   const sheet = document.createElement("button");
   sheet.textContent = "Download";
@@ -384,7 +419,8 @@ function instrumentCells(row, site, heightBasis) {
 bindPlacementControls();
 observeTerrain();
 startStationView({
-  select: (site) => submitPlan({ ...plan(), active_station: site.name }),
+  select: (site) =>
+    submitPlan({ ...plan(), active_station: site.name }, { selection: true }),
   move: (site, point) => moveStation(site, point.lat, point.lng),
   placeOnMap,
   coordinateCells,

@@ -571,6 +571,7 @@ function startStationView(controls) {
 if (!editable) startStationView();
 
 export {
+  initial,
   startStationView,
   showPrediction,
   download,

@@ -355,6 +355,74 @@ test("a saved scouting choice reopens and produces a reusable station project", 
   ]);
 });
 
+test("station revisits reuse the report until the array changes", async ({
+  page,
+}) => {
+  const event = JSON.parse(await readFile("events/berlin.json", "utf8"));
+  const project = {
+    ...event,
+    terrain: "ldem_16.lbl",
+    stations: [
+      { ...event.reference, name: "A" },
+      { ...event.reference, name: "B", latitude: 52.321 },
+    ],
+    active_station: "A",
+  };
+  await page.goto("/");
+  await page
+    .getByLabel("Open a project or published prediction")
+    .setInputFiles({
+      name: "array.project.json",
+      mimeType: "application/json",
+      buffer: Buffer.from(JSON.stringify(project)),
+    });
+  const select = async (name) => {
+    await page.locator(`#coordinates [data-station="${name}"] a`).click();
+    await expect(page.locator("#remove-station")).toHaveText(
+      "Remove station " + name,
+      { timeout: 45_000 },
+    );
+    await expect(
+      page.locator('#contacts tbody[aria-current="true"]'),
+    ).toHaveAttribute("data-station", name);
+  };
+  await expect(page.locator("#remove-station")).toHaveText("Remove station A", {
+    timeout: 45_000,
+  });
+  let posts = 0;
+  let terrainRequests = 0;
+  const endpoint = new URL("/plan", page.url()).href;
+  page.on("request", (request) => {
+    if (request.method() === "POST" && request.url() === endpoint) posts++;
+    if (
+      request.url() === endpoint + "?terrain-map" &&
+      request.postDataJSON().active_station === "B"
+    )
+      terrainRequests++;
+  });
+  await select("B");
+  const terrain = page.locator("#lunar-terrain");
+  await terrain.scrollIntoViewIfNeeded();
+  await expect(terrain.getByRole("img").first()).toBeVisible({
+    timeout: 45_000,
+  });
+  await select("A");
+  await select("B");
+  await terrain.scrollIntoViewIfNeeded();
+  await expect(terrain.getByRole("img").first()).toBeVisible();
+  expect(terrainRequests).toBe(1);
+  expect(posts).toBe(1);
+  const height = page.getByLabel("Aperture height in metres for station B");
+  await height.fill("100");
+  await height.press("Enter");
+  await expect(page.locator("#sites-table")).toHaveJSProperty("inert", false, {
+    timeout: 45_000,
+  });
+  await select("A");
+  expect(posts).toBe(3);
+  await expect(height).toHaveValue("100");
+});
+
 test("a prepared prediction can update its astronomy and keep its array and campaign pressure", async ({
   page,
 }) => {
