@@ -8,7 +8,7 @@ A published graze candidate identifies a star, a time and a region. The organise
 
 An event needs a stellar solution, approximate UTC and a terrestrial seed near the intended limit. Star and time alone leave the geographic branch open. Published paths supply the seed; direct entry supplies it explicitly. The project records the adopted stellar solution. For a multiple star, select the component to be observed.
 
-The project keeps the editable inputs and the last issued contact predictions for the array. Each observer’s field sheet adds the plots and offline map for that station. [File contents, transfer and recovery](data-acquisition.md)
+[Project contents and offline field sheets](data-acquisition.md#tracing-an-issued-prediction)
 
 ## What each view can resolve
 

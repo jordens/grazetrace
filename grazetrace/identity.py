@@ -31,6 +31,11 @@ def revision():
     return "revision unavailable"
 
 
+def format_build(release, git_revision):
+    label = f"Grazetrace {release}"
+    return f"{label} ({git_revision})" if git_revision else label
+
+
 @cache
 def build_label():
     try:
@@ -44,7 +49,7 @@ def build_label():
             .open("rb") as source
         ):
             release = tomllib.load(source)["project"]["version"]
-    return f"Grazetrace {release} ({revision()})"
+    return format_build(release, revision())
 
 
 def generator():

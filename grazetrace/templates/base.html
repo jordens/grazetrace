@@ -1,4 +1,4 @@
-{% from "assets.html" import stylesheet, script, credit %}
+{% from "assets.html" import stylesheet, script %}
 {% set save_label = "Save project" if desktop is not none and not standalone else "Download project" %}
 <!DOCTYPE html>
 <html lang="en">
@@ -20,8 +20,10 @@
   </head>
   <body{% if edited | default(false) %} data-edited{% endif %}>
     {% include "appearance.html" %}
-    <div>{{ credit() }}</div>
     {% block content %}{% endblock %}
+    <footer aria-label="Software credits">
+      <small><a href="{{ source_url }}">{{ build_label() }}</a> · {{ software_copyright }} · <a href="{{ source_url }}/blob/HEAD/NOTICE.md">Licence and credits</a>{% block calculation_credit %}{% endblock %}</small>
+    </footer>
     {% if standalone %}
       <script type="text/plain" id="software-license">{{ software_license() | safe }}</script>
     {% endif %}

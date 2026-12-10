@@ -1,6 +1,3 @@
-{% macro credit() -%}
-  <small><a href="{{ source_url }}">{{ build_label() }}</a> · {{ software_copyright }} · BSD-2-Clause software</small>
-{%- endmacro %}
 {% macro stylesheet(path, standalone) %}
   {% if standalone %}
     <style>{{ asset_text(path) | safe }}</style>

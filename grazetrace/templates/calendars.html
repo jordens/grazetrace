@@ -1,31 +1,18 @@
-{% from "assets.html" import credit %}
-<!doctype html>
-<html lang="en">
-  <head>
-    <meta charset="utf-8">
-    <meta name="generator" content="{{ generator() }}">
-    <meta name="viewport" content="width=device-width, initial-scale=1">
-    <title>Lunar graze calendars · Grazetrace</title>
-    <style>
-      html { color-scheme: light dark; }
-      body { font: 1rem/1.6 system-ui; max-width: 48rem; margin: auto; padding: 1rem; }
-      li { margin: 0.7rem 0; }
-    </style>
-  </head>
-  <body>
-    <div>{{ credit() }}</div>
-    <main>
-      <h1>Lunar graze calendars</h1>
-      <h2>{{ year }}</h2>
-      <p>Stars through magnitude {{ faintest }}. Pan or zoom to your observing area to list the grazing tracks in view.</p>
-      <ul>
-        {% for region, path, (west, south, east, north) in regions %}
-          <li><a href="{{ path }}">{{ region }}</a> · {{ south }}° to {{ north }}° latitude, {{ west }}° to {{ east }}° longitude</li>
-        {% endfor %}
-      </ul>
-      <p>Dates and times are UTC. Negative latitudes are south and negative longitudes are west.</p>
-      <small>Generated {{ generated }} UTC. Bundled Earth-orientation data through {{ eop_end }}.</small>
-    </main>
-    <script type="text/plain" id="software-license">{{ software_license() | safe }}</script>
-  </body>
-</html>
+{% extends "base.html" %}
+{% block title %}Lunar graze calendars{% endblock %}
+{% block styles %}
+  <style>body { max-width:48rem } li { margin:.7rem 0 }</style>
+{% endblock %}
+{% block content %}
+  <main>
+    <h1>Lunar graze calendars</h1>
+    <h2>{{ year }}</h2>
+    <p>Stars through magnitude {{ faintest }}. Choose a region, then pan or zoom to your observing area.</p>
+    <ul>
+      {% for region, path, (west, south, east, north) in regions %}
+        <li><a href="{{ path }}">{{ region }}</a> · {{ south }}° to {{ north }}° latitude, {{ west }}° to {{ east }}° longitude</li>
+      {% endfor %}
+    </ul>
+    <p><small>Generated {{ generated }} UTC.</small></p>
+  </main>
+{% endblock %}

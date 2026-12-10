@@ -15,7 +15,7 @@ from .contact_table import contact_table
 from .corridor import ground_point
 from .figures import station_labels, stations_outermost_first
 from .geometry import fresnel_length, location, unit
-from .identity import generator
+from .identity import format_build, generator
 from .landmarks import station_landmarks
 from .profile import limb_key, profile_figure
 from .report_notes import (
@@ -315,8 +315,14 @@ def render_report(
         if "transect" in campaign
         else None
     )
+    software = campaign.get("provenance", {}).get("software", {})
     return render_page(
         "sheet.html",
+        prediction_build=format_build(
+            software["grazetrace"], software.get("grazetrace_revision")
+        )
+        if software.get("grazetrace")
+        else None,
         title=title,
         view=view,
         notices=notices,

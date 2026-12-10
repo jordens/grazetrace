@@ -2,7 +2,7 @@
 
 Grazetrace's original software and documentation use the [BSD 2-Clause License](LICENSE). SPDX identifier: `BSD-2-Clause`. Leaflet uses the same licence and has its own copyright holders and notice.
 
-Use `grazetrace --version` to identify a build. The app and its exports show the package version and Git description. A `-dirty` suffix means tracked changes were present. In a saved forecast, `prediction.provenance` identifies the calculation independently of the software that later exported it.
+Use `grazetrace --version` or the page footer to identify a build. A `-dirty` suffix means tracked changes were present at build time or when running from a checkout. [Tracing an issued prediction](docs/data-acquisition.md#tracing-an-issued-prediction)
 
 | Distributed material | Source and terms |
 |---|---|

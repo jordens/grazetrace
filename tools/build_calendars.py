@@ -25,7 +25,7 @@ def build(directory):
         ("Southern Africa", (11, -36, 41, -15)),
     ):
         path = f"{year}/{region.lower().replace(' ', '-')}.html"
-        metadata = write_calendar(
+        write_calendar(
             directory / path,
             interval,
             bounds,
@@ -35,11 +35,11 @@ def build(directory):
         links.append((region, path, bounds))
     index = render_page(
         "calendars.html",
+        standalone=True,
         year=year,
         faintest=faintest,
         regions=links,
         generated=datetime.now(UTC).date(),
-        eop_end=metadata["eop_end"],
     )
     (directory / "index.html").write_text(index, encoding="utf-8")
 

@@ -10,9 +10,9 @@ Browse the [2027 regional lunar graze calendars](https://jordens.github.io/graze
 grazetrace search --year 2027 --bbox=-12,35,45,72 --output europe-2027.html
 ```
 
-Pan or zoom the map to list the qualifying tracks in view. Select a star to pick the qualifying position nearest the map centre, or click a line to choose a position. The marker shows local graze time in UTC. **Download event for Scout** saves the selected position, time and stellar solution as a Grazetrace event. Street tiles require internet.
+Pan or zoom to list tracks in view. Click a track to read its local UTC, then choose **Download event for Scout** to plan stations for that stretch.
 
-The box is west, south, east, north in degrees. Use `--start` and `--end` for a shorter UTC interval (end exclusive). The default catalogue limit is **V ≤ 6.5**. Set `--max-vmag` to change it. In the calendar, filter by UTC month, magnitude, bright or dark limb, angular distance along the limb from the nearer cusp, maximum Sun altitude and minimum star altitude. Clearing the star altitude field includes stars down to the horizon. Clearing the Sun altitude field includes daylight. Stellar magnitudes are catalogue values, including estimates for some entries. During a lunar eclipse, use the lunar phase and eclipse circumstances together to judge visibility. [IOTA maps and selection conventions](https://occultations.org/publications/rasc/2026/nam26grz.htm)
+The box is west, south, east, north in degrees. Use `--start` and `--end` for a shorter UTC interval (end exclusive). The default catalogue limit is **V ≤ 6.5**. Set `--max-vmag` to change it. The calendar’s **Coverage and observing cuts** section explains the filters.
 
 The first search caches the DE440s ephemeris and a fixed edition of the XZ80Q zodiacal star catalogue (about 74 MiB together). Later searches reuse those files and the installed Earth-orientation table. Use `--data` for another cache or `--catalogue` for a local CDS-format `xz80q.dat`. The calculated limits use a spherical lunar limb and zero WGS84 ellipsoidal height for regional scouting. Check flagged double stars and the chosen component before station planning. [Catalogue and field definitions](https://cdsarc.cds.unistra.fr/viz-bin/cat/I/291) · [Regional benchmark](benchmarks/README.md#regional-graze-search)
 
@@ -70,7 +70,7 @@ While online, calculate the station array, or warm the cache for a particular ev
 python -m grazetrace.fetch --event events/berlin.project.json
 ```
 
-Add `--height-errors` for the polar height-uncertainty grid. Copy the named raster and matching astronomy files when transferring a plan. The terminal workbench prints its data directory at startup. Set `GRAZETRACE_DATA` to share a specific cache with the benchmarks, or use `--data PATH` for one run. [Acquisition and recovery](docs/data-acquisition.md)
+Add `--height-errors` for the polar height-uncertainty grid. [Cache location, transfer and recovery](docs/data-acquisition.md#file-placement-and-cleanup)
 
 For batch prediction and export from an activated environment:
 
@@ -80,7 +80,7 @@ python -m grazetrace.predict station-plan.json build/prediction.json
 python -m grazetrace.planner build/prediction.json build/field.html
 ```
 
-For station measurements in a portable project, run `python -m grazetrace.predict station-plan.json result.project.json --project-only`. Open the result in the planner to continue editing. [Local surveys, maps and offline data](docs/data-acquisition.md)
+For station measurements in a portable project, run `python -m grazetrace.predict station-plan.json result.project.json --project-only`. Open the result in the planner to continue editing.
 
 [Published observations and forecast comparisons](benchmarks/README.md) · [Planner design](docs/design.md) · [Geometry and numerical methods](docs/graze_geometry.md) · [BSD 2-Clause licence](LICENSE) · [Third-party notices](NOTICE.md)
 
@@ -88,4 +88,4 @@ For station measurements in a portable project, run `python -m grazetrace.predic
 
 Install the development tools with `python -m pip install --group lint` and `npm ci`. Run `npm run review:complexity` in the activated environment to locate long parameter lists and branching hotspots in the planner.
 
-From the activated Python environment, run `python -m grazetrace.fetch` for the reference kernels and global terrain, then `python -m unittest discover -s tests`. For browser tests run `npm ci`, `npx playwright install --no-shell chromium` and `npm run test:browser`. Set `CHROME_BIN` to use an installed Chromium executable.
+From the activated Python environment, run `python -m grazetrace.fetch` for the reference kernels and global terrain, then `python -m unittest discover -s tests`. For browser tests run `npx playwright install --no-shell chromium` and `npm run test:browser`. Set `CHROME_BIN` to use an installed Chromium executable.
