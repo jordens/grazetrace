@@ -30,6 +30,21 @@ class StationMap(unittest.TestCase):
 
 
 class DesktopRequests(unittest.TestCase):
+    def test_only_the_supplied_file_is_served_for_download(self):
+        with TemporaryDirectory() as directory:
+            path = Path(directory) / "sample.json"
+            path.write_bytes((ROOT / "events/berlin.json").read_bytes())
+            sidecars = ["sample.pdf", "sample.svg", "sample-field.html"]
+            for name in sidecars:
+                (path.parent / name).write_text("adjacent file")
+            client = create_app(
+                SimpleNamespace(data_directory=path.parent), [path], None, None, ROOT
+            ).test_client()
+            with client.get("/sample.json") as response:
+                self.assertEqual(response.data, path.read_bytes())
+            for name in sidecars:
+                self.assertEqual(client.get("/" + name).status_code, 404)
+
     def test_first_download_can_be_retried_from_scout(self):
         with TemporaryDirectory() as directory, PlanningSession(directory) as session:
             client = create_app(session, [], None, None, ROOT).test_client()

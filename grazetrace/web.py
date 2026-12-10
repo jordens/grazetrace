@@ -81,13 +81,7 @@ class Workbench:
                 document if "inputs" in document and "stations" in document else None,
                 binding,
             )
-            for export in (
-                path,
-                path.with_suffix(".svg"),
-                path.with_suffix(".pdf"),
-                path.with_stem(path.stem + "-field").with_suffix(".html"),
-            ):
-                self.exports[export.name] = export
+            self.exports[path.name] = path
         if desktop:
             desktop.list()
 
