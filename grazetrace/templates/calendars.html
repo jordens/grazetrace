@@ -1,7 +1,9 @@
+{% from "assets.html" import credit %}
 <!doctype html>
 <html lang="en">
   <head>
     <meta charset="utf-8">
+    <meta name="generator" content="{{ generator() }}">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>Lunar graze calendars · Grazetrace</title>
     <style>
@@ -11,6 +13,7 @@
     </style>
   </head>
   <body>
+    <div>{{ credit() }}</div>
     <main>
       <h1>Lunar graze calendars</h1>
       <h2>{{ year }}</h2>
@@ -23,5 +26,6 @@
       <p>Dates and times are UTC. Negative latitudes are south and negative longitudes are west.</p>
       <small>Generated {{ generated }} UTC. Bundled Earth-orientation data through {{ eop_end }}.</small>
     </main>
+    <script type="text/plain" id="software-license">{{ software_license() | safe }}</script>
   </body>
 </html>

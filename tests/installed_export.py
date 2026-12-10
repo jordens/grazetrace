@@ -7,6 +7,7 @@ import signal
 import subprocess
 import sys
 import time
+from html import unescape
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from urllib.request import Request, urlopen
@@ -27,6 +28,17 @@ def main(executable, output=None):
     base = "http://127.0.0.1:18766"
     executable = str(Path(executable).resolve())
     with TemporaryDirectory() as directory:
+        label = subprocess.check_output(
+            [executable, "--version"], cwd=directory, text=True, timeout=30
+        ).strip()
+        checkout = Path(__file__).resolve().parents[1]
+        if (checkout / ".git").exists():
+            described = subprocess.check_output(
+                ["git", "describe", "--tags", "--always", "--dirty"],
+                cwd=checkout,
+                text=True,
+            ).strip()
+            assert label.endswith(f"({described})"), label
         worker = (
             [executable, "--overture"]
             if Path(executable).suffix.lower() == ".exe"
@@ -64,6 +76,7 @@ def main(executable, output=None):
             subprocess.run([*command, "--open"], cwd=directory, check=True, timeout=30)
             with urlopen(base) as response:
                 home = response.read().decode()
+                assert f'<meta name="generator" content="{label} ·' in unescape(home)
                 project_url = re.search(r'href="([^"]+)" download>Project JSON', home)[
                     1
                 ]
@@ -86,6 +99,10 @@ def main(executable, output=None):
                 sheet = response.read().decode()
                 roads_unavailable = "X-Grazetrace-Offline-Roads" in response.headers
             generated = map_data(sheet)
+            assert f'<meta name="generator" content="{label} ·' in unescape(sheet)
+            assert generated["event"]["prediction"]["provenance"][
+                "generator"
+            ].startswith(label + " ·")
             assert generated["active"] == project["active_station"]
             for site, pin in zip(event["stations"], generated["stations"], strict=True):
                 assert all(

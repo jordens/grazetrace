@@ -131,6 +131,7 @@ function choose(entry, row) {
     ...flags,
   ].join(" · ");
   const event = {
+    generator: document.querySelector('meta[name="generator"]').content,
     title,
     epoch: iso(t),
     reference: { latitude: lat, longitude: coords.wrap().lng, height: 0 },

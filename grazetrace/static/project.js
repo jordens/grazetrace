@@ -18,7 +18,11 @@ function downloadFile(blob, filename) {
 
 function downloadProject(project) {
   const target = fileSlug(project.title.split(" · ")[0]) || "graze";
-  const file = new Blob([JSON.stringify(project, null, 2) + "\n"], {
+  const documentData = {
+    ...project,
+    generator: document.querySelector('meta[name="generator"]').content,
+  };
+  const file = new Blob([JSON.stringify(documentData, null, 2) + "\n"], {
     type: "application/json",
   });
   downloadFile(

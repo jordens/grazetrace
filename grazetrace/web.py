@@ -26,6 +26,7 @@ from .campaign import editable_project, load_campaign
 from .catalogue import dr4_counterparts, gaia_star
 from .fetch import KERNELS, AstronomyChanged, DownloadError
 from .ground import instrument_offset
+from .identity import generator
 from .occult import annual_paths, read_path
 from .preparation import STRETCH_SECONDS
 from .projects import ProjectChanged, is_project, project_stem
@@ -470,7 +471,7 @@ def save_project():
     ):
         abort(400, description="Unknown save target. Reopen the project.")
     with project_input((ValueError, FileNotFoundError, PermissionError)):
-        return bench.desktop.save(event, binding)
+        return bench.desktop.save(dict(event, generator=generator()), binding)
 
 
 @routes.post("/stellar-solution")

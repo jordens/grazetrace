@@ -2,6 +2,8 @@
 
 Grazetrace's original software and documentation use the [BSD 2-Clause License](LICENSE). SPDX identifier: `BSD-2-Clause`. Leaflet uses the same licence and has its own copyright holders and notice.
 
+Use `grazetrace --version` to identify a build. The app and its exports show the package version and Git description. A `-dirty` suffix means tracked changes were present. In a saved forecast, `prediction.provenance` identifies the calculation independently of the software that later exported it.
+
 | Distributed material | Source and terms |
 |---|---|
 | Berlin example project | The [Berlin prediction for 30 December 2026](events/berlin.project.json) uses the [adjusted south-polar LOLA terrain](https://pgda.gsfc.nasa.gov/products/90). |

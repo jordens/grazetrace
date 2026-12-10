@@ -1,3 +1,6 @@
+{% macro credit() -%}
+  <small><a href="{{ source_url }}">{{ build_label() }}</a> · {{ software_copyright }} · BSD-2-Clause software</small>
+{%- endmacro %}
 {% macro stylesheet(path, standalone) %}
   {% if standalone %}
     <style>{{ asset_text(path) | safe }}</style>
@@ -7,6 +10,9 @@
 {% endmacro %}
 {% macro script(path, standalone) %}
   {% if standalone %}
+    {% if path == "vendor/leaflet/leaflet.js" %}
+      <script type="text/plain" id="leaflet-license">{{ asset_text("vendor/leaflet/LICENSE") | safe }}</script>
+    {% endif %}
     <script>{{ asset_text(path) | safe }}</script>
   {% else %}
     <script src="/{{ path }}"></script>

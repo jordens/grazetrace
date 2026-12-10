@@ -41,6 +41,12 @@ Path(sys.argv[1]).write_text(render_page("survey.html", standalone=True, survey=
   const scout = page.getByRole("link", { name: "Download event for Scout" });
   const event = await scout.getAttribute("href");
   const picked = JSON.parse(decodeURIComponent(event.split(",")[1]));
+  expect(picked.generator).toBe(
+    await page.locator('meta[name="generator"]').getAttribute("content"),
+  );
+  expect(await page.locator("#leaflet-license").textContent()).toContain(
+    "Volodymyr Agafonkin",
+  );
   expect(picked.reference).toEqual({ latitude: 1, longitude: 1, height: 0 });
   expect(picked.epoch).toBe("2027-01-01T10:41:00.000Z");
   await mag.fill("5");

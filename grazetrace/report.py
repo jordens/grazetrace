@@ -15,6 +15,7 @@ from .contact_table import contact_table
 from .corridor import ground_point
 from .figures import station_labels, stations_outermost_first
 from .geometry import fresnel_length, location, unit
+from .identity import generator
 from .landmarks import station_landmarks
 from .profile import limb_key, profile_figure
 from .report_notes import (
@@ -100,7 +101,7 @@ def station_map_data(
 def inline_svg(figure):
     """Keep the SVG element from Matplotlib's standalone XML document."""
     svg = io.StringIO()
-    figure.savefig(svg, format="svg")
+    figure.savefig(svg, format="svg", metadata={"Creator": generator()})
     markup = svg.getvalue()
     return markup[markup.index("<svg") :]
 
@@ -282,14 +283,8 @@ def render_report(
     data_directory=None,
     desktop=None,
 ):
-    directory = Path(__file__).parent
-    notices = (
-        "Copyright (c) 2026 Mooncult contributors\n\nLeaflet map software\n"
-        + (directory / "vendor/leaflet/LICENSE").read_text(encoding="utf-8")
-        + "\n\nFigure lettering · DejaVu Sans\n"
-        + (Path(get_data_path()) / "fonts/ttf/LICENSE_DEJAVU").read_text(
-            encoding="utf-8"
-        )
+    notices = (Path(get_data_path()) / "fonts/ttf/LICENSE_DEJAVU").read_text(
+        encoding="utf-8"
     )
     view = prediction_view(campaign, editable=editable)
     catalogue = (view["event"] or {}).get("star", {})

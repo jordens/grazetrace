@@ -11,6 +11,7 @@ from urllib.request import urlopen
 from wsgiref.simple_server import WSGIRequestHandler, WSGIServer, make_server
 
 from .fetch import default_data_directory
+from .identity import build_label
 from .projects import DesktopProjects
 from .session import PlanningSession
 from .web import EXAMPLE_PROJECT, create_app
@@ -41,6 +42,7 @@ def main(argv=None):
     parser = argparse.ArgumentParser(
         description=__doc__, epilog="Regional calendar: grazetrace search --help"
     )
+    parser.add_argument("--version", action="version", version=build_label())
     parser.add_argument(
         "campaigns",
         type=Path,
@@ -119,7 +121,7 @@ def main(argv=None):
         with server:
             url = f"http://127.0.0.1:{server.server_port}/"
             print(
-                f"Open {url}\nCampaign data: {session.data_directory.resolve()}\nPress Ctrl+C to quit.",
+                f"{build_label()}\nOpen {url}\nCampaign data: {session.data_directory.resolve()}\nPress Ctrl+C to quit.",
                 flush=True,
             )
             if args.open:

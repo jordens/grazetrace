@@ -6,6 +6,8 @@ from pathlib import Path
 
 from jinja2 import Environment, FileSystemLoader, StrictUndefined, select_autoescape
 
+from .identity import COPYRIGHT, SOURCE, build_label, generator, software_license
+
 PACKAGE = Path(__file__).parent
 templates = Environment(
     loader=FileSystemLoader(PACKAGE / "templates"),
@@ -34,6 +36,13 @@ def asset_text(path):
 
 
 templates.globals["asset_text"] = asset_text
+templates.globals.update(
+    build_label=build_label,
+    generator=generator,
+    software_copyright=COPYRIGHT,
+    source_url=SOURCE,
+)
+templates.globals["software_license"] = software_license
 
 
 def render_page(name, *, standalone=False, desktop=None, **context):

@@ -1,5 +1,6 @@
 import { expect, test } from "@playwright/test";
 import { resolve } from "node:path";
+import { json, text } from "node:stream/consumers";
 import { pathToFileURL } from "node:url";
 
 test("the station sheet links contacts offline and prints in light", async ({
@@ -15,10 +16,24 @@ test("the station sheet links contacts offline and prints in light", async ({
   const mapData = JSON.parse(await page.locator("#map-data").textContent());
   const download = page.waitForEvent("download");
   await page.getByRole("button", { name: "Download project" }).click();
-  const stream = await (await download).createReadStream();
-  const chunks = [];
-  for await (const chunk of stream) chunks.push(chunk);
-  const saved = JSON.parse(Buffer.concat(chunks).toString());
+  const saved = await json(await (await download).createReadStream());
+  const generator = await page
+    .locator('meta[name="generator"]')
+    .getAttribute("content");
+  expect(saved.generator).toBe(generator);
+  expect(saved.prediction.provenance).toEqual(
+    mapData.event.prediction.provenance,
+  );
+  const kmlDownload = page.waitForEvent("download");
+  await page.getByRole("button", { name: "Export Google Earth KML" }).click();
+  const description = await page.evaluate(
+    (source) =>
+      new DOMParser()
+        .parseFromString(source, "application/xml")
+        .querySelector("Document > description").textContent,
+    await text(await (await kmlDownload).createReadStream()),
+  );
+  expect(description).toBe(generator);
   for (const site of mapData.stations) {
     const result = saved.prediction.stations[site.name];
     expect(result.dark).toEqual(site.dark);

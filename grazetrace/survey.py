@@ -17,6 +17,7 @@ from scipy.spatial import cKDTree
 
 from .fetch import default_data_directory, digest, fetch
 from .geometry import REFERENCE_KM, unit
+from .identity import build_label
 from .templating import render_page
 from .zodiac import XZ_SHA256, XZ_URL, read_stars
 
@@ -287,6 +288,7 @@ def main(argv=None):
         description="Map regional mean-limb stellar grazes on WGS84."
     )
     period = parser.add_mutually_exclusive_group(required=True)
+    parser.add_argument("--version", action="version", version=build_label())
     period.add_argument("--year", type=int)
     period.add_argument("--start", help="inclusive UTC date or epoch")
     parser.add_argument("--end", help="exclusive UTC date or epoch with --start")

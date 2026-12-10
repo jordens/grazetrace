@@ -7,6 +7,7 @@ from pathlib import Path
 
 from .comparison import comparison_figure
 from .fetch import default_data_directory
+from .identity import generator
 from .profile import profile_figure
 from .report import render_report
 from .roads import station_roads
@@ -43,11 +44,9 @@ def main():
             parser.error(
                 "--comparison requires SVG/PDF output and a prediction with reduced observations"
             )
-        comparison_figure(campaign["observed_profiles"]).savefig(args.output)
+        figure = comparison_figure(campaign["observed_profiles"])
     elif args.output.suffix.lower() in {".svg", ".pdf"}:
-        profile_figure(campaign, timeline=not args.transect, standalone=True).savefig(
-            args.output
-        )
+        figure = profile_figure(campaign, timeline=not args.transect, standalone=True)
     else:
         roads = args.roads
         error = ""
@@ -61,6 +60,13 @@ def main():
             render_report(campaign, roads, road_error=error, data_directory=args.data),
             encoding="utf-8",
         )
+        return
+    credit = generator()
+    figure.suptitle(credit, fontsize=8)
+    figure.savefig(
+        args.output,
+        metadata={"Title": campaign.get("title", "Lunar graze"), "Creator": credit},
+    )
 
 
 if __name__ == "__main__":

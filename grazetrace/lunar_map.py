@@ -13,6 +13,7 @@ from scipy.interpolate import make_interp_spline
 
 from .figures import mark_extremum, report_figure
 from .geometry import REFERENCE_KM, shadow_track, unit
+from .identity import generator
 from .shadow import depth_meridians, interval_extrema
 
 HIT_SPACING_M = 60.0
@@ -330,7 +331,7 @@ def lunar_map(terrain, limb):
         )
     output = io.BytesIO()
     fig.set_dpi(125)
-    fig.savefig(output, format="png", dpi=125)
+    fig.savefig(output, format="png", dpi=125, metadata={"Software": generator()})
     # Contact highlights use the final rendered axis position.
     to_figure = ax.transData + fig.transFigure.inverted()
     return {

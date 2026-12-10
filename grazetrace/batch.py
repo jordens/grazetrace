@@ -6,6 +6,7 @@ from pathlib import Path
 
 from .campaign import editable_project, load_campaign, sampling_settings
 from .fetch import default_data_directory
+from .identity import generator
 from .session import PlanningSession
 
 
@@ -82,6 +83,7 @@ def main():
             grid={key: value for key, value in grid.items() if value is not None},
             project_only=args.project_only,
         )
+    campaign["generator"] = generator()
     args.output.write_text(
         json.dumps(campaign, indent=2, allow_nan=False), encoding="utf-8"
     )

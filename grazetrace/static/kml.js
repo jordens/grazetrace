@@ -12,6 +12,11 @@ function stationKml(title, stations, guide, corridor) {
   }
   const doc = element(xml.documentElement, "Document");
   element(doc, "name", title);
+  element(
+    doc,
+    "description",
+    document.querySelector('meta[name="generator"]').content,
+  );
   function folder(name) {
     const group = element(doc, "Folder");
     element(group, "name", name);

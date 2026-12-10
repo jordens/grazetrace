@@ -12,6 +12,7 @@ import rasterio
 import spiceypy as spice
 
 from .fetch import FILES
+from .identity import generator, revision
 
 
 def prediction_provenance(terrain, astronomy, *, used_height_errors):
@@ -22,6 +23,7 @@ def prediction_provenance(terrain, astronomy, *, used_height_errors):
         if hashes.get(name) == checksum:
             sources[name] = url
     result = {
+        "generator": generator(),
         "computed_utc": datetime.now(UTC).isoformat(timespec="seconds"),
         "software": prediction_software(),
         "reference_files": sources,
@@ -46,6 +48,7 @@ def prediction_software():
         "rasterio",
     )
     software = {
+        "grazetrace_revision": revision(),
         "python": platform.python_version(),
         "cspice": spice.tkvrsn("TOOLKIT"),
         "gdal": rasterio.__gdal_version__,

@@ -1,9 +1,10 @@
-{% from "assets.html" import stylesheet, script %}
+{% from "assets.html" import stylesheet, script, credit %}
 {% set save_label = "Save project" if desktop is not none and not standalone else "Download project" %}
 <!DOCTYPE html>
 <html lang="en">
   <head>
     <meta charset="utf-8">
+    <meta name="generator" content="{{ generator() }}">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <meta name="referrer" content="strict-origin-when-cross-origin">
     {% if desktop is not none %}
@@ -20,7 +21,11 @@
   </head>
   <body>
     {% include "appearance.html" %}
+    <div>{{ credit() }}</div>
     {% block content %}{% endblock %}
+    {% if standalone %}
+      <script type="text/plain" id="software-license">{{ software_license() | safe }}</script>
+    {% endif %}
     {% if not standalone %}
       {{ script("static/project.js", standalone) }}
       {{ script("static/desktop-project.js", standalone) }}

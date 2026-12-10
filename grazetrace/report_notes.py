@@ -61,7 +61,18 @@ def model_sources(campaign, predicted):
         (s for s in predicted if s["name"] == campaign.get("active_station")), None
     )
     circumstances = campaign.get("circumstances", {})
+    provenance = campaign.get("provenance", {})
+    software = provenance.get("software", {})
+    notes = []
+    if release := software.get("grazetrace"):
+        label = f"Grazetrace {release}"
+        if revision := software.get("grazetrace_revision"):
+            label += f" ({revision})"
+        if time := provenance.get("computed_utc"):
+            label += f" · {time}"
+        notes.append(ModelNote("Prediction calculated by", label))
     return [
+        *notes,
         *astrometry_notes(campaign, event, circumstances),
         *light_path_notes(campaign, event, circumstances),
         *terrain_notes(campaign, site, circumstances),

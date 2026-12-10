@@ -5,9 +5,7 @@
   {{ stylesheet("static/sheet.css", standalone) }}
 {% endblock %}
 {% block content %}
-  <script type="text/plain" id="software-licenses">Grazetrace software · BSD-2-Clause
-{{ notices | safe }}
-  </script>
+  <script type="text/plain" id="font-license">{{ notices | safe }}</script>
   <header>
     {% if editable %}<a href="/">Events</a>{% endif %}
     <h1>{{ title }}</h1>
