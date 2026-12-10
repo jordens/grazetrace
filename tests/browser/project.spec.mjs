@@ -175,38 +175,36 @@ test("a saved scouting choice reopens and produces a reusable station project", 
   await page.getByRole("button", { name: "Calculate station array" }).click();
   const stations = page.locator("#sites-table tbody tr");
   await expect(stations).toHaveCount(1, { timeout: 45_000 });
-  const coordinates = stations.getByRole("spinbutton");
-  const aperture = stations.getByLabel(/Aperture height/);
-  const longitude = stations.getByLabel(/longitude in degrees/i);
+  const form = page.locator("#station-edit");
+  const coordinates = form.getByRole("spinbutton");
+  const aperture = form.getByLabel(/Aperture height/);
+  const longitude = form.getByLabel(/Longitude/);
   const initialLongitude = await longitude.inputValue();
   const editedLongitude = (Number(initialLongitude) + 0.0001).toFixed(5);
   await longitude.fill(editedLongitude);
   await expect(page.locator("#plan-exports")).toHaveJSProperty("inert", true);
-  await stations.getByRole("button", { name: "Cancel" }).click();
+  await form.getByRole("button", { name: "Cancel" }).click();
   await expect(longitude).toHaveValue(initialLongitude);
   await longitude.fill(editedLongitude);
+  await aperture.fill("84.4");
   await page.route(
     new URL(page.url()).pathname,
     (route) => route.fulfill({ status: 502, body: "Terrain unavailable" }),
     { times: 1 },
   );
-  await stations.getByRole("button", { name: "Move" }).click();
+  await form.getByRole("button", { name: "Apply" }).click();
   await expect(
     page.getByText(/Could not update prediction.*Terrain unavailable/),
   ).toBeVisible();
   await expect(longitude).toHaveValue(editedLongitude);
   await expect(page.locator("#plan-exports")).toHaveJSProperty("inert", true);
-  await stations.getByRole("button", { name: "Move" }).click();
+  await form.getByRole("button", { name: "Apply" }).click();
   await expect(page.locator("#sites-table")).not.toHaveAttribute("inert", "", {
     timeout: 45_000,
   });
   await saveAndOpen();
   await expect(longitude).toHaveValue(editedLongitude, { timeout: 45_000 });
-  await aperture.fill("84.4");
-  await aperture.press("Enter");
-  await expect(page.locator("#sites-table")).not.toHaveAttribute("inert", "", {
-    timeout: 45_000,
-  });
+  await expect(aperture).toHaveValue("84.4");
   const pin = page.locator("#map .station-pin").first();
   await pin.scrollIntoViewIfNeeded();
   const bounds = await pin.boundingBox();
@@ -276,10 +274,10 @@ test("a saved scouting choice reopens and produces a reusable station project", 
   const position = await pinA.boundingBox();
   const transform = () => pinA.evaluate((pin) => pin.style.transform);
   const original = await transform();
-  const lonA = page.getByLabel("longitude in degrees for station A", {
-    exact: true,
-  });
-  const originalLongitude = await lonA.inputValue();
+  const lonA = page.locator(
+    '#coordinates [data-station="A"] [data-coordinate="longitude"]',
+  );
+  const originalLongitude = await lonA.textContent();
   let release;
   const held = new Promise((resolve) => {
     release = resolve;
@@ -306,18 +304,18 @@ test("a saved scouting choice reopens and produces a reusable station project", 
     );
     expect(await transform()).toBe(dropped);
     expect(dropped).not.toBe(original);
-    expect(await lonA.inputValue()).not.toBe(originalLongitude);
+    expect(await lonA.textContent()).not.toBe(originalLongitude);
   } finally {
     release();
   }
   await expect(page.locator("#placement-hint")).toContainText("Move failed");
   expect(await transform()).toBe(original);
-  await expect(lonA).toHaveValue(originalLongitude);
+  await expect(lonA).toHaveText(originalLongitude);
   await expect(selectedContacts).toHaveAttribute("data-station", "B");
   await expect(selectedPosition).toHaveAttribute("data-station", "B");
   await expect(
-    page.getByLabel("Aperture height in metres for station A"),
-  ).toHaveValue("84.4");
+    page.locator('#coordinates [data-station="A"] td').last(),
+  ).toContainText("84.4");
   page.once("dialog", (dialog) => dialog.accept());
   await page.getByRole("button", { name: "Remove station B" }).click();
   await expect(stations).toHaveCount(1, { timeout: 45_000 });
@@ -364,18 +362,30 @@ test("station revisits reuse the report until the array changes", async ({
     terrain: "ldem_16.lbl",
     stations: [
       { ...event.reference, name: "A" },
-      { ...event.reference, name: "B", latitude: 52.321 },
+      {
+        ...event.reference,
+        name: "B",
+        latitude: 52.321,
+        height_source: "manual",
+      },
     ],
     active_station: "A",
   };
   await page.goto("/");
-  await page
-    .getByLabel("Open a project or published prediction")
-    .setInputFiles({
-      name: "array.project.json",
-      mimeType: "application/json",
-      buffer: Buffer.from(JSON.stringify(project)),
-    });
+  const picker = page.getByLabel("Open a project or published prediction");
+  await picker.setInputFiles({
+    name: "incomplete.json",
+    mimeType: "application/json",
+    buffer: Buffer.from("{}"),
+  });
+  await expect(page.getByRole("alert")).toContainText(
+    "Missing Grazetrace project fields",
+  );
+  await picker.setInputFiles({
+    name: "array.project.json",
+    mimeType: "application/json",
+    buffer: Buffer.from(JSON.stringify(project)),
+  });
   const select = async (name) => {
     await page.locator(`#coordinates [data-station="${name}"] a`).click();
     await expect(page.locator("#remove-station")).toHaveText(
@@ -412,7 +422,8 @@ test("station revisits reuse the report until the array changes", async ({
   await expect(terrain.getByRole("img").first()).toBeVisible();
   expect(terrainRequests).toBe(1);
   expect(posts).toBe(1);
-  const height = page.getByLabel("Aperture height in metres for station B");
+  await expect(page.getByText(/· Unsaved changes$/)).toHaveCount(0);
+  const height = page.getByLabel(/Aperture height/);
   await height.fill("100");
   await height.press("Enter");
   await expect(page.locator("#sites-table")).toHaveJSProperty("inert", false, {
@@ -420,7 +431,21 @@ test("station revisits reuse the report until the array changes", async ({
   });
   await select("A");
   expect(posts).toBe(3);
-  await expect(height).toHaveValue("100");
+  await expect(
+    page.locator('#coordinates [data-station="B"] td').last(),
+  ).toHaveText("100.0");
+  await expect(page.getByText(/· Unsaved changes$/)).toBeVisible();
+  await select("B");
+  await height.fill(String(event.reference.height));
+  await height.press("Enter");
+  await expect(page.getByText(/· Unsaved changes$/)).toHaveCount(0, {
+    timeout: 45_000,
+  });
+  await page.setViewportSize({ width: 390, height: 844 });
+  await expect(
+    page.getByRole("button", { name: "Download field sheet for station B" }),
+  ).toBeVisible();
+  await expect(page.locator("#coordinates input")).toHaveCount(0);
 });
 
 test("a prepared prediction can update its astronomy and keep its array and campaign pressure", async ({
@@ -466,9 +491,9 @@ test("a prepared prediction can update its astronomy and keep its array and camp
   await page
     .getByRole("button", { name: "Recalculate with installed astronomy" })
     .click();
-  await expect(
-    page.getByLabel("Aperture height in metres for station North"),
-  ).toBeVisible({ timeout: 45_000 });
+  await expect(page.getByLabel(/Aperture height/)).toBeVisible({
+    timeout: 45_000,
+  });
   const saved = page.waitForResponse((response) =>
     response.url().endsWith("/save-project"),
   );
@@ -504,9 +529,7 @@ test("a prepared prediction can update its astronomy and keep its array and camp
     0,
   );
   await page.goto(savedPath);
-  const aperture = page.getByLabel(
-    "Aperture height in metres for station North",
-  );
+  const aperture = page.getByLabel(/Aperture height/);
   await expect(aperture).toBeVisible();
   expect(Number(await aperture.inputValue())).toBe(project.stations[0].height);
 });

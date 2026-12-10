@@ -29,6 +29,26 @@
   <p id="map-status"></p>
   <p id="road-coverage"></p>
   <p id="corridor-status"></p>
+  <h3 id="station-heading"></h3>
+  {% if editable %}
+    <form id="station-edit" class="controls screen-only" aria-labelledby="station-heading">
+      <label>Latitude (°) <input name="latitude" type="number" step="any" min="-90" max="90" required></label>
+      <label>Longitude (° east) <input name="longitude" type="number" step="any" min="-180" max="180" required></label>
+      <label>Aperture height (m, WGS84) <input name="height" type="number" step="any" required></label>
+      <button type="submit" hidden>Apply</button>
+      <button type="reset" hidden>Cancel</button>
+      <button type="button" id="lookup-height">Use terrain + offset</button>
+      <button type="button" id="field-sheet"></button>
+    </form>
+  {% endif %}
+  <output id="edit-status" aria-live="polite"></output>
+  <p id="sightline" hidden></p>
+  <p id="station-links">
+    <span id="site-views">
+      <a id="station-link" target="_blank" rel="noopener noreferrer">Location in Google Maps</a>
+    </span>
+    {% if chart %} · {% include "finding-chart.html" %}{% endif %}
+  </p>
   <div class="table-scroll">
     <table id="sites-table">
       <caption>Station positions · heights above the WGS84 ellipsoid</caption>
@@ -41,21 +61,12 @@
           <th>Longitude (°)</th>
           <th>Terrain height (m)</th>
           <th>Aperture height (m)</th>
-          {% if editable %}<th class="screen-only">Field sheet</th>{% endif %}
         </tr>
       </thead>
       <tbody id="coordinates">
       </tbody>
     </table>
   </div>
-  <h3 id="station-heading"></h3>
-  <p id="sightline" hidden></p>
-  <p id="station-links">
-    <span id="site-views">
-      <a id="station-link" target="_blank" rel="noopener noreferrer">Location in Google Maps</a>
-    </span>
-    {% if chart %} · {% include "finding-chart.html" %}{% endif %}
-  </p>
   <div id="plan-exports" class="controls screen-only">
     {% if editable %}
       <form id="rescout" action="/plan?scout" method="post">
@@ -65,11 +76,9 @@
       {% include "update-star.html" %}
     {% endif %}
     {% if map_data.event %}
-      <button type="button" id="save-plan">{{ save_label }}</button>
       <button type="button" id="save-kml">Export Google Earth KML</button>
     {% endif %}
   </div>
-  <output id="edit-status" aria-live="polite"></output>
   <output class="progress" aria-live="polite"></output>
 </section>
 <script type="application/json" id="map-data">{{ map_data | tojson }}</script>

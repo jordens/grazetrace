@@ -9,6 +9,12 @@
   <header>
     {% if editable %}<a href="/">Events</a>{% endif %}
     <h1>{{ title }}</h1>
+    {% if map_data and map_data.event %}
+      <div id="project-actions" class="controls screen-only">
+        <button type="button" id="save-plan">{{ save_label }}</button>
+        <output id="save-status" aria-live="polite"></output>
+      </div>
+    {% endif %}
     <p>{{ view.note }}</p>
     <nav id="sections" aria-label="Report sections">
       {{ view.navigation | safe }}

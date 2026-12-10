@@ -277,7 +277,7 @@ if (eventPlan) {
     );
   const save = document.querySelector("#save-plan");
   save.onclick = editable
-    ? () => saveProject(eventPlan, document.querySelector("#edit-status"), save)
+    ? () => saveProject(eventPlan, document.querySelector("#save-status"), save)
     : () => downloadProject(eventPlan);
 }
 
@@ -461,14 +461,13 @@ function drawStationRow(site, named) {
   row.insertCell().textContent = Number.isFinite(site.offset)
     ? site.offset.toFixed(0)
     : "—";
-  if (editing) editing.coordinateCells(row, site);
-  else {
-    for (const value of [site.latitude, site.longitude])
-      row.insertCell().textContent = value.toFixed(5);
+  for (const name of ["latitude", "longitude"]) {
+    const cell = row.insertCell();
+    cell.dataset.coordinate = name;
+    cell.textContent = site[name].toFixed(5);
   }
   showTerrainHeight(row.insertCell(), site.mapped_surface);
-  if (editing) editing.instrumentCells(row, site, apertureBasis(site));
-  else row.insertCell().textContent = apertureLabel(site);
+  row.insertCell().textContent = apertureLabel(site);
 }
 
 function highlightStation(name = active) {
@@ -483,17 +482,15 @@ function highlightStation(name = active) {
     pin.getElement().classList.toggle("active", station === name);
 }
 
-function showStationPosition(site, updateFields, pan = false) {
+function showStationPosition(site, pan = false) {
   const point = stationPoint(site);
   stationPins.get(site.name).setLatLng(point);
   if (pan) map.panInside(point, { padding: [20, 20], animate: false });
-  if (updateFields) {
-    const row = [...coordinates.rows].find(
-      (row) => row.dataset.station === site.name,
-    );
-    row.querySelector('[name="latitude"]').value = site.latitude.toFixed(5);
-    row.querySelector('[name="longitude"]').value = site.longitude.toFixed(5);
-  }
+  const row = [...coordinates.rows].find(
+    (row) => row.dataset.station === site.name,
+  );
+  for (const cell of row.querySelectorAll("[data-coordinate]"))
+    cell.textContent = site[cell.dataset.coordinate].toFixed(5);
 }
 
 function drawStations() {
@@ -504,10 +501,11 @@ function drawStations() {
   }
   editing?.updateButtons(stations.length, active);
   showRoadCoverage();
-  showStationSightline(
+  const selected =
     stations.find((s) => s.name === active) ||
-      stations[Math.floor(stations.length / 2)],
-  );
+    stations[Math.floor(stations.length / 2)];
+  showStationSightline(selected);
+  editing?.displayStation(selected);
   coordinates.replaceChildren();
   const named = stations.some((site) => labels[site.name] !== site.name);
   document.querySelector("#station-name-column").hidden = !named;

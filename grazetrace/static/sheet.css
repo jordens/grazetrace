@@ -221,12 +221,9 @@ footer p {
 .controls {
   font-size: 0.9rem;
 }
-#sites-table input {
-  width: 5rem;
-  text-align: right;
-}
-#sites-table input[form] {
+#station-edit input {
   width: 12ch;
+  text-align: right;
 }
 #track-tools,
 #plan-exports {

@@ -1,5 +1,5 @@
 /* global downloadProject */
-/* exported saveProject, projectStatus */
+/* exported saveProject, trackProject, projectChanged */
 
 const storageMeta = document.querySelector('meta[name="desktop-project"]');
 let projectBinding = storageMeta ? JSON.parse(storageMeta.content) : null;
@@ -7,34 +7,35 @@ const saveControl = document.querySelector(
   '#save-plan, #save-project, button[value="save"]',
 );
 const projectLabel = document.createElement("small");
-let editRevision = 0;
+let readState;
+let savedState;
 let recoveryButton;
 let unsaved = false;
 function warnBeforeLeaving(e) {
   e.preventDefault();
   e.returnValue = true;
 }
-function projectStatus(edited) {
-  if (edited) {
-    editRevision++;
-    recoveryButton?.remove();
-  }
+function trackProject(read, initial = read()) {
+  readState = read;
+  savedState = storageMeta?.hasAttribute("data-edited")
+    ? null
+    : JSON.stringify(initial);
+  projectChanged();
+}
+function projectChanged() {
+  recoveryButton?.remove();
   if (!storageMeta || !saveControl) return;
-  unsaved = Boolean(edited);
+  unsaved = JSON.stringify(readState()) !== savedState;
   if (unsaved) window.addEventListener("beforeunload", warnBeforeLeaving);
   else window.removeEventListener("beforeunload", warnBeforeLeaving);
   const name = storageMeta.dataset.name || "New project";
-  projectLabel.textContent = " " + name + (edited ? " · Unsaved changes" : "");
+  projectLabel.textContent = " " + name + (unsaved ? " · Unsaved changes" : "");
   projectLabel.title =
     storageMeta.dataset.name || !storageMeta.hasAttribute("data-native")
       ? storageMeta.dataset.destination
       : "Choose a location on first save";
   saveControl.after(projectLabel);
 }
-projectStatus(storageMeta?.hasAttribute("data-edited"));
-document.addEventListener("input", (e) => {
-  if (e.target.closest("form")) projectStatus(true);
-});
 document.addEventListener("formdata", (e) => {
   if (!e.target.elements.plan || e.target.target === "_blank") return;
   if (projectBinding?.key)
@@ -50,7 +51,7 @@ window.addEventListener("pageshow", () => {
 });
 
 async function saveProject(project, status, button, saveAs = false) {
-  const revision = editRevision;
+  const savingState = JSON.stringify(readState());
   if (!projectBinding) {
     downloadProject(project);
     status.textContent = "Project downloaded.";
@@ -77,12 +78,13 @@ async function saveProject(project, status, button, saveAs = false) {
     projectBinding = { key, version };
     storageMeta.dataset.name = path.split(/[\\/]/).pop();
     storageMeta.dataset.destination = path;
-    if (editRevision === revision) projectStatus(false);
+    savedState = savingState;
+    projectChanged();
     history.replaceState(null, "", "/projects/" + key);
     status.textContent = "Saved " + path;
   } catch (error) {
     status.textContent = "Could not save. " + error.message + " ";
-    if (editRevision !== revision) return;
+    if (JSON.stringify(readState()) !== savingState) return;
     const copy = document.createElement("button");
     copy.type = "button";
     if (storageMeta.hasAttribute("data-native")) {

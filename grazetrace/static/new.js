@@ -1,4 +1,4 @@
-/* global lookupGaia, saveProject */
+/* global lookupGaia, saveProject, trackProject, projectChanged */
 
 const stars = JSON.parse(document.querySelector("#stars").textContent);
 const resolved = new Map(Object.entries(stars));
@@ -6,6 +6,12 @@ const field = (id) => document.getElementById(id);
 for (const name of Object.keys(stars)) field("known").append(new Option(name));
 const form = document.querySelector("form"),
   statusOutput = document.querySelector("output");
+const inputs = [...form.querySelectorAll("input:not([type=hidden])")];
+trackProject(
+  () => inputs.map((input) => input.value),
+  inputs.map((input) => input.defaultValue),
+);
+form.oninput = projectChanged;
 form.onsubmit = async (e) => {
   e.preventDefault();
   const save = e.submitter?.value === "save";

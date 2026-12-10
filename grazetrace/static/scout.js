@@ -1,4 +1,4 @@
-/* global L, streetLayer, aerialLayer, projectStatus, saveProject */
+/* global L, streetLayer, aerialLayer, trackProject, projectChanged, saveProject */
 
 const {
   event: campaign,
@@ -135,12 +135,25 @@ const mapOrigin = campaign.array_reference ?? campaign.reference;
 map.setView([mapOrigin.latitude, mapOrigin.longitude], 9);
 select(nearest(map.getCenter()));
 map.panTo(marker.getLatLng(), { animate: false });
-map.on("click", (e) => {
+trackProject(
+  () => [selection[0], selection[1], count.value, terrainModel.value],
+  [
+    selection[0],
+    selection[1],
+    count.defaultValue,
+    terrainModel.querySelector("option[selected]")?.value ?? "auto",
+  ],
+);
+form.oninput = projectChanged;
+function selectStretch(point) {
   if (!button.disabled) {
-    select(nearest(e.latlng));
-    projectStatus(true);
+    select(nearest(point));
+    projectChanged();
   }
-});
+}
+map.on("click", (e) => selectStretch(e.latlng));
+document.querySelector("#select-centre").onclick = () =>
+  selectStretch(map.getCenter());
 function project() {
   const position = marker.getLatLng().wrap();
   const plan = {
