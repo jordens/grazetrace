@@ -1,7 +1,7 @@
-/* global L, streetLayer, visibleInterval, nearestFraction */
+/* global L, streetLayer, nearestFraction */
 
 // Track rows: latitude, continuous longitude, Unix UTC, star and Sun altitudes,
-// signed limb illumination and illuminated disc percentage.
+// signed cusp angle (degrees, positive dark) and illuminated disc percentage.
 const field = (id) => document.getElementById(id);
 const survey = JSON.parse(field("survey").textContent);
 const paths = JSON.parse(field("paths").textContent).map(
@@ -29,7 +29,7 @@ map.fitBounds([
 const marker = L.layerGroup().addTo(map);
 let entries = [],
   selected,
-  circle;
+  selectedRow;
 const month = field("month");
 for (
   let d = new Date(survey.start.slice(0, 7) + "-01T00:00:00Z");
@@ -43,23 +43,28 @@ if (month.options.length > 1) month.selectedIndex = 1;
 
 // Clip, then split at twilight and terminator crossings. Each polyline has
 // one stroke style and retains its pickable positions at the clipped ends.
-function segments(rows, mag, from, to) {
+function segments(rows, ranges) {
   const parts = [];
   for (let i = 1; i < rows.length; i++) {
     const a = rows[i - 1],
       b = rows[i];
-    let interval = field("observing").checked
-      ? visibleInterval(a, b, { moon: mag, sun: -mag })
-      : [0, 1];
-    if (!interval) continue;
-    let [lo, hi] = interval;
-    const dt = b[2] - a[2];
-    if (dt) {
-      const f = (from - a[2]) / dt,
-        g = (to - a[2]) / dt;
-      lo = Math.max(lo, Math.min(f, g));
-      hi = Math.min(hi, Math.max(f, g));
-    } else if (a[2] < from || a[2] >= to) continue;
+    let lo = 0,
+      hi = 1;
+    // Clip every column at the same fraction, including a track that crosses
+    // the view with both endpoints outside it.
+    for (let k = 0; k < ranges.length; k++) {
+      const [min, max] = ranges[k];
+      const delta = b[k] - a[k];
+      if (!delta) {
+        if (a[k] < min || a[k] > max) hi = -1;
+      } else {
+        const f = (min - a[k]) / delta,
+          g = (max - a[k]) / delta;
+        lo = Math.max(lo, Math.min(f, g));
+        hi = Math.min(hi, Math.max(f, g));
+      }
+      if (lo >= hi) break;
+    }
     if (lo >= hi) continue;
     const cuts = [lo, hi];
     for (const k of [4, 5]) {
@@ -71,7 +76,7 @@ function segments(rows, mag, from, to) {
       const start = cuts[j - 1] === 0 ? a : mix(a, b, cuts[j - 1]),
         end = cuts[j] === 1 ? b : mix(a, b, cuts[j]);
       const style =
-        start[4] + end[4] > 0 ? "1 6" : start[5] + end[5] > 0 ? "8 6" : null;
+        start[4] + end[4] > 0 ? "1 6" : start[5] + end[5] < 0 ? "8 6" : null;
       const last = parts.at(-1);
       if (last?.dash === style && last.rows.at(-1) === start)
         last.rows.push(end);
@@ -95,7 +100,7 @@ function nearest(parts, point) {
         km = d;
       }
     }
-  return { row, km };
+  return row;
 }
 
 function choose(entry, row) {
@@ -104,12 +109,12 @@ function choose(entry, row) {
     selected.lines.setStyle({ color: "#245f85" });
   }
   selected = entry;
+  selectedRow = row;
   marker.clearLayers();
   const link = field("scout");
   link.hidden = !entry;
   if (!entry) {
-    field("position").textContent =
-      "Select a track for its local UTC, or click the map to find tracks within 100 km.";
+    field("position").textContent = "Select a visible track for its local UTC.";
     return;
   }
   const { star, limit } = entry;
@@ -131,7 +136,13 @@ function choose(entry, row) {
     iso(t).slice(0, 19).replace("T", " ") + " UTC",
     lat.toFixed(2) + "°, " + coords.wrap().lng.toFixed(2) + "°",
     "star " + alt.toFixed(0) + "°, Sun " + sun.toFixed(0) + "°",
-    (limb < 0 ? "dark" : "bright") + " limb, " + Math.round(lit) + "% lit",
+    (limb < 0 ? "bright" : "dark") +
+      " limb (" +
+      (limb > 0 ? "+" : "") +
+      limb.toFixed(1) +
+      "° from cusp), " +
+      Math.round(lit) +
+      "% lit",
     ...flags,
   ].join(" · ");
   const event = {
@@ -170,16 +181,17 @@ function magnitude() {
   }
   const period = month.value || "all months";
   field("count").textContent =
-    count +
-    (count === 1 ? " track" : " tracks") +
-    (circle ? " within 100 km" : "") +
-    " · " +
-    period;
-  field("all-months").hidden =
-    !circle || !month.value || month.options.length <= 2;
+    count + (count === 1 ? " track" : " tracks") + " in view · " + period;
+}
+
+function numericCut(id, fallback) {
+  const value = field(id).valueAsNumber;
+  return Number.isFinite(value) ? value : fallback;
 }
 
 function rebuild() {
+  const previous = selected?.path,
+    previousRow = selectedRow;
   choose(null);
   for (const e of entries) e.lines.remove();
   entries = [];
@@ -188,28 +200,37 @@ function rebuild() {
   const d = new Date(month.value + "-01T00:00:00Z");
   const from = month.value ? d.getTime() / 1000 : -Infinity;
   const to = month.value ? d.setUTCMonth(d.getUTCMonth() + 1) / 1000 : Infinity;
+  const bounds = map.getBounds();
+  const minimum = Math.max(0, numericCut("cusp", 0));
+  const side = field("limb").value;
+  const dark = [minimum, Infinity],
+    bright = [-Infinity, -minimum];
+  let limbs = minimum > 0 ? [dark, bright] : [[-Infinity, Infinity]];
+  if (side === "dark") limbs = [dark];
+  if (side === "bright") limbs = [bright];
+  const ranges = limbs.map((limb) => [
+    [bounds.getSouth(), bounds.getNorth()],
+    [bounds.getWest(), bounds.getEast()],
+    [from, to],
+    [numericCut("star-alt", 0), Infinity],
+    [-Infinity, numericCut("sun", 90)],
+    limb,
+  ]);
   for (const path of paths) {
     const star = survey.stars[path.star];
-    const parts = segments(path.rows, star.magnitude, from, to);
+    const parts = ranges.flatMap((range) => segments(path.rows, range));
     if (!parts.length) continue;
-    const middle = parts[Math.floor(parts.length / 2)].rows;
-    const pick = circle
-      ? nearest(parts, circle.getLatLng())
-      : { row: middle[Math.floor(middle.length / 2)] };
-    if (pick.km > 100) continue;
+    const pick = nearest(parts, map.getCenter());
     const tr = document.createElement("tr"),
       lines = L.featureGroup();
-    const entry = { star, limit: path.limit, tr, lines };
-    const date = iso(pick.row[2]).slice(0, 10);
+    const entry = { path, star, limit: path.limit, tr, lines };
+    const date = iso(pick[2]).slice(0, 10);
     tr.insertCell().textContent =
-      (month.value ? date.slice(8) : date) +
-      " · " +
-      iso(pick.row[2]).slice(11, 16);
+      (month.value ? date.slice(8) : date) + " · " + iso(pick[2]).slice(11, 16);
     const button = document.createElement("button");
     button.textContent = star.identifiers[0];
-    button.onclick = () => choose(entry, pick.row);
+    button.onclick = () => choose(entry, pick);
     tr.insertCell().append(button);
-    if (circle) button.after(" · " + Math.round(pick.km) + " km");
     tr.insertCell().textContent = star.magnitude;
     tr.insertCell().textContent = path.limit;
     fragment.append(tr);
@@ -227,34 +248,25 @@ function rebuild() {
         .bindTooltip(
           date + " · " + button.textContent + " · " + path.limit + " limit",
         )
-        .on("click", (e) => choose(entry, nearest([part], e.latlng).row))
+        .on("click", (e) => choose(entry, nearest([part], e.latlng)))
         .addTo(lines);
     }
     entries.push(entry);
+    if (
+      path === previous &&
+      ranges.some((range) =>
+        range.every(
+          ([lo, hi], i) => previousRow[i] >= lo && previousRow[i] <= hi,
+        ),
+      )
+    )
+      choose(entry, previousRow);
   }
   body.replaceChildren(fragment);
   magnitude();
 }
-month.onchange = field("observing").onchange = rebuild;
-field("all-months").onclick = () => {
-  month.value = "";
-  rebuild();
-};
+for (const id of ["month", "limb", "cusp", "sun", "star-alt"])
+  field(id).oninput = rebuild;
 field("mag").oninput = magnitude;
-function locationFilter(point) {
-  circle?.remove();
-  circle =
-    point &&
-    L.circle(point, {
-      radius: 100000,
-      interactive: false,
-      fill: false,
-      weight: 1,
-      color: "#555",
-    }).addTo(map);
-  field("clear").disabled = !circle;
-  rebuild();
-}
-map.on("click", (e) => locationFilter(e.latlng));
-field("clear").onclick = () => locationFilter(null);
+map.on("moveend resize", rebuild);
 rebuild();

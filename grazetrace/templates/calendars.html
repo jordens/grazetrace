@@ -14,7 +14,7 @@
     <main>
       <h1>Lunar graze calendars</h1>
       <h2>{{ year }}</h2>
-      <p>Stars through magnitude {{ faintest }}. Choose a map, then click near an observing site to find grazing occultations within 100 km.</p>
+      <p>Stars through magnitude {{ faintest }}. Pan or zoom to your observing area to list the grazing tracks in view.</p>
       <ul>
         {% for region, path, (west, south, east, north) in regions %}
           <li><a href="{{ path }}">{{ region }}</a> · {{ south }}° to {{ north }}° latitude, {{ west }}° to {{ east }}° longitude</li>

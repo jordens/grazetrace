@@ -148,6 +148,14 @@ def trace(grid, vectors, bounds, axes):
             alt = np.degrees(np.arcsin(np.clip(np.sum(up * s, axis=1), -1, 1)))
             sun_alt = np.degrees(np.arcsin(np.clip(np.sum(up * sun, axis=1), -1, 1)))
             lit = 50 * (1 - np.sum(s * sun, axis=1))
+            # Orthographic distance around the limb from the nearer solar cusp.
+            # The projected solar direction points toward the bright limb.
+            cusp_angle = np.degrees(
+                np.arctan2(
+                    -np.sum(radial * np.cross(np.cross(s, sun), s), axis=1),
+                    abs(np.sum(radial * np.cross(s, sun), axis=1)),
+                )
+            )
             rows = np.column_stack(
                 (
                     np.degrees(lat),
@@ -155,7 +163,7 @@ def trace(grid, vectors, bounds, axes):
                     t,
                     alt,
                     sun_alt,
-                    np.sum(radial * sun, axis=1),
+                    cusp_angle,
                     lit,
                 )
             )
@@ -220,7 +228,7 @@ def search(stars, start, end, bbox):
     return sorted(paths, key=lambda p: p["rows"][0][2])
 
 
-def map_rows(rows, magnitude):
+def map_rows(rows):
     """Thin a continuous track for geographic picking and linear UTC interpolation."""
     data = np.asarray(rows)
     # Leaflet draws straight chords in Web Mercator; Scout interpolates a
@@ -229,7 +237,7 @@ def map_rows(rows, magnitude):
         np.arcsinh(np.tan(np.radians(np.clip(data[:, 0], -85.05113, 85.05113))))
     )
     # Keep both ends of observing/style transitions so clipping stays local.
-    margins = data[:, [3, 4, 4, 5]] - [magnitude, -magnitude, 0, 0]
+    margins = data[:, [4, 5]]
     transitions = np.nonzero(np.any(np.diff(margins >= 0, axis=0), axis=1))[0]
     keep = {0, len(data) - 1, *transitions, *(transitions + 1)}
     pending = list(pairwise(sorted(keep)))
@@ -251,7 +259,7 @@ def map_rows(rows, magnitude):
         # 0.25 degrees of star/Sun altitude are ample for the regional map.
         score = np.maximum(
             np.linalg.norm(residual[:, :2] * scale, axis=1) / 2,
-            np.max(abs(residual[:, 2:5]) / [5, 0.25, 0.25], axis=1),
+            np.max(abs(residual[:, 2:6]) / [5, 0.25, 0.25, 0.25], axis=1),
         )
         northing = (
             mercator[i + 1 : j] - mercator[i] - fraction * (mercator[j] - mercator[i])
@@ -360,7 +368,7 @@ def write_calendar(
         {
             "star": p["star"]["source"],
             "limit": p["limit"],
-            "deltas": encode_map_rows(map_rows(p["rows"], p["star"]["magnitude"])),
+            "deltas": encode_map_rows(map_rows(p["rows"])),
         }
         for p in paths
     ]

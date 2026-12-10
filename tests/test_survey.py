@@ -16,7 +16,7 @@ from grazetrace.survey import clipped_parts, map_rows, search
 class RegionalSearch(unittest.TestCase):
     def test_map_keeps_timing_fold_on_a_straight_track(self):
         rows = [[0, x, t, 30, -15, -0.5, 50] for x, t in enumerate([0, 10, 20, 30, 15])]
-        self.assertEqual(map_rows(rows, 5), [rows[0], rows[3], rows[4]])
+        self.assertEqual(map_rows(rows), [rows[0], rows[3], rows[4]])
 
     def test_crosses_box_between_samples_at_dateline(self):
         rows = np.array([[10, 178, 0, 10], [10, -178, 8, 10]], dtype=float)
@@ -41,7 +41,13 @@ class RegionalSearch(unittest.TestCase):
                 (12.80, 53.0, 12.98, 53.15),
             )
             self.assertEqual(path["limit"], "S")
-            lat, lon, unix, *_ = path["rows"][len(path["rows"]) // 2]
+            lat, lon, unix, altitude, sun, cusp, _ = path["rows"][
+                len(path["rows"]) // 2
+            ]
+            # The documented Rheinsberg event is a dark graze in twilight/night.
+            self.assertAlmostEqual(altitude, 22, delta=1)
+            self.assertAlmostEqual(sun, -20, delta=1)
+            self.assertGreater(cusp, 0)
             epoch = Time(unix, format="unix")
             reference = {"latitude": lat, "longitude": lon, "height": 0}
             nodes = track_preview(
