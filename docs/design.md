@@ -29,43 +29,15 @@ The cross-track offset of instrument \(P\) is \((P-P_0)\cdot n_0\) in Earth-fixe
 
 **Local placement limits.** For the active instrument the placement curve uses every station time sample. Divide its signed relief by the interpolated cross-track radial projection to express the curve in ground metres. Moving the horizontal cut through a local maximum or minimum creates or removes a contact pair. A window endpoint admits or loses one crossing. The nearest such levels on either side of zero bound the current sequence in this projected transect. Equal-height turns can exchange pairs even when the total count stays constant. A displaced pin gets a fresh station solution that includes its changed viewing geometry. The projection holds the sampled lunar profile fixed and uses the instrument's ellipsoidal height.
 
-A smooth ground track with local curvature \(\kappa\) separates from its tangent by about \(\kappa s^2/2\). For the prepared Berlin reference, the sampled smooth track departs by less than half a metre at both 5 km endpoints in this local frame. Terrain, height and viewing direction still change the individual contacts. Move the pin to the candidate road for its direct site calculation. The regional band serves searches farther afield.
-
 ## Temporal sampling
 
 Station predictions evaluate clearance on the full time grid. A brief disappearance and reappearance can fall between consecutive samples. The contact table reports interpolated crossing times. The prediction details compare interval counts on two sampling grids when that check is available.
 
 ## Reading a contact across figures
 
-At an 800 px time-axis width, a 0.375 s interval occupies one pixel of a five-minute overview. The contact table resolves both endpoints. A contact has a time, an apparent height and a location on the terrain. The terrain map’s upper time axis follows the zero-depth meridian. A winning crest at another depth can project elsewhere.
+Select a contact time to follow the same crossing on the limb, timeline and terrain map. Each contact has a time, an apparent height and a location on the terrain. The terrain map’s upper time axis follows the zero-depth meridian. A winning crest at another depth can project elsewhere.
 
 Gold on the limb plot marks illuminated samples on the Earth-facing surface and skyline.
-
-## What terrestrial panoramas contribute
-
-PeakFinder links a viewpoint on the map to a panorama and lets the observer inspect the bearing, elevation angle and distance at a sightline. Its mobile app draws from local terrain. [Mobile offline workflow](https://www.peakfinder.com/mobile/) · [Terrain sources](https://www.peakfinder.com/about/resources/)
-
-**Geometry.** In an observer's local frame, the terrestrial horizon at a fixed bearing is the maximum of \(\operatorname{atan2}(u,d)\) over terrain on that bearing, with vertical displacement \(u\) and horizontal distance \(d\). For the lunar limb, one station and epoch define a meridian. The maximum is over projected radius \(R(\beta)\cos\beta\). Both calculations can discard a terrain block when its upper bound falls below an attained value. Grazetrace uses native polar DEM block maxima and bilinear patches. Height binning can create a spurious contact pair. [Terrain bounds](graze_geometry.md#bilinear-terrain) · [Berlin raster comparison](graze_geometry.md#projected-crests-behind-the-skyline)
-
-**Which ridges to draw.** Scanning from Earth toward the star, a crest rises into view only when its projected height clears the foreground envelope. A farther crest below that envelope can still describe the lunar terrain. Preserve depth-coloured interior crests for that scientific use. Use the first surface hit for visible illumination and the global maximum for contact timings. Each interior point identifies a crest in one time column. Connecting points across columns requires a separate ridge identification.
-
-## A Watts-style locator
-
-Wilds reproduces two distinct products. Twelve annotated P/D maps locate terrain around the mean limb, with positive D toward Earth. The 1,800 libration frames sample apparent height at 0.2° intervals around the limb for different longitude and latitude librations. A sequence of frame readings gives an apparent profile. Grazetrace's depth colour has the opposite positive direction and follows the instantaneous stellar ray. Its angular scan axis measures displacement on the sky, a different angle from position around the lunar disc. Historical comparisons also need a datum and angle convention: measured systematic height corrections to Watts reach 0.4″ at some angles. [Wilds’s charts and illustrated grazes](http://iota.jhuapl.edu/watts.htm) · [Digitised catalogue VI/122](https://cdsarc.cds.unistra.fr/viz-bin/ReadMe/VI/122?format=html) · [Morrison & Appleby](https://academic.oup.com/mnras/article/196/4/1013/983335)
-
-Comparing a Watts profile with a modern graze requires the viewing geometry of each observation. The station map locates the attaining crest on body-fixed lunar terrain. [Mapped ray geometry](graze_geometry.md#mapping-the-stellar-ray-onto-lunar-terrain)
-
-## Reusable limb data
-
-Occult’s documented LOLA strip extends 20° either side of the mean limb. Its 36,000 circumferential bins by 2,001 depth bins at two bytes per mean height require about 137 MiB. At the mean limb those pitches are approximately 303 m and 606 m. A narrow summit can be averaged into a bin. Wright and Young’s eclipse calculation instead takes the largest projected radius in each angular bin, losing the positions of separate peaks inside it. A station contact depends on the skyline at the stellar meridian. [Occult help, *LOLA limb data*](https://occultations.org/sw/occult/OccultUpdate.zip) · [Wright & Young, §§4–5](https://doi.org/10.3847/1538-3881/ad6b23)
-
-Büttner describes the original Kaguya edition of **LUNLIMB** in enough detail to reconstruct its indexing. For each of 181 longitude librations and 161 latitude librations, it stores 1,200 apparent heights per pole. The libration pitch is 0.1° and the limb samples span 60° of axis angle at 0.05° pitch. That gives 34,969,200 samples per pole. Two bytes per height would occupy about 133 MiB for both poles, an illustrative encoding size. The paper describes 3-D projection in preparing these profiles. [Büttner, Journal for Occultation Astronomy, April–June 2015, pp. 5–7](https://iota-es.de/JOA/JOA2015_2.pdf#page=5)
-
-The version 5 manual identifies a later LOLA-derived dataset prepared for rapid access at all position angles and librations. The reusable installation and regional annual event files have separate lifecycles. A user can vary either libration, inspect height at an axis angle, and calculate contacts at their site. For the Google Earth graphic the manual describes repeating contact calculations at a chosen spacing down to a chosen level below the mean limb. That level is a projected height, distinct from distance along the stellar ray. [GRAZPREP 5 manual, §§1, 4, 14 and 20](https://occultations.org/publications/rasc/2025/GRAZPREP5p0Manual.pdf) · [IOTA-ES distribution](https://iota-es.de/moon/lunar_grazings.html)
-
-**Consequence for short events.** At lunar radius 1737.4 km the historical angular pitch represents 1.52 km along the limb. A peak between adjacent samples can create a whole extra contact pair. A change of viewing angle also changes which peak wins. In a fixed meridional plane a terrain point at projected radius \(x\) and depth \(z\) contributes \(x\cos\theta+z\sin\theta\) after a rotation. At 100 km depth a 0.05° rotation changes its projection by about 87 m to first order. This measures sensitivity to using the wrong view. Interpolating neighbouring maxima has a different error, largest near changes of winner or unresolved terrain. These numbers characterize the historical grid only. Testing a modern exported profile would require a common body frame, radius, viewing geometry and height units before attributing a discrepancy to its algorithm.
-
-**Terrain preparation.** Astronomy kernels serve many events. Choosing a stretch determines the native terrain window, which can serve any subsequent selection it covers. Each instrument position and reception time determines a viewing plane. Solve its skyline and contacts against the cached terrain. A scalar profile table would also need a bound on missed contact pairs between tabulated views and additional terrain for crest depths and illumination. The field observer receives the resulting map and predictions in one HTML file.
 
 ## Interfaces to other observing tools
 
