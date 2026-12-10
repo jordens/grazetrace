@@ -1,6 +1,6 @@
 [Setup]
 AppName=Grazetrace
-AppPublisher=Mooncult contributors
+AppPublisher=grazetrace contributors
 AppPublisherURL=https://github.com/jordens/grazetrace
 AppVersion={#AppVersion}
 DefaultDirName={localappdata}\Programs\Grazetrace

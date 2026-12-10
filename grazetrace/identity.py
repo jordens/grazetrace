@@ -7,7 +7,7 @@ from importlib.metadata import PackageNotFoundError, distribution, version
 from pathlib import Path
 
 SOURCE = "https://github.com/jordens/grazetrace"
-COPYRIGHT = "© 2026 Mooncult contributors"
+COPYRIGHT = "© 2026 grazetrace contributors"
 
 
 @cache

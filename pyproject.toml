@@ -4,7 +4,7 @@ version = "0.1.0"
 description = "Lunar grazing occultation station planner"
 readme = "README.md"
 license = "BSD-2-Clause"
-authors = [{name = "Mooncult contributors"}]
+authors = [{name = "grazetrace contributors"}]
 license-files = ["LICENSE", "grazetrace/vendor/leaflet/LICENSE", "NOTICE.md"]
 requires-python = ">=3.11"
 dependencies = [
