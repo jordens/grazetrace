@@ -10,30 +10,30 @@ const projectLabel = document.createElement("small");
 let readState;
 let savedState;
 let recoveryButton;
-let unsaved = false;
+let unsaved = document.body.hasAttribute("data-edited");
 function warnBeforeLeaving(e) {
   e.preventDefault();
   e.returnValue = true;
 }
 function trackProject(read, initial = read()) {
   readState = read;
-  savedState = storageMeta?.hasAttribute("data-edited")
-    ? null
-    : JSON.stringify(initial);
+  savedState = unsaved ? null : JSON.stringify(initial);
   projectChanged();
 }
 function projectChanged() {
   recoveryButton?.remove();
-  if (!storageMeta || !saveControl) return;
   unsaved = JSON.stringify(readState()) !== savedState;
   if (unsaved) window.addEventListener("beforeunload", warnBeforeLeaving);
   else window.removeEventListener("beforeunload", warnBeforeLeaving);
-  const name = storageMeta.dataset.name || "New project";
-  projectLabel.textContent = " " + name + (unsaved ? " · Unsaved changes" : "");
-  projectLabel.title =
-    storageMeta.dataset.name || !storageMeta.hasAttribute("data-native")
-      ? storageMeta.dataset.destination
-      : "Choose a location on first save";
+  const name = storageMeta ? storageMeta.dataset.name || "New project" : "";
+  projectLabel.textContent = [name, unsaved && "Unsaved changes"]
+    .filter(Boolean)
+    .join(" · ");
+  if (storageMeta)
+    projectLabel.title =
+      storageMeta.dataset.name || !storageMeta.hasAttribute("data-native")
+        ? storageMeta.dataset.destination
+        : "Choose a location on first save";
   saveControl.after(projectLabel);
 }
 document.addEventListener("formdata", (e) => {
@@ -50,11 +50,17 @@ window.addEventListener("pageshow", () => {
   if (unsaved) window.addEventListener("beforeunload", warnBeforeLeaving);
 });
 
+function downloadSnapshot(project, state, status) {
+  downloadProject(project);
+  savedState = state;
+  projectChanged();
+  status.textContent = "Project download started.";
+}
+
 async function saveProject(project, status, button, saveAs = false) {
   const savingState = JSON.stringify(readState());
   if (!projectBinding) {
-    downloadProject(project);
-    status.textContent = "Project downloaded.";
+    downloadSnapshot(project, savingState, status);
     return;
   }
   button.disabled = true;
@@ -92,7 +98,7 @@ async function saveProject(project, status, button, saveAs = false) {
       copy.onclick = () => saveProject(project, status, button, true);
     } else {
       copy.textContent = "Download a copy";
-      copy.onclick = () => downloadProject(project);
+      copy.onclick = () => downloadSnapshot(project, savingState, status);
     }
     status.append(copy);
     recoveryButton = copy;

@@ -96,8 +96,6 @@ class Workbench:
             "native": bool(self.dialogs),
             "name": target.name if target else "",
             "destination": str(target or self.desktop.directory),
-            "edited": request.method == "POST"
-            and ("selected" in request.args or "edited" in request.form),
         }
 
     def event_groups(self):
@@ -200,6 +198,12 @@ def project_conflict(error):
     return Response(str(error), 409, mimetype="text/plain")
 
 
+def continuation_action():
+    if "selected" in request.args:
+        return "/plan?selected"
+    return "/plan?scout" if "scout" in request.args else "/plan"
+
+
 def download_failed(error):
     if request.is_json:
         return Response(str(error), 502, mimetype="text/plain")
@@ -208,11 +212,7 @@ def download_failed(error):
         reason=str(error),
         event=g.get("event"),
         retry_url=request.full_path if request.method == "GET" else None,
-        action="/plan?selected"
-        if "selected" in request.args
-        else "/plan?scout"
-        if "scout" in request.args
-        else "/plan",
+        action=continuation_action(),
         model=request.form.get("model"),
     ), 502
 
@@ -220,21 +220,22 @@ def download_failed(error):
 def astronomy_changed(error):
     if request.is_json:
         return project_conflict(error)
-    project = dict(
-        g.event,
-        astronomy_sha256=workbench().session.astronomy,
-        iers_data_version=version("astropy-iers-data"),
-    )
     return page(
         "astronomy.html",
-        project=project,
-        action="/plan?scout" if "scout" in request.args else "/plan",
+        project=g.event,
+        action=continuation_action(),
+        model=request.form.get("model"),
         reason=str(error),
     ), 409
 
 
 def page(template, **context):
-    return render_page(template, desktop=workbench().desktop_metadata(), **context)
+    return render_page(
+        template,
+        desktop=workbench().desktop_metadata(),
+        edited=g.get("edited", False),
+        **context,
+    )
 
 
 @routes.get("/desktop-session")
@@ -334,6 +335,7 @@ def render_editor(campaign):
         editable=True,
         data_directory=directory,
         desktop=bench.desktop_metadata(),
+        edited=g.get("edited", False),
     )
 
 
@@ -506,6 +508,7 @@ def plan():
                 event["title"] = star["source"]
             event["star"] = star
         # A recalculation starts a new desktop project, even when the parent has a binding.
+        g.edited = True
         return open_event(event)
     if "star" in request.args:
         with project_input():
@@ -553,12 +556,20 @@ def edit(campaign=None):
             event = editable_project(event)
         return update_stations(event, campaign)
     form = request.form
+    g.edited = "edited" in form
     with project_input():
         if bench.desktop and "desktop" in form:
             g.binding = json.loads(form["desktop"])
             if not isinstance(g.binding, dict):
                 abort(400, description="Expected a desktop project binding.")
         event = json.loads(form["plan"])
+        if "adopt_astronomy" in form:
+            event = dict(
+                editable_project(event),
+                astronomy_sha256=bench.session.astronomy,
+                iers_data_version=version("astropy-iers-data"),
+            )
+            g.edited = True
     if "selected" in request.args:
         with project_input():
             event = editable_project(event)
@@ -572,6 +583,7 @@ def edit(campaign=None):
             return scout(event, model=model, error=str(error)), 502
         except PROJECT_ERRORS as error:
             return scout(event, model=model, error=str(error)), 400
+        g.edited = True
         return render_editor(campaign)
     return open_event(event, campaign)
 

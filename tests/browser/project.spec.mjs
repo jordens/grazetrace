@@ -16,11 +16,33 @@ test("download-only workbenches return the project to its owner", async ({
 }) => {
   test.skip(!process.env.GRAZETRACE_DOWNLOAD_ONLY);
   await page.goto("/berlin?scout");
+  await page.getByLabel("Stations", { exact: true }).fill("2");
+  const dirty = page.getByText("Unsaved changes", { exact: true });
+  await expect(dirty).toBeVisible();
+  await page.getByLabel("Lunar terrain").selectOption("global");
+  await page.getByRole("button", { name: "Calculate station array" }).click();
+  await expect(page.locator("#coordinates tr")).toHaveCount(2, {
+    timeout: 45_000,
+  });
+  await expect(dirty).toBeVisible();
   const saved = page.waitForEvent("download");
   await page.getByRole("button", { name: "Download project" }).click();
   const download = await saved;
   expect(download.suggestedFilename()).toMatch(/\.project\.json$/);
   const project = JSON.parse(await readFile(await download.path(), "utf8"));
+  await expect(dirty).toHaveCount(0);
+  const height = page.getByLabel(/Aperture height/);
+  await height.fill(String(Number(await height.inputValue()) + 1));
+  await page.getByRole("button", { name: "Apply", exact: true }).click();
+  await expect(dirty).toBeVisible({ timeout: 45_000 });
+  const leave = page.waitForEvent("dialog").then(async (dialog) => {
+    expect(dialog.type()).toBe("beforeunload");
+    await dialog.dismiss();
+  });
+  await Promise.all([
+    leave,
+    page.getByRole("link", { name: "Events", exact: true }).click(),
+  ]);
   expect(project.array_reference.latitude).toBeDefined();
   expect(
     (
@@ -494,6 +516,7 @@ test("a prepared prediction can update its astronomy and keep its array and camp
   await expect(page.getByLabel(/Aperture height/)).toBeVisible({
     timeout: 45_000,
   });
+  await expect(page.getByText(/· Unsaved changes$/)).toBeVisible();
   const saved = page.waitForResponse((response) =>
     response.url().endsWith("/save-project"),
   );
@@ -504,6 +527,7 @@ test("a prepared prediction can update its astronomy and keep its array and camp
   expect(project.pressure_reading).toEqual(pressure);
   expect(project.astronomy_sha256["de440s.bsp"]).toMatch(/^[a-f0-9]{64}$/);
   expect(project.iers_data_version).not.toBe("archived");
+  await expect(page.getByText(/· Unsaved changes$/)).toHaveCount(0);
   expect(project.stations.map((site) => site.name)).toEqual(["North"]);
   await expect(page).toHaveURL(/\/projects\//);
   const savedPath = new URL(page.url()).pathname;

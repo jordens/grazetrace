@@ -59,7 +59,7 @@
       Gaia designation
       <input id="gaia" placeholder="Gaia DR4 or DR3 followed by source ID">
     </label>
-    <input type="hidden" name="plan"><button>Scout this stretch</button>
+    <input type="hidden" name="plan"><input type="hidden" name="edited" value="1"><button>Scout this stretch</button>
     <output class="progress" aria-live="polite"></output>
   </form>
   <script id="data" type="application/json">{{ payload | tojson }}</script>

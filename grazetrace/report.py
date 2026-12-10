@@ -282,6 +282,7 @@ def render_report(
     road_error="",
     data_directory=None,
     desktop=None,
+    edited=False,
 ):
     notices = (Path(get_data_path()) / "fonts/ttf/LICENSE_DEJAVU").read_text(
         encoding="utf-8"
@@ -324,4 +325,5 @@ def render_report(
         editable=editable,
         standalone=not editable,
         desktop=desktop,
+        edited=edited,
     )

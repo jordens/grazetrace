@@ -12,14 +12,13 @@
             {% if desktop.native %}data-native{% endif %}
             data-name="{{ desktop.name }}"
             data-destination="{{ desktop.destination }}"
-            {% if desktop.edited %}data-edited{% endif %}
             content="{{ desktop.binding | tojson | forceescape }}">
     {% endif %}
     <title>{% block title %}{% endblock %} · Grazetrace</title>
     {{ stylesheet("static/ui.css", standalone) }}
     {% block styles %}{% endblock %}
   </head>
-  <body>
+  <body{% if edited | default(false) %} data-edited{% endif %}>
     {% include "appearance.html" %}
     <div>{{ credit() }}</div>
     {% block content %}{% endblock %}

@@ -6,7 +6,6 @@
     <p>{{ event.title }} · Current solution: {{ event.star.source | default("project astrometry") }}</p>
     <form action="/plan?stellar" method="post">
       <input type="hidden" name="plan" value="{{ event | tojson | forceescape }}">
-      <input type="hidden" name="edited" value="1">
       {% if candidates %}
         <fieldset>
           <legend>Choose the observed component</legend>

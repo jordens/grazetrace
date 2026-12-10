@@ -10,7 +10,8 @@
       <input type="hidden"
              name="plan"
              value="{{ project | tojson | forceescape }}">
-      <button>Recalculate with installed astronomy</button>
+      {% if model %}<input type="hidden" name="model" value="{{ model }}">{% endif %}
+      <button name="adopt_astronomy" value="1">Recalculate with installed astronomy</button>
     </form>
   </main>
 {% endblock %}
