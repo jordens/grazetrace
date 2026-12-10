@@ -6,7 +6,7 @@
 {% block content %}
   <main>
     <h1>Plan a graze</h1>
-    <p><a href="/new">New project</a></p>
+    <p><a href="/new">New project</a> · <a href="https://jordens.github.io/grazetrace/calendars/">Browse graze calendars</a></p>
     <form action="/plan?import" method="post" enctype="multipart/form-data">
       {% if native %}
         <button formaction="/plan?open" name="open" value="1">Open event or project…</button>
@@ -19,6 +19,7 @@
       {% endif %}
       <small>Grazetrace JSON · Occult path or RASC annual graze table (.txt) · <a href="https://occultations.org/observing/occultation-predictions/">IOTA prediction sources ↗</a></small>
     </form>
+    {% if error %}<p role="alert">{{ error }}</p>{% endif %}
     <output class="progress" aria-live="polite"></output>
     {% if missing_kernels %}
       <p>Opening the first event downloads the missing astronomy files (up to 44 MiB).</p>

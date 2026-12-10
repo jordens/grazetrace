@@ -171,6 +171,15 @@ def check_local_request():
 
 
 def request_error(error):
+    if (
+        error.code == 400
+        and request.endpoint == "planner.plan"
+        and not request.is_json
+        and ("import" in request.args or "open" in request.args)
+        and request.accept_mimetypes.best_match(["text/plain", "text/html"])
+        == "text/html"
+    ):
+        return home(error.description), 400
     return Response(error.description, error.code, mimetype="text/plain")
 
 
@@ -239,7 +248,7 @@ def leaflet(filename):
 
 
 @routes.get("/")
-def home():
+def home(error=None):
     bench = workbench()
     saved = []
     if bench.desktop:
@@ -249,6 +258,7 @@ def home():
         ]
     return page(
         "events.html",
+        error=error,
         groups=list(bench.event_groups()),
         saved=saved,
         cache=bench.session.data_directory.resolve() if bench.desktop else None,
