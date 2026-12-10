@@ -17,7 +17,7 @@ test("download-only workbenches return the project to its owner", async ({
   test.skip(!process.env.GRAZETRACE_DOWNLOAD_ONLY);
   await page.goto("/berlin?scout");
   const saved = page.waitForEvent("download");
-  await page.getByRole("button", { name: "Save project" }).click();
+  await page.getByRole("button", { name: "Download project" }).click();
   const download = await saved;
   expect(download.suggestedFilename()).toMatch(/\.project\.json$/);
   const project = JSON.parse(await readFile(await download.path(), "utf8"));
@@ -172,7 +172,7 @@ test("a saved scouting choice reopens and produces a reusable station project", 
   await saveAndOpen();
   await expect(page.getByLabel("Stations", { exact: true })).toHaveValue("1");
   await expect(page.getByLabel("Lunar terrain")).toHaveValue("global");
-  await page.getByRole("button", { name: "Plan here" }).click();
+  await page.getByRole("button", { name: "Calculate station array" }).click();
   const stations = page.locator("#sites-table tbody tr");
   await expect(stations).toHaveCount(1, { timeout: 45_000 });
   const coordinates = stations.getByRole("spinbutton");
@@ -219,6 +219,14 @@ test("a saved scouting choice reopens and produces a reusable station project", 
   await expect(longitude).not.toHaveValue(editedLongitude, { timeout: 45_000 });
   for (const id of ["place-limb", "place-counts"]) {
     const panel = page.locator(`#${id} path`);
+    const move = page.getByRole("button", {
+      name: "Move station A using plot…",
+    });
+    await move.click();
+    await page.getByRole("button", { name: "Cancel station move" }).click();
+    await panel.dispatchEvent("click");
+    await expect(page.locator("#sites-table")).toHaveJSProperty("inert", false);
+    await move.click();
     const box = await panel.boundingBox();
     const before = await longitude.inputValue();
     await panel.click({ position: { x: box.width / 2, y: box.height / 4 } });
@@ -269,7 +277,10 @@ test("a saved scouting choice reopens and produces a reusable station project", 
     page.getByRole("button", { name: "Remove station A" }),
   ).toBeDisabled();
   await expect(aperture).toHaveValue("84.4");
-  await page.getByRole("button", { name: "Place array on map" }).click();
+  await page.getByRole("button", { name: "Replace array on map…" }).click();
+  await expect(page.locator("#placement-hint")).toContainText(
+    "replace the existing station",
+  );
   await page.locator("#replacement-size input").fill("3");
   const placed = page.waitForResponse(
     (response) =>
@@ -356,6 +367,9 @@ test("a prepared prediction can update its astronomy and keep its array and camp
   await expect(page).toHaveURL(/\/projects\//);
   const savedPath = new URL(page.url()).pathname;
   await page.getByRole("button", { name: "Scout a new array" }).click();
+  await expect(
+    page.getByRole("button", { name: "Calculate replacement array" }),
+  ).toBeVisible();
   await expect(page.getByRole("button", { name: "Save project" })).toHaveCount(
     0,
   );

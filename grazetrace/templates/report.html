@@ -10,7 +10,13 @@
       {% if count_reference is not none %}The count guides use the bold angle on the top axis, the shared angle nearest {{ station }}’s closest approach.{% endif %}
     </figcaption>
   </figure>
-  {% if click_to_place %}<p id="placement-action" class="screen-only" role="status">Click the limb or count panel to move {{ station }} across track. The limb uses the clicked angle and the count panel uses {% if count_reference is not none %}the guide angle{% else %}{{ station }}’s closest approach{% endif %}.</p>{% endif %}
+  {% if click_to_place %}
+    <div class="screen-only">
+      <button type="button" id="plot-move">Move station {{ station }} using plot…</button>
+      <span id="plot-hint" hidden>Click the limb at the desired angle and height, or the count panel at the desired height using {% if count_reference is not none %}the guide angle{% else %}{{ station }}’s closest approach{% endif %}.</span>
+      <output id="placement-action"></output>
+    </div>
+  {% endif %}
 </section>
 {{ contacts | safe }}
 {% if terrain_image %}

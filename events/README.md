@@ -2,7 +2,7 @@
 
 The planner shows the [Berlin station project](berlin.project.json) as its example when opened without input files. It contains the seven-site plan for SAO 138464 on 30 December 2026. The [Berlin event definition](berlin.json) uses the Gaia DR3 stellar solution and provides a starting point for a fresh plan.
 
-To scout either event below, open its JSON in the planner, select a stretch of the graze limit and choose **Plan here**.
+To scout either event below, open its JSON in the planner, select a stretch of the graze limit and calculate the station array.
 
 ## 16 Tauri over southern Brandenburg, 21 December 2026
 

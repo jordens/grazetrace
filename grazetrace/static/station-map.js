@@ -195,7 +195,7 @@ function drawCorridor(value) {
       { color: "#305f78", weight: 1.6, dashArray: "6 5", interactive: false },
     ).addTo(corridorLayer);
     document.querySelector("#track-view").textContent =
-      "Graze limit · " + Math.round(value.length_km) + " km";
+      "Zoom to graze limit · " + Math.round(value.length_km) + " km";
     document.querySelector("#track-key").textContent =
       "The dashed graze limit joins sites where the star just grazes the smooth reference Moon. " +
       "The outline estimates the band with at least " +

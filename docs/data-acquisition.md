@@ -6,7 +6,7 @@ Use the station HTML to observe, the project JSON to resume planning, and the sc
 |---|---|
 | Project JSON | Starts with the target, UTC and nearby reference. Scouting adds the stretch and terrain choice. Saving a calculated array adds the adopted station heights, input fingerprints and a dated prediction for every station. |
 | Local scouting overrides | A project’s optional `scouting` object can name a preferred road extract, ground or surface survey, or imagery service. For example, `{"scouting":{"ground":"survey-ground.tif"}}` selects a survey in the data directory. A startup file can also take these settings from an adjacent `<stem>.scouting.json`. Field exports automatically select roads covering the stations. |
-| Field sheet HTML | Open from disk to view the maps, figures and contact table offline. **Save project** recovers the project as issued. |
+| Field sheet HTML | Open from disk to view the maps, figures and contact table offline. **Download project** recovers the project as issued. |
 
 ### Tracing an issued prediction
 

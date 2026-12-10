@@ -20,22 +20,35 @@ window.addEventListener("beforeunload", (event) => {
   if (pendingMove) event.preventDefault();
 });
 function chooseMode(button) {
+  if (placement) placement.textContent = placement.dataset.idleLabel;
   placement = button;
   size.hidden = button !== place;
-  place.textContent =
-    button === place ? "Cancel array placement" : "Place array on map";
-  addStation.textContent =
-    button === addStation ? "Cancel station placement" : "Add station on map";
-  editStatus.textContent =
-    button === place
-      ? "Click near the track to place a new line of stations across it."
-      : button === addStation
-        ? "Click the map at the new station position."
-        : "";
+  const plotHint = document.querySelector("#plot-hint");
+  if (plotHint) plotHint.hidden = button?.id !== "plot-move";
+  const hint = document.querySelector("#placement-hint");
+  hint.textContent = "";
+  if (!button) return;
+  button.dataset.idleLabel = button.textContent;
+  if (button === place) {
+    const count = plan().stations.length;
+    hint.textContent = `Click the new array centre to replace ${count === 1 ? "the existing station" : `all ${count} stations`}.`;
+    button.textContent = "Cancel array replacement";
+  } else if (button === addStation) {
+    hint.textContent = "Click the map at the new station position.";
+    button.textContent = "Cancel station placement";
+  } else {
+    button.textContent = "Cancel station move";
+  }
 }
 document.addEventListener("click", async (e) => {
+  if (editor.inert || pendingMove) return;
+  const toggle = e.target.closest("#plot-move");
+  if (toggle) {
+    chooseMode(placement === toggle ? null : toggle);
+    return;
+  }
   const panel = e.target.closest("#place-limb, #place-counts");
-  if (!panel || editor.inert || pendingMove) return;
+  if (!panel || placement?.id !== "plot-move") return;
   const project = plan();
   const station = project.stations.find(
     (site) => site.name === project.active_station,
@@ -44,6 +57,7 @@ document.addEventListener("click", async (e) => {
   const target = placementPoint(panel, e);
   if (!target) return;
   const status = document.querySelector("#placement-action");
+  chooseMode(null);
   await moveStation(station, target.lat, target.lng);
   if (status.isConnected && editStatus.textContent)
     status.textContent = editStatus.textContent;
@@ -82,6 +96,8 @@ function setBusy(message = "") {
   for (const id of ["sites-table", "plan-exports", "track-tools"])
     document.getElementById(id).inert =
       Boolean(message) || (pendingMove && id !== "sites-table");
+  const plotMove = document.querySelector("#plot-move");
+  if (plotMove) plotMove.disabled = Boolean(message) || pendingMove;
 }
 async function downloadFieldSheet(site) {
   setBusy("Preparing field sheet for station " + site.name + "…");
@@ -123,7 +139,7 @@ function bindPlacementControls() {
 function placeOnMap({ lat, lng }) {
   const count = size.querySelector("input");
   if (
-    !placement ||
+    (placement !== place && placement !== addStation) ||
     editor.inert ||
     (placement === place && !count.reportValidity())
   )
@@ -193,6 +209,9 @@ function coordinateCells(row, site) {
   cancel.hidden = true;
   function editingPosition(editing) {
     pendingMove = editing;
+    if (editing && placement) chooseMode(null);
+    const plotMove = document.querySelector("#plot-move");
+    if (plotMove) plotMove.disabled = editing;
     move.hidden = cancel.hidden = !editing;
     for (const id of ["map", "track-tools", "plan-exports"])
       document.getElementById(id).inert = editing;
@@ -281,9 +300,12 @@ function instrumentCells(row, site, heightBasis) {
   };
   aperture.append(input, heightBasis);
   const lookup = document.createElement("button");
-  lookup.textContent = "Look up";
+  lookup.textContent = "Use terrain + offset";
   lookup.title = "Set aperture to terrain height plus instrument offset";
-  lookup.setAttribute("aria-label", lookup.title + " for station " + site.name);
+  lookup.setAttribute(
+    "aria-label",
+    lookup.textContent + " for station " + site.name,
+  );
   lookup.onclick = () =>
     submitPlan({ ...plan(), active_station: site.name }, true, "?height");
   aperture.append(" ", lookup);

@@ -26,8 +26,8 @@
         <option value="global"{% if global_terrain %} selected{% endif %}>Global · quick preview</option>
       </select>
     </label>
-    <button disabled>Plan here</button>
-    <button type="button" id="save-project" disabled{% if payload.event.stations is defined %} hidden{% endif %}>Save project</button>
+    <button disabled>Calculate {{ "replacement" if payload.event.stations is defined else "station" }} array</button>
+    <button type="button" id="save-project" disabled{% if payload.event.stations is defined %} hidden{% endif %}>{{ save_label }}</button>
     <output aria-live="polite"></output>
   </form>
   {% include "update-star.html" %}

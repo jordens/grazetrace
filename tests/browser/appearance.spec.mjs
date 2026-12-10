@@ -14,7 +14,7 @@ test("the station sheet links contacts offline and prints in light", async ({
   await page.goto(pathToFileURL(file).href);
   const mapData = JSON.parse(await page.locator("#map-data").textContent());
   const download = page.waitForEvent("download");
-  await page.getByRole("button", { name: "Save project" }).click();
+  await page.getByRole("button", { name: "Download project" }).click();
   const stream = await (await download).createReadStream();
   const chunks = [];
   for await (const chunk of stream) chunks.push(chunk);

@@ -32,8 +32,7 @@ figure {
 .chart {
   overflow-x: auto;
 }
-#place-limb path,
-#place-counts path {
+#prediction:has(#plot-hint:not([hidden])) :is(#place-limb, #place-counts) path {
   pointer-events: all;
   cursor: crosshair;
 }

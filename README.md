@@ -42,9 +42,9 @@ python3 -m venv .venv
 
 The planner opens in your browser. **Explore stations** calculates the Berlin example with the installed astronomy. **Project JSON** downloads the issued forecast. To resume your own work, choose **Open event or project…**. The console shows the address if you close the tab. Press Ctrl+C in the console to quit.
 
-1. **Scout.** Select a stretch of the graze limit and choose **Plan here** to prepare the best available lunar terrain. **Global · quick preview** is faster and can miss brief reappearances.
-2. **Place instruments.** Drag a pin, edit its coordinates, or click a height on the limb plot to move the selected station across track. Along-track guides help find accessible sites. **Add station on map** lets you compare an alternative on the same timeline. **Place array on map** replaces the layout.
-3. **Check the site.** Moving a station keeps its aperture height above the WGS84 ellipsoid. Enter a measured height or click **Look up** to set it to the mapped surface plus the project's instrument offset. The mapped surface can include trees or roofs. Check the stellar sightline at the site. [Station heights](docs/data-acquisition.md#station-coordinates-and-heights-in-external-views)
+1. **Scout.** Select a stretch of the graze limit and choose **Calculate station array**. **Global · quick preview** is faster and can miss brief reappearances.
+2. **Place instruments.** Drag a pin or edit its coordinates. To move station A across track, choose **Move station A using plot…**, then click the desired height. Along-track guides help find accessible sites. **Add station on map** adds one alternative. **Replace array on map…** generates a new layout at the clicked location.
+3. **Check the site.** Moving a station keeps its aperture height above the WGS84 ellipsoid. Enter a measured height or choose **Use terrain + offset** to set it to the mapped surface plus the project's instrument offset. The mapped surface can include trees or roofs. Check the stellar sightline at the site. [Station heights](docs/data-acquisition.md#station-coordinates-and-heights-in-external-views)
 4. **Save and distribute.** On desktop, **Save project** writes one editable file. Choose **Open event or project…** to resume from that file on your next launch. **Download** in a station’s row exports that observer’s field sheet for offline use.
 
 New arrays are lettered from the highest stellar ray at closest approach (A) to the lowest. Moving an instrument keeps its name. The tables and timeline follow the current ray-height order.
@@ -64,7 +64,7 @@ Otherwise open a file:
 
 ### Preparing lunar terrain offline
 
-While online, choose **Plan here**, or warm the cache for a particular event from the command line:
+While online, calculate the station array, or warm the cache for a particular event from the command line:
 
 ```sh
 python -m grazetrace.fetch --event events/berlin.project.json

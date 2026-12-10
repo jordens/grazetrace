@@ -1,4 +1,5 @@
 {% from "assets.html" import stylesheet, script %}
+{% set save_label = "Save project" if desktop is not none and not standalone else "Download project" %}
 <!DOCTYPE html>
 <html lang="en">
   <head>

@@ -14,15 +14,16 @@
   <p id="track-key" hidden></p>
   <div id="track-tools" class="controls" hidden>
     <button type="button" id="track-view"></button>
-    <button type="button" id="array-view">Stations</button>
+    <button type="button" id="array-view">Zoom to stations</button>
     {% if editable %}
       <button type="button" id="add-station">Add station on map</button>
-      <button type="button" id="place-array">Place array on map</button>
+      <button type="button" id="place-array">Replace array on map…</button>
       <label id="replacement-size" hidden>
-        Stations
+        New station count
         <input type="number" min="1" max="64" required>
       </label>
       <button type="button" id="remove-station"></button>
+      <output id="placement-hint" aria-live="polite"></output>
     {% endif %}
   </div>
   <p id="map-status"></p>
@@ -64,7 +65,7 @@
       {% include "update-star.html" %}
     {% endif %}
     {% if map_data.event %}
-      <button type="button" id="save-plan">Save project</button>
+      <button type="button" id="save-plan">{{ save_label }}</button>
       <button type="button" id="save-kml">Export Google Earth KML</button>
     {% endif %}
   </div>
