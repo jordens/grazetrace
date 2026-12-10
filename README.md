@@ -20,7 +20,7 @@ The first search caches the DE440s ephemeris and a fixed edition of the XZ80Q zo
 
 **If you received a field sheet**, open the HTML named for your station. It works offline. The timeline shows the array on one UTC scale. Select a contact time to highlight the crossing on the limb, timeline and terrain map. [Profile coordinates](docs/graze_geometry.md#angular-coordinates-on-the-station-profile) · [Timing uncertainties](docs/graze_geometry.md#uncertainty-on-the-stellar-cut)
 
-Preview [station E’s field sheet](https://jordens.github.io/grazetrace/) for the Berlin graze on 30 December 2026, calculated on native 60 m lunar terrain. Open the [Berlin station project](events/berlin.project.json) in the planner to explore and edit all seven sites.
+Preview [station E’s field sheet](https://jordens.github.io/grazetrace/) for the Berlin graze on 30 December 2026, calculated on native 60 m lunar terrain. Open the [Berlin station project](events/berlin.project.json) in the planner to explore and edit all seven sites. The [planning examples](events/README.md) include two more grazes to scout.
 
 **From a checkout** (Python 3.11 or later), use PowerShell on Windows:
 
