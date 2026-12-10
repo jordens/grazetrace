@@ -84,8 +84,18 @@ th:first-child {
 #sites-table td:first-child {
   text-align: left;
 }
-#sites-table [aria-current] {
-  color: light-dark(#983d26, #ffab92);
+#coordinates tr[aria-current],
+#contacts tbody[aria-current] {
+  background-color: light-dark(#f9ebe4, #432e26);
+}
+#coordinates td:first-child,
+#contacts th[scope="rowgroup"] {
+  border-inline-start: 3px solid transparent;
+  padding-inline-start: 0.35rem;
+}
+#coordinates tr[aria-current] td:first-child,
+#contacts tbody[aria-current] th[scope="rowgroup"] {
+  border-inline-start-color: light-dark(#983d26, #ffab92);
   font-weight: 700;
 }
 thead th {
@@ -193,6 +203,9 @@ footer p {
 }
 .station-pin.leaflet-marker-draggable:active {
   cursor: grabbing;
+}
+#sites:has(#sites-table[inert]) .station-pin {
+  pointer-events: none;
 }
 .controls {
   font-size: 0.9rem;

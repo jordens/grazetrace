@@ -17,7 +17,7 @@ map.fitBounds(stations.map(stationPoint), { padding: [35, 25], maxZoom: 17 });
 L.control.scale({ imperial: false }).addTo(map);
 addStationLayers(map, initial);
 
-const stationPins = L.layerGroup().addTo(map);
+const stationPins = new Map();
 const placementAxis = L.layerGroup().addTo(map);
 let { transect, guide } = initial;
 function drawPlacementAxis() {
@@ -284,6 +284,7 @@ if (eventPlan) {
 const coordinates = document.getElementById("coordinates");
 async function selectStation(site) {
   if (coordinates.closest("table").inert) return;
+  map.panInside(stationPoint(site), { padding: [20, 20], animate: false });
   if (site.name !== active) {
     if (editing) await editing.select(site);
     else {
@@ -291,8 +292,6 @@ async function selectStation(site) {
       drawStations();
     }
   }
-  if (site.name === active)
-    map.panInside(stationPoint(site), { padding: [20, 20], animate: false });
 }
 
 function showStationSightline(station) {
@@ -401,10 +400,16 @@ function showRoadCoverage() {
 }
 
 function drawStationPin(site) {
+  const existing = stationPins.get(site.name);
+  if (existing) {
+    existing.setLatLng(stationPoint(site));
+    existing.getElement().querySelector("b").textContent = labels[site.name];
+    return;
+  }
   const label = document.createElement("b");
   label.textContent = labels[site.name];
   const icon = L.divIcon({
-    className: "station-pin" + (site.name === active ? " active" : ""),
+    className: "station-pin",
     html: label,
     iconSize: [32, 32],
     iconAnchor: [16, 16],
@@ -416,34 +421,35 @@ function drawStationPin(site) {
     keyboard: !fixedStation,
     title: site.name,
     autoPanOnFocus: false,
-  }).addTo(stationPins);
-  if (!fixedStation) pin.on("click", () => selectStation(site));
+  }).addTo(map);
+  stationPins.set(site.name, pin);
+  const currentSite = () =>
+    stations.find((station) => station.name === site.name);
+  if (!fixedStation) pin.on("click", () => selectStation(currentSite()));
 
   if (editing)
-    pin.on("dragend", () => {
+    pin.on("dragend", async () => {
       const proposed = pin.getLatLng().wrap();
-      pin.setLatLng(stationPoint(site));
-      editing.move(site, proposed);
+      await editing.move(currentSite(), proposed);
     });
 }
 
 function drawStationRow(site, named) {
   const row = coordinates.insertRow();
+  row.dataset.station = site.name;
   const nameCell = row.insertCell();
   if (fixedStation) {
     nameCell.textContent = labels[site.name];
-    if (site.name === active) nameCell.setAttribute("aria-current", "true");
   } else {
     const link = document.createElement("a");
     link.href = "#site=" + encodeURIComponent(site.name);
     link.textContent = labels[site.name];
-    if (site.name === active) link.setAttribute("aria-current", "true");
     link.onclick = async (e) => {
       if (e.ctrlKey || e.metaKey || e.shiftKey || e.altKey) return;
       e.preventDefault();
       await selectStation(site);
       coordinates
-        .querySelector("a[aria-current]")
+        .querySelector("tr[aria-current] a")
         ?.focus({ preventScroll: true });
     };
     nameCell.append(link);
@@ -465,8 +471,37 @@ function drawStationRow(site, named) {
   else row.insertCell().textContent = apertureLabel(site);
 }
 
+function highlightStation(name = active) {
+  for (const group of document.querySelectorAll(
+    "#coordinates tr, #contacts tbody",
+  )) {
+    if (group.dataset.station === name)
+      group.setAttribute("aria-current", "true");
+    else group.removeAttribute("aria-current");
+  }
+  for (const [station, pin] of stationPins)
+    pin.getElement().classList.toggle("active", station === name);
+}
+
+function showStationPosition(site, updateFields, pan = false) {
+  const point = stationPoint(site);
+  stationPins.get(site.name).setLatLng(point);
+  if (pan) map.panInside(point, { padding: [20, 20], animate: false });
+  if (updateFields) {
+    const row = [...coordinates.rows].find(
+      (row) => row.dataset.station === site.name,
+    );
+    row.querySelector('[name="latitude"]').value = site.latitude.toFixed(5);
+    row.querySelector('[name="longitude"]').value = site.longitude.toFixed(5);
+  }
+}
+
 function drawStations() {
-  stationPins.clearLayers();
+  for (const [name, pin] of stationPins) {
+    if (stations.some((site) => site.name === name)) continue;
+    pin.remove();
+    stationPins.delete(name);
+  }
   editing?.updateButtons(stations.length, active);
   showRoadCoverage();
   showStationSightline(
@@ -480,6 +515,7 @@ function drawStations() {
     drawStationPin(site);
     drawStationRow(site, named);
   }
+  highlightStation();
 }
 
 function showTerrainHeight(cell, surface) {
@@ -498,9 +534,7 @@ function apertureLabel(site) {
 }
 
 function showPrediction(result, fitArray) {
-  const previous = stations.find((site) => site.name === result.active);
   ({ stations, labels, active, event: eventPlan, transect, guide } = result);
-  const selected = stations.find((site) => site.name === active);
   drawStations();
   drawPlacementAxis();
   drawCorridor(result.corridor);
@@ -508,16 +542,6 @@ function showPrediction(result, fitArray) {
     map.fitBounds(stations.map(stationPoint), {
       padding: [35, 25],
       maxZoom: 17,
-    });
-  else if (
-    previous &&
-    selected &&
-    (selected.latitude !== previous.latitude ||
-      selected.longitude !== previous.longitude)
-  )
-    map.panInside(stationPoint(selected), {
-      padding: [20, 20],
-      animate: false,
     });
 }
 
@@ -546,4 +570,12 @@ function startStationView(controls) {
 }
 if (!editable) startStationView();
 
-export { startStationView, showPrediction, download, plan, placementPoint };
+export {
+  startStationView,
+  showPrediction,
+  download,
+  plan,
+  placementPoint,
+  highlightStation,
+  showStationPosition,
+};

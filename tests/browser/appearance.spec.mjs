@@ -46,6 +46,11 @@ test("the station sheet links contacts offline and prints in light", async ({
   );
   const groups = page.locator("#contacts tbody");
   await expect(groups).toHaveCount(mapData.stations.length);
+  for (const table of ["#coordinates", "#contacts"]) {
+    await expect(
+      page.locator(`${table} [aria-current="true"]`),
+    ).toHaveAttribute("data-station", mapData.active);
+  }
   for (const [index, site] of mapData.stations.entries()) {
     const group = groups.nth(index);
     await expect(group.getByRole("rowheader")).toContainText(site.name);

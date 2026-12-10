@@ -6,6 +6,8 @@ import {
   download,
   plan,
   placementPoint,
+  highlightStation,
+  showStationPosition,
 } from "./station-map.js";
 
 const editor = document.querySelector("#sites-table");
@@ -64,7 +66,15 @@ document.addEventListener("click", async (e) => {
 });
 async function submitPlan(next, keepView = true, query = "") {
   if (editor.inert) return;
-  setBusy("Calculating…");
+  editStatus.textContent = "";
+  document.querySelector("#placement-hint").textContent = "";
+  const name = next.active_station;
+  setBusy(name ? `Calculating station ${name}…` : "Calculating array…");
+  highlightStation(name);
+  const report = document.querySelector("#report");
+  report.setAttribute("aria-busy", "true");
+  for (const button of report.querySelectorAll(".contact-time"))
+    button.disabled = true;
   try {
     const response = await fetch(location.pathname + query, {
       method: "POST",
@@ -84,14 +94,18 @@ async function submitPlan(next, keepView = true, query = "") {
     editStatus.textContent = "";
     return result;
   } catch (error) {
+    highlightStation();
+    for (const button of report.querySelectorAll(".contact-time"))
+      button.disabled = false;
     editStatus.textContent = "Could not update prediction. " + error.message;
   } finally {
+    report.removeAttribute("aria-busy");
     setBusy();
   }
 }
 function setBusy(message = "") {
   if (message && placement) chooseMode(null);
-  document.getElementById("map").inert = Boolean(message) || pendingMove;
+  document.getElementById("map").inert = pendingMove;
   document.querySelector(".progress").textContent = message;
   for (const id of ["sites-table", "plan-exports", "track-tools"])
     document.getElementById(id).inert =
@@ -186,7 +200,7 @@ function removeActiveStation() {
   submitPlan(next);
 }
 
-function moveStation(site, latitude, longitude) {
+async function moveStation(site, latitude, longitude) {
   if (latitude === site.latitude && longitude === site.longitude) return;
   const next = plan();
   const moved = next.stations.find((s) => s.name === site.name);
@@ -195,7 +209,16 @@ function moveStation(site, latitude, longitude) {
   moved.height_source =
     next.elevation_sources?.[moved.height_source] ?? moved.height_source;
   delete moved.mapped_surface;
-  return submitPlan({ ...next, active_station: site.name });
+  const updateFields = !pendingMove;
+  showStationPosition(moved, updateFields, true);
+  const result = await submitPlan({ ...next, active_station: site.name });
+  if (!result) {
+    showStationPosition(site, updateFields);
+    if (updateFields)
+      document.querySelector("#placement-hint").textContent =
+        `Move failed. Station ${site.name} is back at its previous position.`;
+  }
+  return result;
 }
 function coordinateCells(row, site) {
   const form = document.createElement("form");

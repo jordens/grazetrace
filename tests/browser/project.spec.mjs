@@ -267,6 +267,54 @@ test("a saved scouting choice reopens and produces a reusable station project", 
     "manual",
   );
   await expect(stations).toHaveCount(2, { timeout: 45_000 });
+  const selectedPosition = page.locator('#coordinates tr[aria-current="true"]');
+  const selectedContacts = page.locator('#contacts tbody[aria-current="true"]');
+  await expect(selectedPosition).toHaveAttribute("data-station", "B");
+  await expect(selectedContacts).toHaveAttribute("data-station", "B");
+  const pinA = page.locator('.station-pin[title="A"]');
+  await pinA.scrollIntoViewIfNeeded();
+  const position = await pinA.boundingBox();
+  const transform = () => pinA.evaluate((pin) => pin.style.transform);
+  const original = await transform();
+  const lonA = page.getByLabel("longitude in degrees for station A", {
+    exact: true,
+  });
+  const originalLongitude = await lonA.inputValue();
+  let release;
+  const held = new Promise((resolve) => {
+    release = resolve;
+  });
+  await page.route(
+    new URL(page.url()).pathname,
+    async (route) => {
+      await held;
+      await route.fulfill({ status: 503, body: "Prediction unavailable" });
+    },
+    { times: 1 },
+  );
+  await page.mouse.move(position.x + 16, position.y + 16);
+  await page.mouse.down();
+  await page.mouse.move(position.x + 48, position.y + 16, { steps: 4 });
+  const dropped = await transform();
+  await page.mouse.up();
+  try {
+    await expect(selectedContacts).toHaveAttribute("data-station", "A");
+    await expect(selectedPosition).toHaveAttribute("data-station", "A");
+    await expect(page.locator("#map")).toHaveJSProperty("inert", false);
+    await expect(page.locator(".progress")).toHaveText(
+      "Calculating station A…",
+    );
+    expect(await transform()).toBe(dropped);
+    expect(dropped).not.toBe(original);
+    expect(await lonA.inputValue()).not.toBe(originalLongitude);
+  } finally {
+    release();
+  }
+  await expect(page.locator("#placement-hint")).toContainText("Move failed");
+  expect(await transform()).toBe(original);
+  await expect(lonA).toHaveValue(originalLongitude);
+  await expect(selectedContacts).toHaveAttribute("data-station", "B");
+  await expect(selectedPosition).toHaveAttribute("data-station", "B");
   await expect(
     page.getByLabel("Aperture height in metres for station A"),
   ).toHaveValue("84.4");

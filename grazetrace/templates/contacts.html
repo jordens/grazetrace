@@ -15,7 +15,7 @@
       {% for group in groups %}
         {% set code = labels.get(group.name, group.name) %}
         {% set label = group.name if code == group.name else code ~ " · " ~ group.name %}
-        <tbody>
+        <tbody data-station="{{ group.name }}"{% if group.name == active_station %} aria-current="true"{% endif %}>
           {% for row in group.rows %}
             <tr>
               {% if loop.first %}
