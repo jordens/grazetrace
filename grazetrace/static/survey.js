@@ -1,4 +1,4 @@
-/* global L, streetLayer, nearestFraction */
+/* global L, streetLayer, segmentInterval, nearestFraction */
 
 // Track rows: latitude, continuous longitude, Unix UTC, star and Sun altitudes,
 // signed cusp angle (degrees, positive dark) and illuminated disc percentage.
@@ -48,24 +48,9 @@ function segments(rows, ranges) {
   for (let i = 1; i < rows.length; i++) {
     const a = rows[i - 1],
       b = rows[i];
-    let lo = 0,
-      hi = 1;
-    // Clip every column at the same fraction, including a track that crosses
-    // the view with both endpoints outside it.
-    for (let k = 0; k < ranges.length; k++) {
-      const [min, max] = ranges[k];
-      const delta = b[k] - a[k];
-      if (!delta) {
-        if (a[k] < min || a[k] > max) hi = -1;
-      } else {
-        const f = (min - a[k]) / delta,
-          g = (max - a[k]) / delta;
-        lo = Math.max(lo, Math.min(f, g));
-        hi = Math.min(hi, Math.max(f, g));
-      }
-      if (lo >= hi) break;
-    }
-    if (lo >= hi) continue;
+    const interval = segmentInterval(a, b, ranges);
+    if (!interval || interval[0] === interval[1]) continue;
+    const [lo, hi] = interval;
     const cuts = [lo, hi];
     for (const k of [4, 5]) {
       const f = -a[k] / (b[k] - a[k]);

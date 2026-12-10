@@ -1,3 +1,4 @@
+/* global map */
 import { expect, test } from "@playwright/test";
 import { readFile } from "node:fs/promises";
 import { createHash } from "node:crypto";
@@ -44,8 +45,9 @@ EAST LONG.  NORTH LAT. UNIVERS.TIME
     .slice(table.indexOf("# 1:"))
     .replace("# 1:", "# 2:")
     .replace("EAST LONG.", "STAR IS DOUBLE\nEAST LONG.");
+  const gap = companion.replace("# 2:", "# 3:").replaceAll("179 30", "179 00");
   const bytes = Buffer.from(
-    "\ufeff" + (table + "\n" + companion).replaceAll("\n", "\r\n"),
+    "\ufeff" + [table, companion, gap].join("\n").replaceAll("\n", "\r\n"),
   );
   await page
     .getByLabel("Open a project or published prediction")
@@ -65,6 +67,19 @@ EAST LONG.  NORTH LAT. UNIVERS.TIME
   await page.locator("#events").selectOption({ index: 1 });
   await expect(page.locator("#catalogue")).toHaveValue("");
   await expect(page.locator("#companion")).toContainText("STAR IS DOUBLE");
+  await page.evaluate(() => {
+    // Both published endpoints lie outside this view, but the track crosses it.
+    map.setView([-15, 180.35], 14, { animate: false });
+  });
+  await expect(page.locator("#events option")).toHaveCount(2);
+  await expect(page.locator("#events")).toHaveJSProperty("selectedIndex", 1);
+  await page.evaluate(() => {
+    map.panTo([-12, 180.35], { animate: false });
+  });
+  await expect(page.locator("#events option")).toHaveCount(0);
+  await page.evaluate(() => {
+    map.panTo([-15, 180.35], { animate: false });
+  });
   await page.locator("#events").selectOption({ index: 0 });
   await page.route("**/plan", (route) =>
     route.fulfill({ contentType: "text/plain", body: "ok" }),

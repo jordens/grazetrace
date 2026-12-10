@@ -89,15 +89,13 @@ if (!paths) {
       previous = row[1];
     }
   }
-  let origin, circle, matches;
-  function lines(path) {
-    const parts = [];
-    for (const [lat, lon] of path.rows) {
-      const last = parts.at(-1);
-      if (!last || Math.abs(last.at(-1)[1] - lon) > 1.001) parts.push([]);
-      parts.at(-1).push([lat, lon]);
+  let matches;
+  function draw(parts, layer, style) {
+    for (const part of parts) {
+      if (part.length === 1)
+        L.circleMarker(part[0], { ...style, radius: 2 }).addTo(layer);
+      else L.polyline(part, style).addTo(layer);
     }
-    return parts;
   }
   map.fitBounds(
     L.latLngBounds(paths.flatMap((p) => p.rows.map((r) => r.slice(0, 2)))),
@@ -118,7 +116,7 @@ if (!paths) {
     position = stretch.position;
     field("target").textContent = target;
     field("companion").textContent = path.companion_note ?? "";
-    L.polyline(lines(path), { color: "#963c16", weight: 3 }).addTo(selection);
+    draw(stretch.parts, selection, { color: "#963c16", weight: 3 });
     L.circleMarker(position.slice(0, 2), { radius: 5, color: "#963c16" }).addTo(
       selection,
     );
@@ -137,7 +135,6 @@ if (!paths) {
   function search() {
     const cuts = {};
     for (const [id, fallback] of Object.entries({
-      radius: Infinity,
       mag: Infinity,
       lit: 100,
       moon: -90,
@@ -152,22 +149,23 @@ if (!paths) {
     matches = [];
     outlines.clearLayers();
     select.replaceChildren();
-    if (circle) map.removeLayer(circle);
-    if (origin && Number.isFinite(cuts.radius))
-      circle = L.circle(origin, {
-        radius: cuts.radius * 1000,
-        fill: false,
-        weight: 1,
-      }).addTo(map);
+    const view = map.getBounds();
+    const ranges = [
+      [view.getSouth(), view.getNorth()],
+      [view.getWest(), view.getEast()],
+      null,
+      [cuts.moon, Infinity],
+      [-Infinity, cuts.sun],
+    ];
     for (const path of paths) {
-      const stretch = candidateStretch(path, origin, cuts);
+      const stretch = candidateStretch(path, map.getCenter(), cuts, ranges);
       if (!stretch) continue;
       matches.push({ path, stretch });
-      L.polyline(lines(path), {
+      draw(stretch.parts, outlines, {
         color: "#427080",
         weight: 1.5,
         interactive: false,
-      }).addTo(outlines);
+      });
       select.add(
         new Option(
           [
@@ -177,7 +175,6 @@ if (!paths) {
             path.magnitude + " mag",
             path.lit === null ? "" : path.lit + "% lit",
             path.eclipse ? "eclipse" : "",
-            origin ? stretch.km.toFixed(1) + " km" : "",
           ]
             .filter(Boolean)
             .join(" · "),
@@ -190,22 +187,16 @@ if (!paths) {
       matches.length +
       " of " +
       paths.length +
-      " published stellar paths match · " +
+      " published stellar paths in view · " +
       filename +
       (omitted.length ? " · Omitted: " + omitted.join(", ") : "");
-    field("reset").hidden = !origin;
+    const previous = matches.findIndex((match) => match.path === selectedPath);
+    if (previous >= 0) select.selectedIndex = previous;
     choose();
   }
   select.onchange = choose;
   field("filters").onchange = search;
-  field("reset").onclick = () => {
-    origin = null;
-    search();
-  };
-  map.on("click", (e) => {
-    origin = e.latlng.wrap();
-    search();
-  });
+  map.on("moveend resize", search);
   search();
 }
 function addSolution({ title, star }) {

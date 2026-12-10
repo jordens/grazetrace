@@ -8,12 +8,8 @@
   <a href="/">Events</a>
   <h1></h1>
   <section id="filters" hidden>
-    <p>Click the map to find grazes within reach. Select an event to scout its closest qualifying stretch.</p>
+    <p>Pan or zoom to list qualifying tracks in view. Select an event to scout the position nearest the map centre.</p>
     <div class="controls">
-      <label>
-        Radius (km)
-        <input id="radius" type="number" min="0" value="100">
-      </label>
       <label>
         Faintest magnitude
         <input id="mag" type="number" step="any">
@@ -30,7 +26,6 @@
         Max. Sun altitude (°)
         <input id="sun" type="number" min="-90" max="90">
       </label>
-      <button id="reset" hidden>Clear location</button>
     </div>
   </section>
   <div id="map" aria-label="Published graze limit"></div>
