@@ -49,6 +49,10 @@ Path(sys.argv[1]).write_text(render_page("survey.html", standalone=True, survey=
   );
   expect(picked.reference).toEqual({ latitude: 1, longitude: 1, height: 0 });
   expect(picked.epoch).toBe("2027-01-01T10:41:00.000Z");
+  await pan(1.001, 361.001);
+  await expect(scout).toHaveAttribute("href", event);
+  await expect(scout).toBeVisible();
+  expect(await page.evaluate(() => map.getCenter().lng)).toBeCloseTo(1.001);
   await mag.fill("5");
   await expect(scout).toHaveAttribute("href", event);
   await expect(scout).toBeVisible();

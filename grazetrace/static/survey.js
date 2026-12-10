@@ -176,6 +176,15 @@ function numericCut(id, fallback) {
 }
 
 function rebuild() {
+  // Keep the viewport in the calendar's longitude range when the basemap repeats.
+  const center = map.getCenter();
+  const turns = Math.round((center.lng - (west + east) / 2) / 360);
+  if (turns) {
+    map.setView([center.lat, center.lng - 360 * turns], map.getZoom(), {
+      animate: false,
+    });
+    return;
+  }
   const previous = selected?.path,
     previousRow = selectedRow;
   choose(null);
