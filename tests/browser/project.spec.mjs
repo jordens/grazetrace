@@ -414,6 +414,20 @@ test("a prepared prediction can update its astronomy and keep its array and camp
   expect(project.stations.map((site) => site.name)).toEqual(["North"]);
   await expect(page).toHaveURL(/\/projects\//);
   const savedPath = new URL(page.url()).pathname;
+  const terrain = page.locator("#lunar-terrain");
+  await expect(terrain.locator("img")).toHaveCount(0);
+  await page.route(
+    "**/*?terrain-map",
+    (route) =>
+      route.fulfill({ status: 503, body: "Terrain temporarily unavailable" }),
+    { times: 1 },
+  );
+  await page.getByRole("link", { name: "Lunar terrain", exact: true }).click();
+  await expect(terrain.getByText(/Could not draw lunar terrain/)).toBeVisible();
+  await terrain
+    .getByRole("button", { name: "Show terrain for station North" })
+    .click();
+  await expect(terrain.getByRole("img")).toBeVisible({ timeout: 45_000 });
   await page.getByRole("button", { name: "Scout a new array" }).click();
   await expect(
     page.getByRole("button", { name: "Calculate replacement array" }),

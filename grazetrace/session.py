@@ -19,7 +19,7 @@ from .ground import (
     resolve_stations,
     validate_instrument,
 )
-from .predict import event_corridor, predict
+from .predict import event_corridor, forecast, predict, station_terrain_map
 from .preparation import extend_terrain, resolve_terrain, track_preview
 from .station_prediction import station_epoch, station_solution
 from .stations import propose_array
@@ -105,6 +105,15 @@ class PlanningSession:
             )
         return deployment_rasters(self._surveys[kind], event, kind)
 
+    def station_terrain_map(self, event):
+        verify_astronomy(event, self.astronomy)
+        with spice.KernelPool(self._kernels):
+            name = resolve_terrain(self.data_directory, event)
+            terrain = self._lunar_terrain(name, event.get("terrain_sha256"))
+            return station_terrain_map(
+                dict(event, sampling=sampling_settings(event)), terrain
+            )
+
     def _corridor(self, campaign, event, ray_model, terrain, settings):
         key = corridor_key(event, ray_model)
         if key not in self._corridors:
@@ -125,6 +134,7 @@ class PlanningSession:
         mean_limb=False,
         grid=None,
         project_only=False,
+        defer_terrain_map=False,
     ):
         """Return a report-ready campaign, or its portable station project with project_only."""
         if "stations" not in event and not mean_limb:
@@ -157,7 +167,8 @@ class PlanningSession:
                 sites = [
                     active if site["name"] == active["name"] else site for site in sites
                 ]
-            updated = predict(
+            calculate = forecast if defer_terrain_map else predict
+            updated = calculate(
                 event,
                 terrain,
                 reference=None if mean_limb else active,

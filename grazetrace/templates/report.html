@@ -19,28 +19,13 @@
   {% endif %}
 </section>
 {{ contacts | safe }}
-{% if terrain_image %}
+{% if terrain_map or deferred_map %}
   <section id="lunar-terrain">
     <h2>Lunar terrain</h2>
-    <figure class="chart">
-      <div class="terrain-image">
-        <img alt="Lunar elevation contours, skyline and stellar ray hits"
-             src="data:image/png;base64,{{ terrain_image }}">
-        {% for ring in rings %}
-          <span id="inspect-terrain-{{ ring.index }}"
-                aria-hidden="true"
-                data-label="{{ ring.label }}"
-                style="left:{{ ring.left }};
-                       bottom:{{ ring.bottom }}"></span>
-        {% endfor %}
-      </div>
-      <figcaption>
-        Contours give elevation above the reference sphere (km). Blue and red mark earthward and starward terrain crossings. Black follows the skyline crest, with dashes across depth changes.
-        Away from zero depth, the time ruler is approximate. Downward and upward triangles locate disappearances and reappearances. A cross marks the mean-limb origin when in view.
-        {% if terrain_clock %}This map counts seconds from {{ terrain_clock }} UTC.{% endif %}
-        <output id="crest-coordinate"></output>
-      </figcaption>
-    </figure>
+    {% if terrain_map %}{{ terrain_map | safe }}{% else %}
+      <button type="button" id="load-terrain">Show terrain for station {{ station }}</button>
+      <output aria-live="polite"></output>
+    {% endif %}
   </section>
 {% endif %}
 {% if comparison %}

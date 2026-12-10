@@ -117,6 +117,35 @@ def aladin_chart_url(star):
     return "https://aladin.cds.unistra.fr/AladinLite/?" + query
 
 
+def render_terrain_map(campaign, terrain_clock=None):
+    rings = []
+    coordinates = campaign.get("lunar_contact_latlon_deg", {})
+    for key, (x, y) in campaign.get("lunar_contact_positions", {}).items():
+        index = int(key)
+        label = ""
+        if key in coordinates:
+            lat, lon = coordinates[key]
+            kind = "R" if index % 2 else "D"
+            label = (
+                f"{kind}{index // 2 + 1} crest · {abs(lat):.3f}°{'N' if lat >= 0 else 'S'}, "
+                f"{abs(lon):.3f}°{'E' if lon >= 0 else 'W'}"
+            )
+        rings.append(
+            {
+                "index": index,
+                "label": label,
+                "left": f"{100 * x:.5f}%",
+                "bottom": f"{100 * y:.5f}%",
+            }
+        )
+    return render_page(
+        "lunar-terrain.html",
+        terrain_image=campaign["lunar_map_png"],
+        rings=rings,
+        terrain_clock=terrain_clock,
+    )
+
+
 def prediction_view(campaign, *, editable=False):
     active_station_name = campaign.get("active_station")
     navigation = []
@@ -191,34 +220,22 @@ def prediction_view(campaign, *, editable=False):
         active_station=active_station_name if "relief" in campaign else None,
         fresnel_length_m=fresnel_length(light_time) if light_time else None,
     )
-    rings = []
     if predicted:
         navigation.append(("contacts", "Contact times"))
-    terrain_clock = None
-    if locator := campaign.get("lunar_map_png"):
+    terrain_map = None
+    deferred_map = (
+        editable and "lunar_map_epoch" in campaign and "lunar_map_png" not in campaign
+    )
+    if campaign.get("lunar_map_png"):
         # Older embedded maps count seconds from the whole UTC second.
-        if epoch.microsecond and "lunar_map_epoch" not in campaign:
-            terrain_clock = epoch.strftime("%H:%M:%S")
+        clock = (
+            epoch.strftime("%H:%M:%S")
+            if epoch.microsecond and "lunar_map_epoch" not in campaign
+            else None
+        )
+        terrain_map = render_terrain_map(campaign, clock)
+    if terrain_map or deferred_map:
         navigation.append(("lunar-terrain", "Lunar terrain"))
-        coordinates = campaign.get("lunar_contact_latlon_deg", {})
-        for key, (x, y) in campaign.get("lunar_contact_positions", {}).items():
-            index = int(key)
-            label = ""
-            if key in coordinates:
-                lat, lon = coordinates[key]
-                kind = "R" if index % 2 else "D"
-                label = (
-                    f"{kind}{index // 2 + 1} crest · {abs(lat):.3f}°{'N' if lat >= 0 else 'S'}, "
-                    f"{abs(lon):.3f}°{'E' if lon >= 0 else 'W'}"
-                )
-            rings.append(
-                {
-                    "index": index,
-                    "label": label,
-                    "left": f"{100 * x:.5f}%",
-                    "bottom": f"{100 * y:.5f}%",
-                }
-            )
     comparison = None
     if profiles := campaign.get("observed_profiles"):
         navigation.append(("comparison", "Observed limb"))
@@ -235,9 +252,8 @@ def prediction_view(campaign, *, editable=False):
         limb_key=limb_key(panels["limb"]) if "limb" in panels else "",
         caption=profile_caption(campaign),
         contacts=contacts,
-        terrain_image=locator,
-        terrain_clock=terrain_clock,
-        rings=rings,
+        terrain_map=terrain_map,
+        deferred_map=deferred_map,
         comparison=comparison,
         sources=model_sources(campaign, predicted),
         elevation_credits=elevation_credits(campaign["stations"]),

@@ -85,20 +85,21 @@ def nearest_utc_minute(instant):
     return start if utc.second < length / 2 else end
 
 
-def campaign_axes(origin, origin_time, star, *, include_axes):
-    # Both coordinate systems use closest approach at the campaign's WGS84 origin.
-    ref_track = shadow_track(
-        origin,
-        origin_time + np.arange(-1, 2) * u.s,
-        star,
+def reference_meridians(origin, origin_time, star):
+    """Orient the lunar map at closest approach to the campaign's WGS84 origin."""
+    return depth_meridians(
+        *shadow_track(origin, origin_time + np.arange(-1, 2) * u.s, star)
     )
-    ref_radial, ref_ray = depth_meridians(*ref_track)
+
+
+def campaign_axes(origin, origin_time, star):
+    ref_radial, _ = reference_meridians(origin, origin_time, star)
     receive = (origin_time.tdb - Time("J2000", scale="tdb")).to_value(u.s)
     earth, _ = spice.spkpos("EARTH", receive, "J2000", "NONE", "SSB")
     site_offset, _ = origin.get_gcrs_posvel(origin_time)
     _, ra, dec = spice.recrad(stellar_ray(star, earth + site_offset.xyz.to_value(u.km)))
     sky = target_pointing(origin, origin_time, star)
-    cut = {
+    return {
         "reference_closest_approach": origin_time.utc.isot + "Z",
         "star_radec_deg": np.degrees([ra, dec]).tolist(),
         "star_altaz_deg": [sky.alt.deg, sky.az.deg],
@@ -107,11 +108,26 @@ def campaign_axes(origin, origin_time, star, *, include_axes):
             float(np.degrees(np.arctan2(ref_radial[1, 1], ref_radial[1, 0]))),
         ],
     }
-    if include_axes:
-        across = scan_tangent(ref_radial, ref_ray)
-        lunar_basis = np.stack((ref_radial[1], across, ref_ray[1]))
-        return cut, lunar_basis
-    return cut, None
+
+
+def station_terrain_map(event, terrain):
+    """Illustrate the issued aperture on its campaign clock, independent of other sites."""
+    station = next(
+        (s for s in event["stations"] if s["name"] == event["active_station"]), None
+    )
+    if station is None:
+        raise ValueError("Select a station in the current array.")
+    epoch = Time(event["epoch"])
+    star = propagated_star(event["star"], epoch)
+    seed = location(event.get("array_reference", event["reference"]))
+    origin, instant, _ = mean_limit(seed, epoch, star)
+    radial, rays = reference_meridians(origin, instant, star)
+    basis = np.stack((radial[1], scan_tangent(radial, rays), rays[1]))
+    scan = ContactScan.from_sampling(
+        terrain, star, event["sampling"], pressure_ratio(event)
+    )
+    passage = scan.at_station(station, event["epoch"], Time(event["timeline_epoch"]))
+    return lunar_map(terrain, project_limb(scan, passage, basis))
 
 
 def placement_profile(scan, seconds, track, cross_track_scale, reference, centre):
@@ -182,7 +198,7 @@ class SynopticTracks:
         }
 
 
-def predict(
+def forecast(
     event,
     terrain,
     *,
@@ -266,23 +282,17 @@ def predict(
     origin_xyz = origin.itrs.cartesian.xyz.to_value(u.m)
     local_zero = (site.itrs.cartesian.xyz.to_value(u.m) - origin_xyz) @ normal
     offset_scale = axis @ normal
-    intervals = int(np.ceil(2 * half_window / step))
-    seconds = np.linspace(-half_window, half_window, intervals + 1)
+    scan = ContactScan.from_sampling(terrain, star, sampling, pressure_scale)
+    seconds = np.linspace(-half_window, half_window, scan.intervals + 1)
     times, (projected, ray, lunar_epochs), scale, delay = transect_geometry(
         site, axis, centre, seconds, star, pressure_scale
-    )
-    subdivisions = max(1, int(np.ceil(step / sampling["station_step"])))
-    scan = ContactScan(
-        terrain, star, half_window, intervals, subdivisions, pressure_scale
     )
     profile_seconds, relief, depth, profile = placement_profile(
         scan, seconds, (projected, ray, lunar_epochs), scale, reference, centre
     )
     stations = []
-    stride = subdivisions if reference is not None else 1
-    cut, lunar_basis = campaign_axes(
-        origin, origin_time, star, include_axes=draw_crests
-    )
+    stride = scan.subdivisions if reference is not None else 1
+    cut = campaign_axes(origin, origin_time, star)
     if draw_crests:
         receive = (times.tdb - Time("J2000", scale="tdb")).to_value(u.s)
         distance_km = spice.clight() * (receive - lunar_epochs)
@@ -352,7 +362,7 @@ def predict(
     for station in sites:
         passage = scan.at_station(station, event["epoch"], anchor)
         modes = stellar_modes(passage.site, passage.centre)
-        measurements, gaps = scan.measurements(
+        measurements = scan.measurements(
             passage,
             error_grid,
             modes,
@@ -384,8 +394,6 @@ def predict(
                 cut["stellar_cut"] = stellar_cut(error_grid, passage.shift, modes)
             if draw_crests:
                 cut["lunar_map_epoch"] = anchor.utc.isot + "Z"
-                projected_limb = project_limb(scan, passage, gaps, lunar_basis)
-                cut.update(lunar_map(terrain, projected_limb))
     if synoptic:
         cut["station_limb_tracks"] = synoptic.tracks
         cut["plot_limits"] = synoptic.plot_limits(reference["name"])
@@ -411,7 +419,7 @@ def predict(
         "star": event["star"]["source"],
         "stations": stations,
         "placement": placement,
-        "station_step_seconds": 2 * half_window / (intervals * subdivisions),
+        "station_step_seconds": 2 * half_window / (scan.intervals * scan.subdivisions),
         "transect_height_scale": scale.tolist(),
         "transect_delay_s": (
             profile * np.interp(profile_seconds, seconds, delay)
@@ -435,6 +443,20 @@ def predict(
             )
         ).tolist(),
     }
+
+
+def predict(event, terrain, **settings):
+    """Prepare a complete prediction, including the selected station's terrain figure."""
+    campaign = forecast(event, terrain, **settings)
+    if "lunar_map_epoch" in campaign:
+        project = dict(
+            event,
+            stations=campaign["stations"],
+            active_station=campaign["active_station"],
+            timeline_epoch=campaign["epoch"],
+        )
+        campaign.update(station_terrain_map(project, terrain))
+    return campaign
 
 
 def event_corridor(event, terrain, sampling):

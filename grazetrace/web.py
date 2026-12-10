@@ -29,7 +29,7 @@ from .ground import instrument_offset
 from .occult import annual_paths, read_path
 from .preparation import STRETCH_SECONDS
 from .projects import ProjectChanged, is_project, project_stem
-from .report import prediction_view, render_report
+from .report import prediction_view, render_report, render_terrain_map
 from .roads import station_roads
 from .templating import render_page
 from .terrain import OutsideLunarWindow
@@ -352,7 +352,9 @@ def loaded_event(name):
     if loaded.editor_html is None:
         with project_input():
             g.event = loaded.event
-            campaign = bench.session.predict(loaded.prediction, g.event)
+            campaign = bench.session.predict(
+                loaded.prediction, g.event, defer_terrain_map=True
+            )
         loaded.editor_html = render_editor(campaign)
     return loaded.editor_html
 
@@ -380,7 +382,7 @@ def open_event(document, campaign=None):
     if "scout" in request.args or "stations" not in event:
         return scout(event)
     with project_input():
-        updated = workbench().session.predict(campaign, event)
+        updated = workbench().session.predict(campaign, event, defer_terrain_map=True)
     return render_editor(updated)
 
 
@@ -552,7 +554,7 @@ def edit(campaign=None):
         g.event = event
         model = form["model"]
         try:
-            campaign = bench.session.predict(campaign, event)
+            campaign = bench.session.predict(campaign, event, defer_terrain_map=True)
         except AstronomyChanged:
             raise
         except URLError as error:
@@ -567,9 +569,15 @@ def update_stations(event, campaign):
     session = workbench().session
     g.event = event
     with project_input():
+        if "terrain-map" in request.args:
+            return render_terrain_map(session.station_terrain_map(event))
+        exporting = "field" in request.args
         try:
             updated = session.predict(
-                campaign, event, estimate_height="height" in request.args
+                campaign,
+                event,
+                estimate_height="height" in request.args,
+                defer_terrain_map=not exporting,
             )
         except OutsideLunarWindow:
             if request.args or "track_half_seconds" not in event:
@@ -580,8 +588,8 @@ def update_stations(event, campaign):
             event["terrain"] = extended
             event.pop("terrain_sha256", None)
             event.pop("terrain_error_sha256", None)
-            updated = session.predict(campaign, event)
-    if "field" in request.args:
+            updated = session.predict(campaign, event, defer_terrain_map=True)
+    if exporting:
         return export_sheet(updated, session.data_directory)
     view = prediction_view(updated, editable=True)
     return Response(json.dumps(view, allow_nan=False), mimetype="application/json")

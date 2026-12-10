@@ -278,6 +278,17 @@ class StationWindows(unittest.TestCase):
         )
         with PlanningSession(DATA) as session:
             compact = session.predict(None, batch_input, project_only=True)
+            editor = session.predict(None, batch_input, defer_terrain_map=True)
+            self.assertNotIn("lunar_map_png", editor)
+            self.assertEqual(editor["epoch"], views[0]["epoch"])
+            self.assertEqual(
+                issued_project(editor)["prediction"]["stations"],
+                compact["prediction"]["stations"],
+            )
+            detail = session.station_terrain_map(editable_project(editor))
+            self.assertEqual(
+                detail["lunar_contact_positions"], views[0]["lunar_contact_positions"]
+            )
         self.assertEqual(
             compact["prediction"]["stations"], original["prediction"]["stations"]
         )

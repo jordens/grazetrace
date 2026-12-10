@@ -60,6 +60,14 @@ class ContactScan:
     subdivisions: int
     pressure_scale: float
 
+    @classmethod
+    def from_sampling(cls, terrain, star, sampling, pressure_scale):
+        half = sampling["half_window"]
+        step = sampling["step"]
+        intervals = int(np.ceil(2 * half / step))
+        subdivisions = max(1, int(np.ceil(step / sampling["station_step"])))
+        return cls(terrain, star, half, intervals, subdivisions, pressure_scale)
+
     def timeline(self, coords, epoch):
         return station_solution(
             self.terrain,
@@ -113,7 +121,7 @@ class ContactScan:
             result["stellar_contact_modes_s"] = contact_modes(
                 seconds, distance, dark, error_grid, *modes
             )
-        return result, gaps
+        return result
 
 
 @dataclass(frozen=True)

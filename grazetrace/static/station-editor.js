@@ -1,4 +1,4 @@
-/* global projectStatus */
+/* global projectStatus, highlightTerrainContact */
 
 import {
   startStationView,
@@ -18,6 +18,42 @@ const place = document.querySelector("#place-array");
 const size = document.querySelector("#replacement-size");
 let placement;
 let pendingMove = false;
+const terrainObserver = new IntersectionObserver((entries) => {
+  for (const entry of entries)
+    if (entry.isIntersecting && entry.target.isConnected)
+      loadTerrain(entry.target);
+});
+function observeTerrain() {
+  terrainObserver.disconnect();
+  const button = document.querySelector("#load-terrain");
+  if (button) {
+    button.onclick = () => loadTerrain(button);
+    terrainObserver.observe(button);
+  }
+}
+async function loadTerrain(button) {
+  if (button.disabled) return;
+  terrainObserver.unobserve(button);
+  button.disabled = true;
+  const status = button.nextElementSibling;
+  status.textContent = "Drawing lunar terrain…";
+  try {
+    const response = await fetch(location.pathname + "?terrain-map", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(plan()),
+    });
+    if (!response.ok) throw new Error(await response.text());
+    const figure = await response.text();
+    if (!button.isConnected) return;
+    status.remove();
+    button.outerHTML = figure;
+    highlightTerrainContact();
+  } catch (error) {
+    status.textContent = "Could not draw lunar terrain. " + error.message;
+    button.disabled = false;
+  }
+}
 window.addEventListener("beforeunload", (event) => {
   if (pendingMove) event.preventDefault();
 });
@@ -91,6 +127,7 @@ async function submitPlan(next, keepView = true, query = "") {
     document.querySelector("#report").innerHTML = result.figure;
     pendingMove = false;
     showPrediction(result, !keepView);
+    observeTerrain();
     editStatus.textContent = "";
     return result;
   } catch (error) {
@@ -345,6 +382,7 @@ function instrumentCells(row, site, heightBasis) {
 }
 
 bindPlacementControls();
+observeTerrain();
 startStationView({
   select: (site) => submitPlan({ ...plan(), active_station: site.name }),
   move: (site, point) => moveStation(site, point.lat, point.lng),
