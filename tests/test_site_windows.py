@@ -44,6 +44,31 @@ def timeline_panels(event):
 
 
 class CampaignClock(unittest.TestCase):
+    def test_timeline_reads_outermost_first_even_when_ground_offsets_disagree(self):
+        event = {
+            "epoch": "2027-01-01T00:00:00Z",
+            "profile": [[-1, 0], [1, 0]],
+            "stations": [
+                {"name": "B", "dark": [], "offset": 1, "closest_ray_height_km": -2},
+                {"name": "A", "dark": [], "offset": -1, "closest_ray_height_km": 0.1},
+            ],
+        }
+
+        def top_to_bottom():
+            axis = timeline_panels(event)["timeline"]
+            return [
+                label.get_text()
+                for label in sorted(
+                    axis.get_yticklabels(),
+                    key=lambda label: axis.transData.transform(label.get_position())[1],
+                    reverse=True,
+                )
+            ]
+
+        self.assertEqual(top_to_bottom(), ["A", "B"])
+        del event["stations"][0]["closest_ray_height_km"]
+        self.assertEqual(top_to_bottom(), ["B", "A"])
+
     def test_synoptic_projection_preserves_contacts_and_frames_terrain(self):
         # A scans angles 14, 11, 10 at seconds 0, 2, 4. B reaches 11 at second 21.
         event = {

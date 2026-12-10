@@ -134,7 +134,10 @@ function placeOnMap({ lat, lng }) {
     const names = new Set(next.stations.map((site) => site.name));
     let name;
     for (let i = 0; i < 64; i++) {
-      name = i < 26 ? String.fromCharCode(65 + i) : String(i + 1);
+      const prefix = Math.floor(i / 26);
+      name =
+        (prefix ? String.fromCharCode(64 + prefix) : "") +
+        String.fromCharCode(65 + (i % 26));
       if (!names.has(name)) break;
     }
     next.stations.push({ name, latitude: lat, longitude: lng });

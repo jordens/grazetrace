@@ -7,6 +7,8 @@ from matplotlib import colormaps
 from matplotlib.figure import Figure
 from matplotlib.ticker import AutoMinorLocator
 
+from .campaign import station_code
+
 SKYLINE_WIDTH = 0.55
 CUT_WIDTH = 0.9
 
@@ -17,11 +19,27 @@ def station_labels(stations):
     reserved = {
         name
         for name in names
-        if (len(name) == 1 and name in ascii_uppercase) or name.isdecimal()
+        if (1 <= len(name) <= 2 and all(c in ascii_uppercase for c in name))
+        or name.isdecimal()
     }
-    codes = (ascii_uppercase[i] if i < 26 else str(i + 1) for i in count())
+    codes = (station_code(i) for i in count())
     available = (code for code in codes if code not in reserved)
     return {name: name if name in reserved else next(available) for name in names}
+
+
+def stations_outermost_first(campaign):
+    """One display order for the full array, including older issued predictions."""
+    sites = campaign["stations"]
+    if all("closest_ray_height_km" in site for site in sites):
+        return sorted(sites, key=lambda s: s["closest_ray_height_km"], reverse=True)
+    tracks = campaign.get("station_limb_tracks", {})
+    if all(len(tracks.get(site["name"], ())) for site in sites):
+        return sorted(
+            sites, key=lambda s: min(row[2] for row in tracks[s["name"]]), reverse=True
+        )
+    if all("offset" in site for site in sites):
+        return sorted(sites, key=lambda s: s["offset"], reverse=True)
+    return sites
 
 
 def station_colours(campaign):

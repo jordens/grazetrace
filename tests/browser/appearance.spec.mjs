@@ -46,10 +46,12 @@ test("the station sheet links contacts offline and prints in light", async ({
   );
   const groups = page.locator("#contacts tbody");
   await expect(groups).toHaveCount(mapData.stations.length);
-  for (const site of mapData.stations) {
-    const group = groups.filter({
-      has: page.getByRole("rowheader", { name: site.name, exact: true }),
-    });
+  for (const [index, site] of mapData.stations.entries()) {
+    const group = groups.nth(index);
+    await expect(group.getByRole("rowheader")).toContainText(site.name);
+    await expect(
+      page.locator("#coordinates tr").nth(index).locator("td").first(),
+    ).toHaveText(mapData.labels[site.name]);
     const count = 2 * site.dark.length - site.clipped.filter(Boolean).length;
     await expect(group.locator("td").filter({ hasText: /^[DR]$/ })).toHaveCount(
       count,

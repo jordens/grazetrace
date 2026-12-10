@@ -22,6 +22,7 @@ from .figures import (
     report_figure,
     station_colours,
     station_labels,
+    stations_outermost_first,
 )
 from .geometry import location
 from .station_tracks import (
@@ -329,7 +330,7 @@ def draw_timeline(ax, ridge, campaign, time, reference, *, standalone):
     colours = station_colours(campaign)
     codes = station_labels(campaign["stations"])
     recordings = campaign.get("inputs", {}).get("event", {}).get("observations", [])
-    for site in campaign["stations"]:
+    for site in stations_outermost_first(campaign):
         colour = colours[site["name"]]
         i = len(labels)
         name = site["name"] if standalone else codes[site["name"]]
@@ -389,7 +390,7 @@ def draw_timeline(ax, ridge, campaign, time, reference, *, standalone):
     ax.set(
         yticks=range(len(labels)),
         yticklabels=labels,
-        ylim=(-0.6, len(labels) - 0.4),
+        ylim=(len(labels) - 0.4, -0.6),
         xlim=(min(bounds), max(bounds)),
         ylabel="Station",
     )

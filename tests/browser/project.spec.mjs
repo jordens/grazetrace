@@ -269,6 +269,31 @@ test("a saved scouting choice reopens and produces a reusable station project", 
     page.getByRole("button", { name: "Remove station A" }),
   ).toBeDisabled();
   await expect(aperture).toHaveValue("84.4");
+  await page.getByRole("button", { name: "Place array on map" }).click();
+  await page.locator("#replacement-size input").fill("3");
+  const placed = page.waitForResponse(
+    (response) =>
+      response.request().method() === "POST" && response.url() === page.url(),
+  );
+  await page.locator("#map").click({ position: { x: 125, y: 145 } });
+  const replacement = (await (await placed).json()).stations;
+  expect(replacement.map((s) => s.name)).toEqual(["A", "B", "C"]);
+  expect(replacement[0].closest_ray_height_km).toBeGreaterThan(
+    replacement[1].closest_ray_height_km,
+  );
+  expect(replacement[1].closest_ray_height_km).toBeGreaterThan(
+    replacement[2].closest_ray_height_km,
+  );
+  await expect(page.locator("#coordinates tr td:first-child")).toHaveText([
+    "A",
+    "B",
+    "C",
+  ]);
+  await expect(page.locator("#contacts tbody th")).toHaveText([
+    /^A/,
+    /^B/,
+    /^C/,
+  ]);
 });
 
 test("a prepared prediction can update its astronomy and keep its array and campaign pressure", async ({

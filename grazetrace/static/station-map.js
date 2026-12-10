@@ -452,6 +452,9 @@ function drawStationRow(site, named) {
   if (named)
     row.insertCell().textContent =
       labels[site.name] === site.name ? "—" : site.name;
+  row.insertCell().textContent = Number.isFinite(site.offset)
+    ? site.offset.toFixed(0)
+    : "—";
   if (editing) editing.coordinateCells(row, site);
   else {
     for (const value of [site.latitude, site.longitude])

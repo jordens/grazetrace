@@ -13,11 +13,13 @@
         </tr>
       </thead>
       {% for group in groups %}
+        {% set code = labels.get(group.name, group.name) %}
+        {% set label = group.name if code == group.name else code ~ " · " ~ group.name %}
         <tbody>
           {% for row in group.rows %}
             <tr>
               {% if loop.first %}
-                <th scope="rowgroup" rowspan="{{ group.rows | length }}">{{ group.name }}{{ group.warning }}</th>
+                <th scope="rowgroup" rowspan="{{ group.rows | length }}">{{ label }}{{ group.warning }}</th>
               {% endif %}
               <td>{{ row.kind }}</td>
               {% if group.name == active_station %}
@@ -40,7 +42,7 @@
             </tr>
           {% else %}
             <tr>
-              <th scope="rowgroup">{{ group.name }}{{ group.warning }}</th>
+              <th scope="rowgroup">{{ label }}{{ group.warning }}</th>
               <td colspan="{{ headers | length + 2 }}">{{ group.empty }}</td>
             </tr>
           {% endfor %}

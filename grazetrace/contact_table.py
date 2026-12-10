@@ -168,7 +168,9 @@ def table_notes(predicted, terrain_terms, *, extrema, slopes, optical):
     return notes
 
 
-def contact_table(predicted, *, active_station=None, fresnel_length_m=None):
+def contact_table(
+    predicted, *, active_station=None, fresnel_length_m=None, labels=None
+):
     if not predicted:
         return ""
     stations = [StationContacts(site) for site in predicted]
@@ -208,6 +210,7 @@ def contact_table(predicted, *, active_station=None, fresnel_length_m=None):
     return render_page(
         "contacts.html",
         groups=groups,
+        labels=labels or {},
         active_station=active_station,
         headers=headers,
         notes=notes,

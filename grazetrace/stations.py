@@ -3,10 +3,12 @@
 import numpy as np
 from astropy.time import Time
 
+from .campaign import station_code
 from .corridor import ground_point, mean_limit, transect_geometry
 from .geometry import location, pressure_ratio, propagated_star
 from .ground import instrument_height, instrument_offset
 from .shadow import clearance
+from .station_prediction import closest_ray_height
 from .transect import interesting_span
 
 
@@ -26,12 +28,12 @@ def station_grid(profile, count, centre=None, spacing=None, minimum=None):
     return offsets, rule
 
 
-def array_sites(site, axis, offsets, event, ground):
+def array_sites(site, axis, offsets, event, ground, star):
     sites = []
-    for i, offset in enumerate(offsets):
+    pressure = pressure_ratio(event)
+    for offset in offsets:
         point = ground_point(site, axis, offset)
         station = {
-            "name": chr(65 + i) if i < 26 else str(i + 1),
             "latitude": point.lat.deg,
             "longitude": point.lon.deg,
         }
@@ -40,6 +42,17 @@ def array_sites(site, axis, offsets, event, ground):
                 station, ground, event["reference"]["height"], instrument_offset(event)
             )
         )
+    sites.sort(
+        key=lambda s: closest_ray_height(
+            (s["longitude"], s["latitude"], s["height"]),
+            tuple(star),
+            event["epoch"],
+            pressure,
+        ),
+        reverse=True,
+    )
+    for i, station in enumerate(sites):
+        station["name"] = station_code(i)
     return sites
 
 
@@ -60,4 +73,4 @@ def propose_array(event, terrain, ground, settings):
     offsets, _ = station_grid(
         -clearance(terrain, *track) / scale, event.get("station_count", 5)
     )
-    return array_sites(site, axis, offsets, event, ground)
+    return array_sites(site, axis, offsets, event, ground, star)

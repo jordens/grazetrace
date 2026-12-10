@@ -4,7 +4,7 @@ import numpy as np
 from matplotlib.markers import TICKUP
 from matplotlib.transforms import Bbox, ScaledTranslation
 
-from .figures import CUT_WIDTH, SKYLINE_WIDTH, station_colours
+from .figures import CUT_WIDTH, SKYLINE_WIDTH, station_colours, stations_outermost_first
 
 
 def contact_times(site):
@@ -113,7 +113,7 @@ def draw_station_limb(ax, campaign, clock, *, inspect, counts=None):
     reference = count_guide_reference(campaign) if counts is not None else None
 
     colours = station_colours(campaign)
-    for site in campaign["stations"]:
+    for site in stations_outermost_first(campaign):
         t, a, height = np.asarray(campaign["station_limb_tracks"][site["name"]]).T
         x = (
             a

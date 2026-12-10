@@ -4,6 +4,12 @@ import json
 import math
 
 
+def station_code(index):
+    """Alphabetic instrument code for the supported 64-site array."""
+    prefix, letter = divmod(index, 26)
+    return (chr(64 + prefix) if prefix else "") + chr(65 + letter)
+
+
 def event_definition(document):
     """The editable input of an event, station plan or prepared prediction."""
     if isinstance(document, dict) and "inputs" in document:
@@ -88,6 +94,7 @@ def issued_project(campaign):
         project["elevation_sources"] = credits
     result_fields = (
         "offset",
+        "closest_ray_height_km",
         "height_above_ground_m",
         "sightline",
         "window",

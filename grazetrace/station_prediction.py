@@ -12,7 +12,13 @@ from rasterio.errors import RasterioIOError
 
 from .astrometry import contact_modes
 from .corridor import closest_approach
-from .geometry import fresnel_length, location, shadow_track, visible_pointing
+from .geometry import (
+    REFERENCE_KM,
+    fresnel_length,
+    location,
+    shadow_track,
+    visible_pointing,
+)
 from .shadow import (
     clearance,
     contact_radial_rates,
@@ -130,6 +136,16 @@ def station_epoch(coords, star, epoch, pressure_scale=1.0):
     visible_pointing(site, centre, np.asarray(star))
     centre.precision = 6
     return centre.utc.isot
+
+
+def closest_ray_height(coords, star, epoch, pressure_scale):
+    """Signed ray height in km above the lunar sphere at this aperture's closest approach."""
+    instant = Time(station_epoch(coords, star, epoch, pressure_scale=pressure_scale))
+    site = EarthLocation.from_geodetic(*coords[:2], coords[2] * u.m)
+    projected, _, _ = shadow_track(
+        site, instant.reshape(1), np.asarray(star), pressure_scale=pressure_scale
+    )
+    return float(np.linalg.norm(projected[0]) - REFERENCE_KM)
 
 
 @lru_cache(maxsize=128)

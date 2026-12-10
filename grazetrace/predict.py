@@ -43,6 +43,7 @@ from .shadow import (
 from .sightline import sightline
 from .station_prediction import (
     ContactScan,
+    closest_ray_height,
     station_contacts,  # noqa: F401 - existing batch-script import
     station_epoch,
 )
@@ -339,7 +340,7 @@ def predict(
     if sites is None:
         grid = {"count": event.get("station_count", 5), **(grid or {})}
         offsets, placement = station_grid(profile, **grid)
-        sites = array_sites(site, axis, offsets, event, ground)
+        sites = array_sites(site, axis, offsets, event, ground, star)
     else:
         placement = "Station timelines use the selected instrument coordinates and ellipsoidal heights."
     synoptic = (
@@ -360,6 +361,9 @@ def predict(
         )
         record = station_aperture(station, ground, default_source)
         record.update(measurements)
+        record["closest_ray_height_km"] = closest_ray_height(
+            passage.coords, tuple(star), event["epoch"], pressure_scale
+        )
         position = passage.site.itrs.cartesian.xyz.to_value(u.m)
         record["offset"] = float((position - origin_xyz) @ normal)
         stations.append(record)

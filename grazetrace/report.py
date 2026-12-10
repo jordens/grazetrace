@@ -13,7 +13,7 @@ from .campaign import issued_project
 from .comparison import comparison_figure
 from .contact_table import contact_table
 from .corridor import ground_point
-from .figures import station_labels
+from .figures import station_labels, stations_outermost_first
 from .geometry import fresnel_length, location, unit
 from .landmarks import station_landmarks
 from .profile import limb_key, profile_figure
@@ -79,7 +79,7 @@ def station_map_data(
             metadata = road_metadata(road_file)
     return {
         "epoch": campaign["epoch"],
-        "stations": campaign["stations"],
+        "stations": stations_outermost_first(campaign),
         "labels": station_labels(campaign["stations"]),
         "active": campaign.get("active_station"),
         "transect": campaign.get("transect"),
@@ -182,12 +182,12 @@ def prediction_view(campaign, *, editable=False):
     navigation.append(("prediction", prediction_title))
     timeline = inline_svg(plot)
     epoch = datetime.fromisoformat(campaign["epoch"]).astimezone(UTC)
-    predicted = [site for site in campaign["stations"] if "dark" in site]
-    if not editable and active_station_name:
-        predicted.sort(key=lambda s: s["name"] != active_station_name)
+    sites = stations_outermost_first(campaign)
+    predicted = [site for site in sites if "dark" in site]
     light_time = campaign.get("circumstances", {}).get("light_time_s")
     contacts = contact_table(
         predicted,
+        labels=station_labels(campaign["stations"]),
         active_station=active_station_name if "relief" in campaign else None,
         fresnel_length_m=fresnel_length(light_time) if light_time else None,
     )
@@ -248,7 +248,7 @@ def prediction_view(campaign, *, editable=False):
         "navigation": render_page("navigation.html", sections=navigation),
         "note": observing_summary(campaign, predicted, epoch),
         "title": campaign["title"],
-        "stations": campaign["stations"],
+        "stations": sites,
         "labels": station_labels(campaign["stations"]),
         "event": issued_project(campaign) if inputs.get("event") else None,
         "active": campaign.get("active_station"),

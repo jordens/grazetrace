@@ -20,7 +20,7 @@ The first search caches the DE440s ephemeris and a fixed edition of the XZ80Q zo
 
 **If you received a field sheet**, open the HTML named for your station. It works offline. The timeline shows the array on one UTC scale. Select a contact time to highlight the crossing on the limb, timeline and terrain map. [Profile coordinates](docs/graze_geometry.md#angular-coordinates-on-the-station-profile) · [Timing uncertainties](docs/graze_geometry.md#uncertainty-on-the-stellar-cut)
 
-Preview [station E’s field sheet](https://jordens.github.io/grazetrace/) for the Berlin graze on 30 December 2026, calculated on native 60 m lunar terrain. Open the [Berlin station project](events/berlin.project.json) in the planner to explore and edit all seven sites. The [planning examples](events/README.md) include two more grazes to scout.
+Preview [station B’s field sheet](https://jordens.github.io/grazetrace/) for the Berlin graze on 30 December 2026, calculated on native 60 m lunar terrain. Open the [Berlin station project](events/berlin.project.json) in the planner to explore and edit all seven sites. The [planning examples](events/README.md) include two more grazes to scout.
 
 **From a checkout** (Python 3.11 or later), use PowerShell on Windows:
 
@@ -46,6 +46,8 @@ The planner opens in your browser. **Explore stations** calculates the Berlin ex
 2. **Place instruments.** Drag a pin, edit its coordinates, or click a height on the limb plot to move the selected station across track. Along-track guides help find accessible sites. **Add station on map** lets you compare an alternative on the same timeline. **Place array on map** replaces the layout.
 3. **Check the site.** Moving a station keeps its aperture height above the WGS84 ellipsoid. Enter a measured height or click **Look up** to set it to the mapped surface plus the project's instrument offset. The mapped surface can include trees or roofs. Check the stellar sightline at the site. [Station heights](docs/data-acquisition.md#station-coordinates-and-heights-in-external-views)
 4. **Save and distribute.** On desktop, **Save project** writes one editable file. Choose **Open event or project…** to resume from that file on your next launch. **Download** in a station’s row exports that observer’s field sheet for offline use.
+
+New arrays are lettered from the highest stellar ray at closest approach (A) to the lowest. Moving an instrument keeps its name. The tables and timeline follow the current ray-height order.
 
 The desktop file chooser saves work on `event.json` beside it as `event.project.json`. New projects and the example ask where to save. A browser upload opens as a copy. **Save project** shows the destination, and **Saved projects** lets you reopen a recent file after restarting.
 
