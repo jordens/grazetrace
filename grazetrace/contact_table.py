@@ -159,10 +159,10 @@ def table_notes(predicted, terrain_terms, *, extrema, slopes, optical):
             notes.append("“turn” marks a possible change in contact count.")
         if "window" in terrain_terms:
             notes.append("“window” marks a shift beyond the prediction window.")
-    elif any(site.get("dark") for site in predicted):
-        if any("stellar_contact_modes_s" in site for site in predicted):
-            notes.append("Parentheses give stellar 1σ in the last digits.")
-        notes.append("Local lunar height errors are unavailable.")
+    elif any(
+        site.get("dark") and "stellar_contact_modes_s" in site for site in predicted
+    ):
+        notes.append("Parentheses give stellar 1σ in the last digits.")
     warnings = (site.get("terrain_error_warning") for site in predicted)
     notes.extend(dict.fromkeys(warning for warning in warnings if warning))
     return notes

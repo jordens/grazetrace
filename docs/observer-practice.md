@@ -1,6 +1,6 @@
 # Reading published graze predictions
 
-A regional list is a selection of candidates. Riedel’s worldwide bright-graze survey for 2026 generally stops at magnitude 5 outside lunar eclipses. The magnitude 7.4 Berlin event therefore needs another source. Occult can search a year for an individual station; the RASC annual table covers North America. [IOTA-ES regional predictions](https://www.iota-es.de/moon/lunar_grazings.html) · [2026 survey limits](https://astro.kretlow.de/cora/joa/358/) · [Occult search instructions](https://occultations.org/publications/rasc/2026/2026iotapredictions.pdf#page=7)
+Riedel’s worldwide bright-graze survey for 2026 generally stops at magnitude 5 outside lunar eclipses. For fainter targets, search a year around the observing site in Occult or generate a regional Grazetrace calendar with the desired magnitude limit. The RASC annual table covers North America. [IOTA-ES regional predictions](https://www.iota-es.de/moon/lunar_grazings.html) · [2026 survey limits](https://astro.kretlow.de/cora/joa/358/) · [Occult search instructions](https://occultations.org/publications/rasc/2026/2026iotapredictions.pdf#page=7)
 
 ## From a published limit to the field
 

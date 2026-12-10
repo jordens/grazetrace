@@ -241,7 +241,7 @@ def prediction_view(campaign, *, editable=False):
     if profiles := campaign.get("observed_profiles"):
         navigation.append(("comparison", "Observed limb"))
         comparison = inline_svg(comparison_figure(profiles, standalone=False))
-    navigation.append(("inputs", "Model and accuracy"))
+    navigation.append(("inputs", "Prediction details"))
     report_html = render_page(
         "report.html",
         click_to_place=bool(guide and guide["click"]),

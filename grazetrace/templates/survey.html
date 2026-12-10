@@ -44,7 +44,7 @@
   </div>
   <div class="legend"><span><i></i> Dark limb at night</span><span><i class="bright"></i> Bright limb at night</span><span><i class="day"></i> Daylight</span></div>
   <details><summary>Coverage and observing cuts</summary>
-    <p>{{ survey.start.removesuffix('T00:00:00.000') }} to {{ survey.end.removesuffix('T00:00:00.000') }} UTC (end exclusive). XZ80Q through magnitude {{ survey.faintest }}. N and S mark the northern and southern mean-limb limits at WGS84 height zero. Cusp angle is measured along the mean limb from the nearer cusp, positive on the dark side. A negative Sun altitude means the Sun is below the observer’s horizon. Clear an altitude field to remove that cut. Illumination excludes lunar eclipses.</p>
+    <p>{{ survey.start.removesuffix('T00:00:00.000') }} to {{ survey.end.removesuffix('T00:00:00.000') }} UTC (end exclusive). XZ80Q through magnitude {{ survey.faintest }}. N and S mark the northern and southern mean-limb limits at WGS84 height zero. Cusp angle is measured along the mean limb from the nearer cusp, positive on the dark side. Clear the star altitude field to include stars down to the horizon, or the Sun altitude field to include daylight. The illuminated percentage gives the lunar phase. During a lunar eclipse, consult the eclipse circumstances for visibility.</p>
     <p>Open the selected event JSON in Grazetrace to scout the stretch. Street tiles require internet. Earth orientation uses bundled IERS data through {{ survey.eop_end }}. <a href="https://cdsarc.cds.unistra.fr/viz-bin/cat/I/291">XZ80Q catalogue</a> · <a href="https://occultations.org/publications/rasc/2026/nam26grz.htm">IOTA map conventions</a></p>
   </details>
 </main>

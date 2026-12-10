@@ -6,7 +6,7 @@ A published graze candidate identifies a star, a time and a region. The organise
 
 ## One editable project
 
-An event needs a stellar solution, approximate UTC and a terrestrial seed near the intended limit. Star and time alone leave the geographic branch open. Published paths supply the seed; direct entry supplies it explicitly. An exact catalogue ID makes the selected solution reproducible. A name resolver would need to present catalogue and component alternatives, particularly for bright multiple stars.
+An event needs a stellar solution, approximate UTC and a terrestrial seed near the intended limit. Star and time alone leave the geographic branch open. Published paths supply the seed; direct entry supplies it explicitly. The project records the adopted stellar solution. For a multiple star, select the component to be observed.
 
 The project keeps the editable inputs and the last issued contact predictions for the array. Each observer’s field sheet adds the plots and offline map for that station. [File contents, transfer and recovery](data-acquisition.md)
 
@@ -33,17 +33,17 @@ A smooth ground track with local curvature \(\kappa\) separates from its tangent
 
 ## Temporal sampling
 
-Station predictions sample the full time grid. Two positive endpoint clearances can enclose an occultation. Skipping a cell of duration Δt would require a bound V on the absolute clearance speed throughout the cell, including changes of winning ridge. If both endpoints have the same sign and each is farther than VΔt/2 from zero, the cell contains no crossing. Interval extrema impose a separate accuracy requirement.
+Station predictions evaluate clearance on the full time grid. A brief disappearance and reappearance can fall between consecutive samples. The contact table reports interpolated crossing times. The prediction details compare interval counts on two sampling grids when that check is available.
 
 ## Reading a contact across figures
 
 At an 800 px time-axis width, a 0.375 s interval occupies one pixel of a five-minute overview. The contact table resolves both endpoints. A contact has a time, an apparent height and a location on the terrain. The terrain map’s upper time axis follows the zero-depth meridian. A winning crest at another depth can project elsewhere.
 
-The limb’s axes are reception time and projected height. A Sun arrow on these axes has no spatial bearing. On the terrain map the projected solar direction has components along scan and starward, but the bearing alone gives neither solar elevation nor ridge shadowing. Gold belongs to the sampled Earth-facing surface and skyline on the limb plot. Each terrain-map cell is a different surface location and would need its own terrain-to-Sun visibility test.
+Gold on the limb plot marks illuminated samples on the Earth-facing surface and skyline.
 
 ## What terrestrial panoramas contribute
 
-PeakFinder links a viewpoint on the map to a panorama and lets the observer inspect the bearing, elevation angle and distance at a sightline. Its mobile app draws from local terrain. The public panel API distinguishes camera movement from arrival at a viewpoint and updates changed terrain tiles on request. The API describes the results and data lifecycle. Its internal terrain traversal and numerical tolerances are unpublished in that reference. [PeakFinder panel and telescope API](https://fabiz.github.io/PeakFinder-API/) · [Mobile offline workflow](https://www.peakfinder.com/mobile/) · [Terrain sources](https://www.peakfinder.com/about/resources/)
+PeakFinder links a viewpoint on the map to a panorama and lets the observer inspect the bearing, elevation angle and distance at a sightline. Its mobile app draws from local terrain. [Mobile offline workflow](https://www.peakfinder.com/mobile/) · [Terrain sources](https://www.peakfinder.com/about/resources/)
 
 **Geometry.** In an observer's local frame, the terrestrial horizon at a fixed bearing is the maximum of \(\operatorname{atan2}(u,d)\) over terrain on that bearing, with vertical displacement \(u\) and horizontal distance \(d\). For the lunar limb, one station and epoch define a meridian. The maximum is over projected radius \(R(\beta)\cos\beta\). Both calculations can discard a terrain block when its upper bound falls below an attained value. Grazetrace uses native polar DEM block maxima and bilinear patches. Height binning can create a spurious contact pair. [Terrain bounds](graze_geometry.md#bilinear-terrain) · [Berlin raster comparison](graze_geometry.md#projected-crests-behind-the-skyline)
 
@@ -63,8 +63,6 @@ Büttner describes the original Kaguya edition of **LUNLIMB** in enough detail t
 
 The version 5 manual identifies a later LOLA-derived dataset prepared for rapid access at all position angles and librations. The reusable installation and regional annual event files have separate lifecycles. A user can vary either libration, inspect height at an axis angle, and calculate contacts at their site. For the Google Earth graphic the manual describes repeating contact calculations at a chosen spacing down to a chosen level below the mean limb. That level is a projected height, distinct from distance along the stellar ray. [GRAZPREP 5 manual, §§1, 4, 14 and 20](https://occultations.org/publications/rasc/2025/GRAZPREP5p0Manual.pdf) · [IOTA-ES distribution](https://iota-es.de/moon/lunar_grazings.html)
 
-GRAZPREP’s current manual describes the controls and output. It leaves the internal interpolation and contact solver unspecified.
-
 **Consequence for short events.** At lunar radius 1737.4 km the historical angular pitch represents 1.52 km along the limb. A peak between adjacent samples can create a whole extra contact pair. A change of viewing angle also changes which peak wins. In a fixed meridional plane a terrain point at projected radius \(x\) and depth \(z\) contributes \(x\cos\theta+z\sin\theta\) after a rotation. At 100 km depth a 0.05° rotation changes its projection by about 87 m to first order. This measures sensitivity to using the wrong view. Interpolating neighbouring maxima has a different error, largest near changes of winner or unresolved terrain. These numbers characterize the historical grid only. Testing a modern exported profile would require a common body frame, radius, viewing geometry and height units before attributing a discrepancy to its algorithm.
 
 **Terrain preparation.** Astronomy kernels serve many events. Choosing a stretch determines the native terrain window, which can serve any subsequent selection it covers. Each instrument position and reception time determines a viewing plane. Solve its skyline and contacts against the cached terrain. A scalar profile table would also need a bound on missed contact pairs between tabulated views and additional terrain for crest depths and illumination. The field observer receives the resulting map and predictions in one HTML file.
@@ -75,7 +73,7 @@ GRAZPREP’s current manual describes the controls and output. It leaves the int
 |---|---|
 | Recognise the field while setting up | Open Stellarium Web on the stellar azimuth and altitude at the station’s closest-approach UTC, with a 4° field. To hold the view, open Stellarium’s time control and press Pause. Its web link sets the starting instant and the clock runs at real time. [Stellarium Web](https://stellarium-web.org/) |
 | Rehearse with the station's terrain horizon in Stellarium Desktop | Open the station in PeakFinder and use its **Export → Horizon for Stellarium**. Load the landscape in Stellarium Desktop. Nearby trees and structures still need a site inspection. [PeakFinder](https://www.peakfinder.com/) · [Stellarium landscapes](https://stellarium.org/en_US/landscapes.html) |
-| Compare deployment geometry with oblique imagery | Export the current stations, their along-track guides, the reference transect, mean-limb graze limit with optional UTC labels, and estimated multi-contact band outline. The 200 m ground bearing at each pin identifies which foreground to inspect. Its description gives the stellar elevation. A 3-D clearance ray would require the aperture and Google Earth's terrain in a common vertical datum: even over level ground its rise at horizontal range d is d tan(altitude). Applying that rise relative to terrain at the endpoint adds the intervening change of ground elevation. The terrestrial aperture height stays explicitly ellipsoidal in the pin description. [Google Earth altitude modes](https://developers.google.com/kml/documentation/altitudemode) |
+| Compare deployment geometry with oblique imagery | Export the current stations, their along-track guides, the reference transect, mean-limb graze limit with optional UTC labels, and estimated multi-contact band outline. The 200 m ground bearing at each pin identifies which foreground to inspect. Its description gives the stellar elevation. The terrestrial aperture height stays explicitly ellipsoidal in the pin description. [Google Earth altitude modes](https://developers.google.com/kml/documentation/altitudemode) |
 | Identify a faint target or close companion on archival images | The station report links to a 15′ DSS2 colour field in CDS Aladin at the supplied ICRS catalogue position. For high proper motion, compare the catalogue reference epoch with the plate epoch before identifying the counterpart. [CDS finding charts](https://aladin.cds.unistra.fr/AladinLite/v2-doc/tutorials/interactive-finding-chart/) |
 
 ## Scope of the prediction
@@ -83,5 +81,3 @@ GRAZPREP’s current manual describes the controls and output. It leaves the int
 The planner predicts geometric contacts for a point source. A stellar companion can gain or lose an entire contact pair and requires its own ray at the relative position for the event epoch. Predicting camera flux also requires source brightness, passband, exposure and a limb model valid at the Fresnel scale. [Illumination and the recorded signal](graze_geometry.md#illumination-and-the-recorded-signal)
 
 A surveyed station and contact UTC locate a point on the apparent limb independently of the DEM. Inferring terrain from several stations requires their shared clock and astrometric errors. [Combining stations on a limb profile](graze_geometry.md#combining-stations-on-a-limb-profile)
-
-Ray projection and interval extraction extend to other occulting bodies given their ephemeris, time-dependent outline and ground-track uncertainties.

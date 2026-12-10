@@ -106,7 +106,6 @@ def astrometry_notes(campaign, event, circumstances):
         )
         if "ut1_error_ms" in circumstances:
             text += f" Daily UT1 forecast uncertainty {circumstances['ut1_error_ms']:.2g} ms ({circumstances['ut1_site_error_m']:.2g} m east–west at this latitude)."
-        text += " Fixed ground coordinates omit site motion and tides."
         yield ModelNote(
             "Observer", text, (("IERS data", "https://datacenter.iers.org/"),)
         )
@@ -194,7 +193,6 @@ def terrain_notes(campaign, site, circumstances):
         ]
         if heights:
             terrain += f" Native pixel-height RMS at contact crests is {min(heights):.2g}–{max(heights):.2g} m."
-        terrain += " Subpixel peaks and DEM registration can shift contacts."
         if terrain.startswith("Global"):
             terrain_links = (
                 ("PDS grid", "https://pds-geosciences.wustl.edu/missions/lro/lola.htm"),
