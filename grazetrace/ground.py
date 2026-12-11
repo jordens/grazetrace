@@ -18,6 +18,10 @@ GLO90_NOTICE = (
 )
 
 
+class HeightUnavailable(ValueError):
+    """The placed instrument needs an explicit ellipsoidal height."""
+
+
 def elevation_accuracy(source):
     """Vertical displacement (m) and its published meaning for a known source."""
     if source == "Copernicus GLO-90" or (source or "").startswith(
@@ -142,10 +146,19 @@ def instrument_offset(event):
     return offset
 
 
-def instrument_height(site, rasters, fallback, offset):
+def instrument_height(site, rasters, fallback, offset, directory=None):
     if "height" in site:
         return site
-    if sample := site.get("mapped_surface") or ground_sample(site, rasters):
+    sample = site.get("mapped_surface") or ground_sample(site, rasters)
+    if sample is None and directory is not None:
+        try:
+            sample = global_surface(site, directory)
+        except (rasterio.errors.RasterioIOError, ValueError) as error:
+            if not fallback:
+                raise HeightUnavailable(
+                    "Terrain height unavailable at the placed station."
+                ) from error
+    if sample:
         return dict(
             site,
             height=sample["height"] + offset,
@@ -163,14 +176,18 @@ def validate_instrument(site):
         raise ValueError("enter a finite ellipsoidal instrument height")
 
 
-def resolve_stations(event, sites, ground):
+def resolve_stations(event, sites, ground, directory=None):
     """Resolve aperture heights and select the named station or middle array entry."""
     if not 1 <= len(sites) <= 64:
         raise ValueError("select between one and 64 stations")
     named = {}
     for site in sites:
         site = instrument_height(
-            site, ground, event["reference"]["height"], event["instrument_offset_m"]
+            site,
+            ground,
+            event["reference"]["height"],
+            event["instrument_offset_m"],
+            directory,
         )
         validate_instrument(site)
         name = site.get("name")

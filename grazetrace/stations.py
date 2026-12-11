@@ -28,7 +28,7 @@ def station_grid(profile, count, centre=None, spacing=None, minimum=None):
     return offsets, rule
 
 
-def array_sites(site, axis, offsets, event, ground, star):
+def array_sites(site, axis, offsets, event, ground, star, directory=None):
     sites = []
     pressure = pressure_ratio(event)
     for offset in offsets:
@@ -39,7 +39,11 @@ def array_sites(site, axis, offsets, event, ground, star):
         }
         sites.append(
             instrument_height(
-                station, ground, event["reference"]["height"], instrument_offset(event)
+                station,
+                ground,
+                event["reference"]["height"],
+                instrument_offset(event),
+                directory,
             )
         )
     sites.sort(
@@ -56,7 +60,7 @@ def array_sites(site, axis, offsets, event, ground, star):
     return sites
 
 
-def propose_array(event, terrain, ground, settings):
+def propose_array(event, terrain, ground, settings, directory=None):
     """Space the initial pins across the reference transect's multi-contact band."""
     epoch = Time(event["epoch"])
     star = propagated_star(event["star"], epoch)
@@ -73,4 +77,4 @@ def propose_array(event, terrain, ground, settings):
     offsets, _ = station_grid(
         -clearance(terrain, *track) / scale, event.get("station_count", 5)
     )
-    return array_sites(site, axis, offsets, event, ground, star)
+    return array_sites(site, axis, offsets, event, ground, star, directory)

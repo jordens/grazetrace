@@ -178,10 +178,14 @@ class PlanningSession:
             surfaces = self._survey(event, "surface")
             sites = event.get("stations")
             if sites is None and not mean_limb:
-                sites = propose_array(event, terrain, ground, settings)
+                sites = propose_array(
+                    event, terrain, ground, settings, self.data_directory
+                )
             active = None
             if sites is not None:
-                sites, active = resolve_stations(event, sites, ground)
+                sites, active = resolve_stations(
+                    event, sites, ground, self.data_directory
+                )
             if estimate_height:
                 active = estimate_station_height(
                     active, ground, self.data_directory, event["instrument_offset_m"]

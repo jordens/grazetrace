@@ -25,7 +25,7 @@ from flask import (
 from .campaign import editable_project, load_campaign
 from .catalogue import dr4_counterparts, gaia_star
 from .fetch import KERNELS, AstronomyChanged, DownloadError
-from .ground import instrument_offset
+from .ground import HeightUnavailable, instrument_offset
 from .identity import generator
 from .occult import annual_paths, read_path
 from .preparation import STRETCH_SECONDS
@@ -144,6 +144,7 @@ def create_app(session, sources, desktop, dialogs, root):
     app.register_blueprint(routes)
     app.before_request(check_local_request)
     app.register_error_handler(400, request_error)
+    app.register_error_handler(422, request_error)
     app.register_error_handler(502, request_error)
     app.register_error_handler(AstronomyChanged, astronomy_changed)
     app.register_error_handler(DownloadError, download_failed)
@@ -190,6 +191,8 @@ def project_input(errors=PROJECT_ERRORS):
         raise
     except URLError as error:
         abort(502, description=str(error))
+    except HeightUnavailable as error:
+        abort(422, description=str(error))
     except errors as error:
         abort(400, description=str(error))
 
