@@ -34,7 +34,4 @@
     {{ contacts | safe }}
   </main>
 {% endblock %}
-{% block calculation_credit %}
-  {% if source.get("generator") %} · Issued by {{ source.generator }}{% endif %}
-{% endblock %}
 {% block scripts %}{{ script("static/issued.js", standalone) }}{% endblock %}

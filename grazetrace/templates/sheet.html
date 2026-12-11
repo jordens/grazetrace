@@ -1,8 +1,5 @@
 {% extends "base.html" %}
 {% block title %}{{ title }}{% endblock %}
-{% block calculation_credit %}
-  {%- if prediction_build and prediction_build != build_label() %} · Prediction calculated by {{ prediction_build }}{% endif %}
-{% endblock %}
 {% block styles %}
   {{ stylesheet("vendor/leaflet/leaflet.css", standalone) }}
   {{ stylesheet("static/sheet.css", standalone) }}
