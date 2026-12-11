@@ -301,6 +301,14 @@ class StationWindows(unittest.TestCase):
                 "longitude": 13.17559,
                 "latitude": 52.33283,
                 "height": 76.2,
+                "height_source": "Copernicus GLO-90",
+                "mapped_surface": {
+                    "dataset": "GLO-90",
+                    "source": "Copernicus GLO-90",
+                    "height": 75.2,
+                    "kind": "surface",
+                },
+                "height_test_m": 10,  # Obsolete manual override in a saved station.
             },
             {"name": "West", "longitude": 10, "latitude": 53.72036, "height": 0},
         ]
@@ -345,6 +353,11 @@ class StationWindows(unittest.TestCase):
             compact["prediction"]["stations"], original["prediction"]["stations"]
         )
         east, west = views[0]["stations"]
+        shifts = compact["prediction"]["stations"]["East"]["site_sensitivity"]["height"]
+        self.assertEqual(shifts["metres"], 4)
+        self.assertEqual(len(shifts["shift_s"]), len(east["dark"]))
+        self.assertNotIn("site_sensitivity", west)
+        self.assertNotIn("height_test_m", compact["stations"][0])
         for view in views:
             project = issued_project(dict(view, inputs={"event": event}))
             self.assertNotIn("prediction", editable_project(project))

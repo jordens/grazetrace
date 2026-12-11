@@ -226,9 +226,6 @@ test("a saved scouting choice reopens and produces a reusable station project", 
   await expect(longitude).toHaveValue(initialLongitude);
   await longitude.fill(editedLongitude);
   await aperture.fill("84.4");
-  await form.getByText("Test site uncertainty").click();
-  const heightTest = form.getByLabel(/Height displacement/);
-  await heightTest.fill("0.3");
   await page.route(
     new URL(page.url()).pathname,
     (route) => route.fulfill({ status: 502, body: "Terrain unavailable" }),
@@ -247,10 +244,9 @@ test("a saved scouting choice reopens and produces a reusable station project", 
   await saveAndOpen();
   await expect(longitude).toHaveValue(editedLongitude, { timeout: 45_000 });
   await expect(aperture).toHaveValue("84.4");
-  await expect(heightTest).toHaveValue("0.3");
   await expect(
     page.getByRole("columnheader", { name: "Height shift (s)" }),
-  ).toBeVisible();
+  ).toHaveCount(0);
   const pin = page.locator("#map .station-pin").first();
   await pin.scrollIntoViewIfNeeded();
   const bounds = await pin.boundingBox();

@@ -64,9 +64,6 @@ def height_rasters(directory, kind):
 def station_aperture(site, rasters, default_source):
     """Instrument position and its height above mapped ground, where available."""
     record = {key: site[key] for key in ("name", "latitude", "longitude", "height")}
-    for key in ("height_test_m", "position_test_m"):
-        if key in site:
-            record[key] = site[key]
     source = site.get("height_source", default_source)
     sample = site.get("mapped_surface") or ground_sample(site, rasters)
     if sample:
@@ -164,15 +161,6 @@ def validate_instrument(site):
             raise ValueError(f"{key} outside geographic range")
     if not isfinite(site["height"]):
         raise ValueError("enter a finite ellipsoidal instrument height")
-    for key in ("height_test_m", "position_test_m"):
-        if key in site and (
-            type(site[key]) not in (int, float)
-            or not isfinite(site[key])
-            or site[key] <= 0
-        ):
-            raise ValueError(
-                "Station test displacements must be positive finite metres."
-            )
 
 
 def resolve_stations(event, sites, ground):
