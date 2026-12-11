@@ -7,6 +7,15 @@ function highlightIssuedStation() {
     else row.removeAttribute("aria-current");
   }
 }
+document.getElementById("coordinates").addEventListener("click", (event) => {
+  const row = event.target.closest("tr");
+  if (
+    row &&
+    !event.target.closest("input, label") &&
+    window.getSelection().isCollapsed
+  )
+    row.querySelector("input").click();
+});
 array.addEventListener("change", highlightIssuedStation);
 highlightIssuedStation();
 document.querySelector("#download-issued").onclick = () => {

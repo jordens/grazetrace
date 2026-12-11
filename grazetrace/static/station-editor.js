@@ -2,6 +2,7 @@
 
 import {
   initial,
+  allowStationDrag,
   startStationView,
   showPrediction,
   download,
@@ -12,9 +13,6 @@ import {
 const editor = document.querySelector("#sites-table");
 const editStatus = document.querySelector("#edit-status");
 const addStation = document.querySelector("#add-station");
-const removeStation = document.querySelector("#remove-station");
-const place = document.querySelector("#place-array");
-const size = document.querySelector("#replacement-size");
 const report = document.querySelector("#report");
 const navigation = document.querySelector("#sections");
 const title = document.querySelector("header h1");
@@ -55,7 +53,7 @@ trackProject(() => {
     ]),
   ];
 });
-let placement;
+let placing = false;
 let pendingMove = false;
 const terrainObserver = new IntersectionObserver((entries) => {
   for (const entry of entries)
@@ -102,34 +100,21 @@ async function loadTerrain(button) {
 function warnAboutDraft(event) {
   event.preventDefault();
 }
-function chooseMode(button) {
-  if (placement) placement.textContent = placement.dataset.idleLabel;
-  placement = button;
-  size.hidden = button !== place;
-  const hint = document.querySelector("#placement-hint");
-  hint.textContent = "";
-  if (!button) return;
-  button.dataset.idleLabel = button.textContent;
-  if (button === place) {
-    const count = plan().stations.length;
-    hint.textContent = `Click the new array centre to replace ${count === 1 ? "the existing station" : `all ${count} stations`}.`;
-    button.textContent = "Cancel array replacement";
-  } else {
-    hint.textContent = "Click the map at the new station position.";
-    button.textContent = "Cancel station placement";
-  }
+function setPlacement(enabled) {
+  placing = enabled;
+  addStation.setAttribute("aria-pressed", String(enabled));
+  document.getElementById("map").classList.toggle("placing", enabled);
+  document.getElementById("placement-hint").textContent = enabled
+    ? "Click map to place station."
+    : "";
 }
-async function submitPlan(
-  next,
-  { selection = false, fitArray = false, query = "" } = {},
-) {
+async function submitPlan(next, { selection = false, query = "" } = {}) {
   if (form.inert) return;
   editStatus.textContent = "";
-  document.querySelector("#placement-hint").textContent = "";
   const name = next.active_station;
   if (selection && views.has(name)) {
-    if (placement) chooseMode(null);
-    displayView(views.get(name), false);
+    if (placing) setPlacement(false);
+    displayView(views.get(name));
     return;
   }
   setBusy(name ? `Calculating station ${name}…` : "Calculating array…");
@@ -167,7 +152,7 @@ async function submitPlan(
     if (!selection) views.clear();
     pendingMove = false;
     window.removeEventListener("beforeunload", warnAboutDraft);
-    displayView(result, fitArray);
+    displayView(result);
     if (!selection) projectChanged();
     editStatus.textContent = "";
     return result;
@@ -181,7 +166,7 @@ async function submitPlan(
     setBusy();
   }
 }
-function displayView(result, fitArray) {
+function displayView(result) {
   currentView = result;
   views.delete(result.active);
   views.set(result.active, result);
@@ -191,20 +176,17 @@ function displayView(result, fitArray) {
   note.textContent = result.note;
   navigation.innerHTML = result.navigation;
   report.innerHTML = result.figure;
-  showPrediction(result, fitArray);
+  showPrediction(result);
   observeTerrain();
 }
 function setBusy(message = "") {
-  if (message && placement) chooseMode(null);
-  document.getElementById("map").inert = pendingMove;
+  if (message && placing) setPlacement(false);
+  allowStationDrag(!message && !pendingMove);
+  addStation.disabled =
+    Boolean(message) || pendingMove || currentView.stations.length >= 64;
   document.querySelector(".progress").textContent = message;
   form.inert = Boolean(message);
-  for (const id of [
-    "sites-table",
-    "plan-exports",
-    "project-actions",
-    "track-tools",
-  ])
+  for (const id of ["sites-table", "plan-exports", "project-actions"])
     document.getElementById(id).inert = Boolean(message) || pendingMove;
   for (const button of form.querySelectorAll(
     "button[type=submit],button[type=reset]",
@@ -232,61 +214,36 @@ async function downloadFieldSheet(site) {
   }
 }
 
-function bindPlacementControls() {
-  document.addEventListener("submit", (event) => {
-    if (event.target.matches("#rescout, #update-star"))
-      event.target.elements.plan.value = JSON.stringify(plan());
-  });
-  const count = size.querySelector("input");
-  place.onclick = () => {
-    count.value = plan().stations.length;
-    chooseMode(placement === place ? null : place);
-  };
-  addStation.onclick = () =>
-    chooseMode(placement === addStation ? null : addStation);
-  removeStation.onclick = removeActiveStation;
-}
+document.addEventListener("submit", (event) => {
+  if (event.target.matches("#rescout, #update-star"))
+    event.target.elements.plan.value = JSON.stringify(plan());
+});
+addStation.onclick = () => setPlacement(!placing);
+document.addEventListener("keydown", (event) => {
+  if (placing && event.key === "Escape") setPlacement(false);
+});
 
 function placeOnMap({ lat, lng }) {
-  const count = size.querySelector("input");
-  if (
-    (placement !== place && placement !== addStation) ||
-    editor.inert ||
-    (placement === place && !count.reportValidity())
-  )
-    return;
+  if (!placing || editor.inert) return;
+  setPlacement(false);
   const next = plan();
-  const adding = placement === addStation;
-  if (adding) {
-    const names = new Set(next.stations.map((site) => site.name));
-    let name;
-    for (let i = 0; i < 64; i++) {
-      const prefix = Math.floor(i / 26);
-      name =
-        (prefix ? String.fromCharCode(64 + prefix) : "") +
-        String.fromCharCode(65 + (i % 26));
-      if (!names.has(name)) break;
-    }
-    next.stations.push({ name, latitude: lat, longitude: lng });
-    next.active_station = name;
-    next.station_count = next.stations.length;
-  } else {
-    next.station_count = count.valueAsNumber;
-    delete next.stations;
-    delete next.active_station;
-    delete next.timeline_epoch;
-    next.array_reference = {
-      latitude: lat,
-      longitude: lng,
-      height: next.reference.height,
-    };
+  const names = new Set(next.stations.map((site) => site.name));
+  let name;
+  for (let i = 0; i < 64; i++) {
+    const prefix = Math.floor(i / 26);
+    name =
+      (prefix ? String.fromCharCode(64 + prefix) : "") +
+      String.fromCharCode(65 + (i % 26));
+    if (!names.has(name)) break;
   }
-  submitPlan(next, { fitArray: !adding });
+  next.stations.push({ name, latitude: lat, longitude: lng });
+  next.active_station = name;
+  next.station_count = next.stations.length;
+  submitPlan(next);
 }
 
-function removeActiveStation() {
+function removeStation(active) {
   const next = plan();
-  const active = next.active_station;
   if (!window.confirm("Remove station " + active + " from this project?"))
     return;
   const index = next.stations.findIndex((site) => site.name === active);
@@ -374,7 +331,7 @@ function draftChanged() {
   );
   if (pendingMove) window.addEventListener("beforeunload", warnAboutDraft);
   else window.removeEventListener("beforeunload", warnAboutDraft);
-  if (pendingMove && placement) chooseMode(null);
+  if (pendingMove && placing) setPlacement(false);
   if (fields.every((input) => input.validity.valid)) {
     const { latitude, longitude, height } = form.elements;
     showStationPosition(
@@ -393,7 +350,7 @@ function draftChanged() {
 }
 form.oninput = draftChanged;
 form.onreset = () => {
-  showPrediction(currentView, false);
+  showPrediction(currentView);
   draftChanged();
 };
 form.onsubmit = (event) => {
@@ -414,7 +371,6 @@ lookup.onclick = () =>
   );
 fieldSheet.onclick = () => downloadFieldSheet(selectedSite);
 
-bindPlacementControls();
 observeTerrain();
 startStationView({
   select: (site) =>
@@ -425,9 +381,6 @@ startStationView({
   move: (site, point) => moveStation(site, point.lat, point.lng),
   placeOnMap,
   displayStation,
-  updateButtons(count, active) {
-    addStation.disabled = count >= 64;
-    removeStation.disabled = count <= 1;
-    removeStation.textContent = "Remove station " + (active ?? "");
-  },
+  remove: removeStation,
 });
+setBusy();

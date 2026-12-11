@@ -13,17 +13,10 @@
   <div id="offline-key" hidden aria-label="Offline map legend"></div>
   <p id="scan-key" hidden></p>
   <p id="track-key" hidden></p>
-  <div id="track-tools" class="controls" hidden>
-    <button type="button" id="track-view"></button>
-    <button type="button" id="array-view">Zoom to stations</button>
+  <div id="station-map-tools" class="screen-only" hidden>
+    <button type="button" id="array-view">Fit stations</button>
     {% if editable %}
-      <button type="button" id="add-station">Add station on map</button>
-      <button type="button" id="place-array">Replace array on map…</button>
-      <label id="replacement-size" hidden>
-        New station count
-        <input type="number" min="1" max="64" required>
-      </label>
-      <button type="button" id="remove-station"></button>
+      <button type="button" id="add-station" aria-pressed="false">Add station</button>
       <output id="placement-hint" aria-live="polite"></output>
     {% endif %}
   </div>
@@ -62,6 +55,7 @@
           <th>Longitude (°)</th>
           <th>Terrain height (m)</th>
           <th>Aperture height (m)</th>
+          {% if editable %}<th class="screen-only" aria-label="Station actions"></th>{% endif %}
         </tr>
       </thead>
       <tbody id="coordinates">

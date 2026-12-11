@@ -13,7 +13,19 @@ function localPoint(lat, lon) {
 function stationPoint(site) {
   return localPoint(site.latitude, site.longitude);
 }
-map.fitBounds(stations.map(stationPoint), { padding: [35, 25], maxZoom: 17 });
+function fitStations() {
+  map.fitBounds(stations.map(stationPoint), { padding: [35, 25], maxZoom: 17 });
+}
+fitStations();
+const tools = L.control({ position: "topleft" });
+tools.onAdd = () => {
+  const panel = document.getElementById("station-map-tools");
+  L.DomEvent.disableClickPropagation(panel);
+  panel.hidden = false;
+  panel.querySelector("#array-view").onclick = fitStations;
+  return panel;
+};
+tools.addTo(map);
 L.control.scale({ imperial: false }).addTo(map);
 addStationLayers(map, initial);
 
@@ -215,8 +227,6 @@ function drawTimes() {
 function drawCorridor(value) {
   corridor = value?.nodes.length ? value : null;
   corridorLayer.clearLayers();
-  document.querySelector("#track-tools").hidden = false;
-  document.querySelector("#track-view").hidden = !corridor;
   document.querySelector("#track-key").hidden = !corridor;
   document.querySelector("#corridor-status").textContent = value?.reason
     ? "Regional graze limit unavailable. " + value.reason
@@ -248,8 +258,6 @@ function drawCorridor(value) {
       nodes.map((n) => n.centre),
       { color: "#305f78", weight: 1.6, dashArray: "6 5", interactive: false },
     ).addTo(corridorLayer);
-    document.querySelector("#track-view").textContent =
-      "Zoom to graze limit · " + Math.round(value.length_km) + " km";
     document.querySelector("#track-key").textContent =
       "The dashed graze limit joins sites where the star just grazes the smooth reference Moon. " +
       "The outline estimates the band with at least " +
@@ -259,13 +267,6 @@ function drawCorridor(value) {
   drawTimes();
 }
 map.on("moveend", drawTimes);
-document.querySelector("#track-view").onclick = () =>
-  map.fitBounds(
-    corridor.nodes.flatMap((n) => [n.low, n.centre, n.high]),
-    { padding: [35, 30] },
-  );
-document.querySelector("#array-view").onclick = () =>
-  map.fitBounds(stations.map(stationPoint), { padding: [35, 25], maxZoom: 17 });
 drawCorridor(initial.corridor);
 
 function download(blob, suffix, site) {
@@ -471,6 +472,18 @@ function drawStationRow(site, named) {
         ?.focus({ preventScroll: true });
     };
     nameCell.append(link);
+    row.onclick = (event) => {
+      if (
+        event.target.closest("a, button") ||
+        !window.getSelection().isCollapsed ||
+        event.ctrlKey ||
+        event.metaKey ||
+        event.shiftKey ||
+        event.altKey
+      )
+        return;
+      link.click();
+    };
   }
 
   if (named)
@@ -478,6 +491,18 @@ function drawStationRow(site, named) {
       labels[site.name] === site.name ? "—" : site.name;
   for (const name of ["offset", "latitude", "longitude", "surface", "height"])
     row.insertCell().dataset.coordinate = name;
+  if (editing) {
+    const cell = row.insertCell();
+    cell.className = "screen-only";
+    if (site.name === active && stations.length > 1) {
+      const remove = document.createElement("button");
+      remove.type = "button";
+      remove.textContent = "Remove";
+      remove.setAttribute("aria-label", "Remove station " + site.name);
+      remove.onclick = () => editing.remove(site.name);
+      cell.append(remove);
+    }
+  }
   updateApertureRow(row, site);
 }
 
@@ -526,7 +551,7 @@ function drawStations() {
     pin.remove();
     stationPins.delete(name);
   }
-  editing?.updateButtons(stations.length, active);
+
   showRoadCoverage();
   const selected =
     stations.find((s) => s.name === active) ||
@@ -563,16 +588,18 @@ function apertureLabel(site) {
   );
 }
 
-function showPrediction(result, fitArray) {
+function allowStationDrag(allowed) {
+  for (const pin of stationPins.values()) {
+    if (allowed) pin.dragging.enable();
+    else pin.dragging.disable();
+  }
+}
+
+function showPrediction(result) {
   ({ stations, labels, active, event: eventPlan, transect, guide } = result);
   drawStations();
   drawPlacementAxis();
   drawCorridor(result.corridor);
-  if (fitArray)
-    map.fitBounds(stations.map(stationPoint), {
-      padding: [35, 25],
-      maxZoom: 17,
-    });
 }
 
 function focusSite() {
@@ -607,4 +634,5 @@ export {
   download,
   highlightStation,
   showStationPosition,
+  allowStationDrag,
 };

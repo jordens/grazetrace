@@ -157,8 +157,7 @@ tbody {
 }
 figcaption,
 caption,
-#sites > p,
-#track-tools {
+#sites > p {
   font-size: 0.92rem;
 }
 figcaption,
@@ -221,9 +220,39 @@ footer p {
   width: 12ch;
   text-align: right;
 }
-#track-tools,
 #plan-exports {
   margin: 0.6rem 0;
+}
+#station-map-tools {
+  display: grid;
+  justify-items: start;
+  gap: 0.4rem;
+  pointer-events: none;
+}
+#station-map-tools button {
+  pointer-events: auto;
+}
+#station-map-tools button,
+#placement-hint {
+  background: white;
+  color: #242d29;
+  border-radius: 4px;
+  padding: 0.3rem 0.5rem;
+}
+#station-map-tools button[aria-pressed="true"] {
+  background: #244e46;
+  color: white;
+}
+#map.placing {
+  cursor: crosshair;
+}
+#coordinates tr:has(a, input[type="radio"]) {
+  cursor: pointer;
+}
+#coordinates button {
+  font: inherit;
+  line-height: 1;
+  padding: 0 0.4em;
 }
 #map .track-time {
   border: 0;
@@ -262,7 +291,6 @@ footer p {
     height: 220px;
   }
   #sites-table button,
-  #track-tools button,
   header a,
   header nav,
   .leaflet-control-zoom,

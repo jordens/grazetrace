@@ -226,7 +226,9 @@ test("a saved scouting choice reopens and produces a reusable station project", 
   await expect(longitude).toHaveValue(initialLongitude);
   await longitude.fill(editedLongitude);
   await aperture.fill("84.4");
-  await expect(stations.first().locator("td").last()).toContainText("84.4");
+  await expect(
+    stations.first().locator('[data-coordinate="height"]'),
+  ).toContainText("84.4");
   await page.route(
     new URL(page.url()).pathname,
     (route) => route.fulfill({ status: 502, body: "Terrain unavailable" }),
@@ -289,12 +291,33 @@ test("a saved scouting choice reopens and produces a reusable station project", 
     ),
   ).toEqual(savedCoordinates);
 
-  await page.getByRole("button", { name: "Add station on map" }).click();
+  const addStation = page.getByRole("button", {
+    name: "Add station",
+    exact: true,
+  });
+  const firstPin = page.locator(".station-pin").first();
+  const start = await firstPin.evaluate((pin) => pin.getBoundingClientRect().x);
+  const map = page.locator("#map");
+  await map.focus();
+  await page.keyboard.press("ArrowRight");
+  await expect
+    .poll(() => firstPin.evaluate((pin) => pin.getBoundingClientRect().x))
+    .toBeLessThan(start - 20);
+  await page.getByRole("button", { name: "Fit stations" }).click();
+  await expect
+    .poll(() => firstPin.evaluate((pin) => pin.getBoundingClientRect().x))
+    .toBeCloseTo(start, 0);
+  await addStation.click();
+  await page.keyboard.press("Escape");
+  await expect(addStation).toHaveAttribute("aria-pressed", "false");
+  await addStation.click();
+  await page.getByRole("button", { name: "Fit stations" }).click();
+  await expect(addStation).toHaveAttribute("aria-pressed", "true");
   const added = page.waitForResponse(
     (response) =>
       response.request().method() === "POST" && response.url() === page.url(),
   );
-  await page.locator("#map").click({ position: { x: 125, y: 145 } });
+  await map.click({ position: { x: 125, y: 145 } });
   const { stations: array } = await (await added).json();
   expect(array.find((site) => site.name === "A").height_source).toBe("manual");
   expect(array.find((site) => site.name === "B").height_source).not.toBe(
@@ -352,43 +375,18 @@ test("a saved scouting choice reopens and produces a reusable station project", 
   await expect(selectedContacts).toHaveAttribute("data-station", "B");
   await expect(selectedPosition).toHaveAttribute("data-station", "B");
   await expect(
-    page.locator('#coordinates [data-station="A"] td').last(),
+    page.locator('#coordinates [data-station="A"] [data-coordinate="height"]'),
   ).toContainText("84.4");
   page.once("dialog", (dialog) => dialog.accept());
   await page.getByRole("button", { name: "Remove station B" }).click();
   await expect(stations).toHaveCount(1, { timeout: 45_000 });
   await expect(
     page.getByRole("button", { name: "Remove station A" }),
-  ).toBeDisabled();
+  ).toHaveCount(0);
   await expect(aperture).toHaveValue("84.4");
-  await page.getByRole("button", { name: "Replace array on map…" }).click();
-  await expect(page.locator("#placement-hint")).toContainText(
-    "replace the existing station",
-  );
-  await page.locator("#replacement-size input").fill("3");
-  const placed = page.waitForResponse(
-    (response) =>
-      response.request().method() === "POST" && response.url() === page.url(),
-  );
-  await page.locator("#map").click({ position: { x: 125, y: 145 } });
-  const replacement = (await (await placed).json()).stations;
-  expect(replacement.map((s) => s.name)).toEqual(["A", "B", "C"]);
-  expect(replacement[0].closest_ray_height_km).toBeGreaterThan(
-    replacement[1].closest_ray_height_km,
-  );
-  expect(replacement[1].closest_ray_height_km).toBeGreaterThan(
-    replacement[2].closest_ray_height_km,
-  );
-  await expect(page.locator("#coordinates tr td:first-child")).toHaveText([
-    "A",
-    "B",
-    "C",
-  ]);
-  await expect(page.locator("#contacts tbody th")).toHaveText([
-    /^A/,
-    /^B/,
-    /^C/,
-  ]);
+  await expect(
+    page.getByRole("button", { name: "Scout a new array" }),
+  ).toBeVisible();
 });
 
 test("station revisits reuse the report until the array changes", async ({
@@ -425,18 +423,38 @@ test("station revisits reuse the report until the array changes", async ({
     buffer: Buffer.from(JSON.stringify(project)),
   });
   const select = async (name) => {
-    await page.locator(`#coordinates [data-station="${name}"] a`).click();
-    await expect(page.locator("#remove-station")).toHaveText(
-      "Remove station " + name,
-      { timeout: 45_000 },
-    );
+    const row = page.locator(`#coordinates [data-station="${name}"]`);
+    if (name === "A") await row.getByRole("link").press("Enter");
+    else await row.locator('[data-coordinate="latitude"]').click();
+    await expect(
+      row.getByRole("button", { name: "Remove station " + name }),
+    ).toBeVisible({ timeout: 45_000 });
     await expect(
       page.locator('#contacts tbody[aria-current="true"]'),
     ).toHaveAttribute("data-station", name);
   };
-  await expect(page.locator("#remove-station")).toHaveText("Remove station A", {
+  await expect(
+    page.getByRole("button", { name: "Remove station A" }),
+  ).toBeVisible({
     timeout: 45_000,
   });
+  await page.setViewportSize({ width: 390, height: 844 });
+  const longitude = page.locator(
+    '#coordinates [data-station="B"] [data-coordinate="longitude"]',
+  );
+  await longitude.scrollIntoViewIfNeeded();
+  const cell = await longitude.boundingBox();
+  await page.mouse.move(cell.x + 2, cell.y + cell.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(cell.x + cell.width - 3, cell.y + cell.height / 2, {
+    steps: 5,
+  });
+  await page.mouse.up();
+  expect(await page.evaluate(() => getSelection().toString())).toContain(".");
+  await expect(page.locator("#coordinates tr[aria-current]")).toHaveAttribute(
+    "data-station",
+    "A",
+  );
   let posts = 0;
   let terrainRequests = 0;
   const endpoint = new URL("/plan", page.url()).href;
@@ -474,7 +492,7 @@ test("station revisits reuse the report until the array changes", async ({
   await select("A");
   expect(posts).toBe(3);
   await expect(
-    page.locator('#coordinates [data-station="B"] td').last(),
+    page.locator('#coordinates [data-station="B"] [data-coordinate="height"]'),
   ).toHaveText("100.0 (manual)");
   await expect(page.getByText(/· Unsaved changes$/)).toBeVisible();
   await select("B");
@@ -504,7 +522,8 @@ test("an issued station selection preserves the archived download", async ({
       buffer: bytes,
     });
   const last = page.locator("#coordinates input").last();
-  await last.check();
+  await page.locator("#coordinates tr").last().locator("td").nth(1).click();
+  await expect(last).toBeChecked();
   await expect(
     page.locator('#contacts tbody[aria-current="true"]'),
   ).toHaveAttribute("data-station", await last.inputValue());
