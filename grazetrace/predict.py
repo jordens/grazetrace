@@ -20,6 +20,7 @@ from .corridor import (
 from .crests import projected_crests
 from .fetch import digest
 from .geometry import (
+    PROFILE_REFERENCE_DISTANCE_KM,
     RAY_MODEL,
     REFERENCE_KM,
     ground_transect,
@@ -449,6 +450,7 @@ def array_profile(
         cut["height_arcsec_per_km"] = 3600 * np.degrees(
             1 / np.interp(0, seconds, plane_km)
         )
+        cut["profile_reference_distance_km"] = PROFILE_REFERENCE_DISTANCE_KM
         circumstances["skyline_sun_range_deg"], cut["skyline_sunlight"] = (
             skyline_illumination(
                 terrain, projected, ray, lunar_epochs, relief[::stride], depth[::stride]
