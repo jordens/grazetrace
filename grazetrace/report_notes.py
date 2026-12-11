@@ -9,6 +9,7 @@ from urllib.parse import parse_qs, urlsplit
 from astropy import units as u
 from astropy.coordinates import Angle
 
+from .campaign import contact_indices
 from .geometry import RAY_MODEL, REFERENCE_KM, fresnel_length
 from .ground import GLO90_NOTICE, elevation_accuracy
 from .station_tracks import contact_edge_difference_m
@@ -71,8 +72,28 @@ def model_sources(campaign, predicted):
         *astrometry_notes(campaign, event, circumstances),
         *light_path_notes(campaign, event, circumstances),
         *terrain_notes(campaign, site, circumstances),
+        *aperture_notes(predicted),
         *event_references(event),
     ]
+
+
+def aperture_notes(stations):
+    warnings = {
+        s["terrain_error_warning"] for s in stations if s.get("terrain_error_warning")
+    }
+    for warning in sorted(warnings):
+        yield ModelNote("Lunar height errors", warning)
+    for site in stations:
+        for key, trial in site.get("site_sensitivity", {}).items():
+            description = f"{key.capitalize()} displacement ±{trial['metres']:g} m."
+            if trial.get("unavailable"):
+                description += " Terrain coverage unavailable."
+            else:
+                counts = sorted(set(trial["counts"]))
+                if counts != [len(contact_indices(site))]:
+                    totals = " or ".join(map(str, counts))
+                    description += f" Displaced runs yielded {totals} contacts."
+            yield ModelNote(f"Station {site['name']}", description)
 
 
 def astrometry_notes(campaign, event, circumstances):
@@ -233,7 +254,18 @@ def terrain_notes(campaign, site, circumstances):
         if "prominence_m" in field:
             terrain += f" with minimum prominence {field['prominence_m']:.0f} m"
         terrain += "."
+        if field.get("partial"):
+            terrain += " The DEM crop covers only part of the crest search."
     yield ModelNote("Terrain", terrain, terrain_links)
+    if site and campaign.get("station_limb_tracks"):
+        difference = contact_edge_difference_m(campaign)
+        if difference is not None:
+            yield ModelNote(
+                "Shared skyline",
+                f"At the other stations’ predicted contacts, the largest absolute height "
+                f"difference between the stellar ray and station {site['name']}’s skyline "
+                f"at the same lunar axis angle is {difference:.2g} m.",
+            )
     timing = []
     if dt := campaign.get("station_step_seconds"):
         timing.append(f"Linear crossings on a {dt:g} s grid.")
@@ -303,14 +335,6 @@ def profile_caption(campaign):
         )
         if campaign.get("station_limb_tracks"):
             notes.append("Contact ticks align by lunar axis angle.")
-    if campaign.get("station_limb_tracks"):
-        notes.append(
-            "Lunar rotation between passages makes the shared skyline approximate for other stations."
-        )
-        if (difference := contact_edge_difference_m(campaign)) is not None:
-            notes.append(
-                f"Their contact ticks differ from it by up to {difference:.2g} m."
-            )
     if any("dark" in site for site in campaign["stations"]):
         notes.append(
             "Timeline bars give dark intervals calculated with each station’s own skyline."
@@ -323,8 +347,6 @@ def profile_caption(campaign):
         notes.append(
             "Observed rows show reported intervals. Recording coverage between them is unknown."
         )
-    if campaign.get("crests", {}).get("partial"):
-        notes.append("The DEM crop covers only part of the crest search.")
     return " ".join(notes)
 
 
