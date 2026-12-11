@@ -12,7 +12,7 @@ from astropy.time import Time
 from rasterio.errors import RasterioIOError
 
 from .astrometry import contact_modes
-from .corridor import closest_approach, ground_point
+from .corridor import closest_approach
 from .geometry import (
     REFERENCE_KM,
     fresnel_length,
@@ -115,8 +115,8 @@ class ContactScan:
         result["closest_ray_height_km"] = ray_height_at_passage(
             passage.site, passage.centre, self.star, self.pressure_scale
         )
-        if sensitivity := site_sensitivity(self, passage):
-            result["site_sensitivity"] = sensitivity
+        if shift := terrain_height_shift(self, passage):
+            result["site_sensitivity"] = {"height": shift}
         if error_warning:
             result["terrain_error_warning"] = error_warning
         elif height_errors:
@@ -267,44 +267,24 @@ def terrain_contact_errors(scan, passage):
     return estimates
 
 
-def site_sensitivity(scan, passage):
-    """Recalculate the same UTC window at the specified aperture displacements."""
+def terrain_height_shift(scan, passage):
+    """Recalculate the nominal UTC window at the adopted terrain height accuracy."""
     lon, lat, height = passage.coords
     station = passage.station
-    tests = {}
     source = station.get("height_source")
     sample = station.get("mapped_surface") or {}
     accuracy = elevation_accuracy(source) if source == sample.get("source") else None
-    dh = station.get("height_test_m", accuracy[0] if accuracy else None)
-    if dh:
-        tests["height"] = dh, [(lon, lat, height + sign * dh) for sign in (-1, 1)]
-    if radius := station.get("position_test_m"):
-        longitude, latitude = np.radians([lon, lat])
-        east = np.array([-np.sin(longitude), np.cos(longitude), 0])
-        north = np.array(
-            [
-                -np.cos(longitude) * np.sin(latitude),
-                -np.sin(longitude) * np.sin(latitude),
-                np.cos(latitude),
-            ]
-        )
-        points = []
-        for axis in (east, north):
-            for sign in (-1, 1):
-                point = ground_point(passage.site, axis, sign * radius)
-                points.append((point.lon.deg, point.lat.deg, height))
-        tests["horizontal"] = radius, points
-    result = {}
-    for key, (metres, coords) in tests.items():
-        try:
-            shifted = [
-                scan.timeline(point, passage.centre.utc.isot) for point in coords
-            ]
-        except (OutsideLunarWindow, RasterioIOError):
-            result[key] = {"metres": metres, "unavailable": True}
-            continue
-        result[key] = {"metres": metres, **compare_crossings(passage.timeline, shifted)}
-    return result
+    if accuracy is None:
+        return None
+    metres, _ = accuracy
+    try:
+        shifted = [
+            scan.timeline((lon, lat, height + delta), passage.centre.utc.isot)
+            for delta in (-metres, metres)
+        ]
+    except (OutsideLunarWindow, RasterioIOError):
+        return {"metres": metres, "unavailable": True}
+    return {"metres": metres, **compare_crossings(passage.timeline, shifted)}
 
 
 def compare_crossings(nominal, shifted):

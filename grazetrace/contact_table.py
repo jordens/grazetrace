@@ -178,8 +178,12 @@ def contact_table(
     )
     if "height" in tests or "horizontal" in tests:
         notes.append(
-            "Site shifts give the largest absolute time change among the trials. Height varies up and down. Horizontal trials move the aperture separately east, west, north and south. “changed” marks an ambiguous or missing crossing."
+            "Site shifts give the largest absolute contact time change for the station displacements below. “changed” marks an ambiguous or missing crossing."
         )
+        if "horizontal" in tests:
+            notes.append(
+                "Position shifts use displacements east, west, north and south."
+            )
         for site in predicted:
             for key, trial in site.get("site_sensitivity", {}).items():
                 description = f"{site['name']} {key} ±{trial['metres']:g} m"

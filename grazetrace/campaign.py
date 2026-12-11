@@ -52,8 +52,6 @@ def editable_project(document):
         "longitude",
         "height",
         "height_source",
-        "height_test_m",
-        "position_test_m",
         "mapped_surface",
     )
     project = dict(event, timeline_epoch=document["epoch"])
