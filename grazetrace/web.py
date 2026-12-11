@@ -408,7 +408,7 @@ def open_event(document, campaign=None):
                 project=project,
                 sites=sites,
                 labels=labels,
-                contacts=contact_table(sites, labels=labels),
+                contacts=contact_table(sites, labels=labels, epoch=result["epoch"]),
                 active=event.get("active_station") or sites[0]["name"],
             )
         updated = workbench().session.predict(campaign, event, defer_terrain_map=True)

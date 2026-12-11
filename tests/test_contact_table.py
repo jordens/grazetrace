@@ -14,6 +14,8 @@ class ContactTable(unittest.TestCase):
             "name": "A",
             "dark": [[1, 2]],
             "penetration_m": [8.7],
+            "contact_angle_deg": [[12.102, 12.065]],
+            "penetration_angle_deg": [12.086],
             "limb_response_s_per_m": [[-0.01, 0.04]],
             "stellar_contact_modes_s": [[[0.001], [0.001]]],
             "terrain_contact_errors": [[{"shift_s": 0.0004}, {"shift_s": "turn"}]],
@@ -23,8 +25,8 @@ class ContactTable(unittest.TestCase):
         self.assertEqual(
             [[td.text for td in row.findall("td")] for row in rows],
             [
-                ["D", "1.0000(10)", "1.000(0) *", "+100.0", "+8.7"],
-                ["R", "2.0000(10)", None, "-25.0", None],
+                ["D", "1.0000(10)", "12.102", "1.000(0) *", "+8.7", "12.086"],
+                ["R", "2.0000(10)", "12.065", None, None, None],
             ],
         )
 

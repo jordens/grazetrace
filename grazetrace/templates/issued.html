@@ -8,7 +8,7 @@
     <h1>{{ project.title }}</h1>
     <h2>Issued prediction</h2>
     {% set result = project.prediction %}
-    <p>Contact times in seconds from {{ result.epoch }}{% if source.get("computed_utc") %} · Calculated {{ source.computed_utc }}{% endif %}</p>
+    {% if source.get("computed_utc") %}<p>Calculated {{ source.computed_utc }}</p>{% endif %}
     <form method="post" action="/plan" id="issued-array">
       <input type="hidden" name="plan" value="{{ project | tojson | forceescape }}">
       <div class="table-scroll">

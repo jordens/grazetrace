@@ -22,6 +22,7 @@ from .geometry import (
 )
 from .ground import elevation_accuracy
 from .shadow import (
+    axis_angle,
     clearance,
     contact_radial_rates,
     dark_intervals,
@@ -111,6 +112,24 @@ class ContactScan:
             "clearance_m": distance[gaps].tolist(),
             "clearance_time": (seconds[gaps] + passage.shift).tolist(),
         }
+        if dark:
+            roots = np.ravel(dark)
+            samples = np.concatenate((roots, seconds[peaks], seconds[gaps]))
+            track = shadow_track(
+                passage.site,
+                passage.centre + samples * u.s,
+                self.star,
+                pressure_scale=self.pressure_scale,
+            )
+            angles = np.degrees(axis_angle(*depth_meridians(*track))) % 360
+            contacts, penetration, clearance_angles = np.split(
+                angles, [len(roots), len(roots) + len(peaks)]
+            )
+            result.update(
+                contact_angle_deg=contacts.reshape(-1, 2).tolist(),
+                penetration_angle_deg=penetration.tolist(),
+                clearance_angle_deg=clearance_angles.tolist(),
+            )
         result["fresnel_s"] = fresnel_times(self, passage, rates)
         result["closest_ray_height_km"] = ray_height_at_passage(
             passage.site, passage.centre, self.star, self.pressure_scale

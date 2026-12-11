@@ -4,7 +4,7 @@ import math
 
 import numpy as np
 
-from .campaign import contact_indices, station_radial_rates
+from .campaign import contact_indices
 from .templating import render_page
 
 
@@ -22,26 +22,36 @@ def timing_with_uncertainty(value, sigma):
 class StationContacts:
     """Format a station's paired D/R endpoints in their original prediction order."""
 
-    def __init__(self, site):
+    def __init__(self, site, track=None):
         self.site = site
         self.times = np.ravel(site["dark"])
         self.clipped_start, self.clipped_end = site.get("clipped", (False, False))
-        self.rates = station_radial_rates(site)
+        self.track = track
         missing = [(None, None)] * len(site["dark"])
         self.modes = site.get("stellar_contact_modes_s", missing)
         self.errors = site.get("terrain_contact_errors", missing)
 
+    def angle(self, field, index, instant):
+        stored = np.ravel(self.site.get(field, []))
+        if index < len(stored):
+            value = stored[index]
+        elif self.track is not None and instant is not None:
+            time, angle = np.asarray(self.track).T[:2]
+            value = np.interp(instant, time, angle, left=np.nan, right=np.nan)
+        else:
+            return "—"
+        return f"{round(value, 3) % 360:.3f}" if np.isfinite(value) else "—"
+
     def contact_row(self, index):
         pair, side = divmod(index, 2)
         mode = self.modes[pair][side]
-        rate = self.rates[pair][side] if self.rates is not None else None
         return {
             "index": index,
             "kind": "R" if side else "D",
             "time": timing_with_uncertainty(
                 self.times[index], np.linalg.norm(mode) if mode is not None else None
             ),
-            "rate": f"{rate:+.1f}" if rate is not None else "—",
+            "angle": self.angle("contact_angle_deg", index, self.times[index]),
         }
 
     def following_interval(self, index, fresnel_length_m):
@@ -63,7 +73,9 @@ class StationContacts:
             )
             duration_text = timing_with_uncertainty(duration, sigma)
 
-        values = self.site.get("clearance_m" if side else "penetration_m", [])
+        feature = "clearance" if side else "penetration"
+        values = self.site.get(feature + "_m", [])
+        instants = self.site.get(feature + "_time", [])
         peak = "—"
         shallow = False
         if pair < len(values):
@@ -85,6 +97,11 @@ class StationContacts:
         return {
             "duration": duration_text,
             "peak": peak,
+            "angle": self.angle(
+                feature + "_angle_deg",
+                pair,
+                instants[pair] if pair < len(instants) else None,
+            ),
             "shallow": shallow,
             "sensitive": sensitive,
         }
@@ -108,6 +125,12 @@ class StationContacts:
             opening += f" · duration ≥ {self.times[1] - self.times[0]:.2f} s"
             if peaks := self.site.get("penetration_m"):
                 opening += f" · penetration ≥ {peaks[0]:.1f} m"
+                times = self.site.get("penetration_time", [])
+                angle = self.angle(
+                    "penetration_angle_deg", 0, times[0] if times else None
+                )
+                if angle != "—":
+                    opening += f" at {angle}°"
             if rows:
                 warning += " · " + opening
         return {
@@ -118,15 +141,13 @@ class StationContacts:
         }
 
 
-def table_notes(predicted, *, extrema, slopes):
+def table_notes(predicted, *, extrema):
     notes = []
     notes.append("D = disappearance, R = reappearance.")
     if extrema:
         notes.append(
-            "Peak separation is positive during occultation and negative during a clear interval."
+            "Extreme is the largest separation in the sampled interval: positive in darkness, negative in clear sky."
         )
-    if slopes:
-        notes.append("Positive radial rate means the skyline rises past the ray.")
     if any("stellar_contact_modes_s" in site for site in predicted):
         notes.append(
             "Parentheses give the stellar catalogue 1σ in the last displayed digits. Duration uses the shared catalogue error at both ends."
@@ -135,22 +156,28 @@ def table_notes(predicted, *, extrema, slopes):
 
 
 def contact_table(
-    predicted, *, active_station=None, fresnel_length_m=None, labels=None
+    predicted,
+    *,
+    active_station=None,
+    fresnel_length_m=None,
+    labels=None,
+    tracks=None,
+    epoch=None,
 ):
     if not predicted:
         return ""
-    stations = [StationContacts(site) for site in predicted]
+    stations = [
+        StationContacts(site, (tracks or {}).get(site["name"])) for site in predicted
+    ]
     groups = [station.group(fresnel_length_m) for station in stations]
-    slopes = any(station.rates is not None for station in stations)
+    angles = any(
+        station.track is not None or "contact_angle_deg" in station.site
+        for station in stations
+    )
     extrema = any(
         "penetration_m" in site or "clearance_m" in site for site in predicted
     )
-    headers = ["Duration (s)"]
-    if slopes:
-        headers.append("Radial rate (m/s)")
-    if extrema:
-        headers.append("Peak separation (m)")
-    notes = table_notes(predicted, extrema=extrema, slopes=slopes)
+    notes = table_notes(predicted, extrema=extrema)
     if any(
         row["interval"] and row["interval"]["sensitive"]
         for group in groups
@@ -172,8 +199,8 @@ def contact_table(
         groups=groups,
         labels=labels or {},
         active_station=active_station,
-        headers=headers,
+        epoch=epoch,
         notes=notes,
-        slopes=slopes,
+        angles=angles,
         extrema=extrema,
     )

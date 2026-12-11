@@ -127,6 +127,10 @@ tbody {
 .contact-table td {
   white-space: nowrap;
 }
+.contact-table th[scope="colgroup"] {
+  text-align: center;
+  border-bottom: 1px solid #ccc;
+}
 .contact-table .interval {
   transform: translateY(50%);
 }
