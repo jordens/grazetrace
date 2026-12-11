@@ -53,4 +53,6 @@ The Berlin station D comparisons use a fixed 300 s scan centred on 02:19:26.2255
 
 ## Occult
 
+Herald’s distribution page identifies an October 2026 build and several optional star catalogues. IOTA’s 2026 prediction instructions distinguish the lunar graze workflow and its catalogue selection from star-chart downloads. A regional entry alone cannot identify the catalogue record, installed limb data, station settings or intermediate values used for a particular prediction. A matched comparison requires the build, data-file identities and station profile. [Occult distribution](https://www.occultations.org/sw/occult/occult4.htm) · [IOTA 2026 instructions](https://occultations.org/publications/rasc/2026/2026iotapredictions.pdf)
+
 The published archive specifies a limb-angle/depth grid, a maximum projected radius at observer distance, and a low-altitude atmospheric correction. Those are documented choices for that reduction product. The current desktop prediction code path and its selected catalogue, atmosphere and limb options require a versioned prediction export or implementation evidence. The archived reductions and older issued forecasts supply no score for current Occult station accuracy. [Herald & Gault, §§8.1–8.5](https://vizier.cfa.harvard.edu/ftp/cats/VI/132C/doc.txt)
