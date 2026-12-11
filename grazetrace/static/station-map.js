@@ -220,7 +220,10 @@ function placementPoint(panel, event) {
   const x = (event.clientX - box.left) / box.width,
     y = 1 - (event.clientY - box.top) / box.height;
   const { height_km, zero_m, ground_m_per_km } = guide.click;
-  const height = height_km[0] + y * (height_km[1] - height_km[0]);
+  const focus = document.querySelector('#chart-extent[aria-pressed="false"]')
+    ? JSON.parse(document.getElementById("station-limb").dataset.focusHeight)
+    : height_km;
+  const height = focus[0] + y * (focus[1] - focus[0]);
   const fractionAcrossScan =
     panel.id === "place-counts" ? guide.click.count_fraction : x;
   const index =
@@ -458,16 +461,26 @@ function drawStationRow(site, named) {
   if (named)
     row.insertCell().textContent =
       labels[site.name] === site.name ? "—" : site.name;
-  row.insertCell().textContent = Number.isFinite(site.offset)
+  for (const name of ["offset", "latitude", "longitude", "surface", "height"])
+    row.insertCell().dataset.coordinate = name;
+  updateApertureRow(row, site);
+}
+
+function updateApertureRow(row, site) {
+  row.querySelector('[data-coordinate="offset"]').textContent = Number.isFinite(
+    site.offset,
+  )
     ? site.offset.toFixed(0)
     : "—";
-  for (const name of ["latitude", "longitude"]) {
-    const cell = row.insertCell();
-    cell.dataset.coordinate = name;
-    cell.textContent = site[name].toFixed(5);
-  }
-  showTerrainHeight(row.insertCell(), site.mapped_surface);
-  row.insertCell().textContent = apertureLabel(site);
+  for (const key of ["latitude", "longitude"])
+    row.querySelector(`[data-coordinate="${key}"]`).textContent =
+      site[key].toFixed(5);
+  showTerrainHeight(
+    row.querySelector('[data-coordinate="surface"]'),
+    site.mapped_surface,
+  );
+  row.querySelector('[data-coordinate="height"]').textContent =
+    apertureLabel(site);
 }
 
 function highlightStation(name = active) {
@@ -489,8 +502,7 @@ function showStationPosition(site, pan = false) {
   const row = [...coordinates.rows].find(
     (row) => row.dataset.station === site.name,
   );
-  for (const cell of row.querySelectorAll("[data-coordinate]"))
-    cell.textContent = site[cell.dataset.coordinate].toFixed(5);
+  updateApertureRow(row, site);
 }
 
 function drawStations() {
@@ -522,7 +534,12 @@ function showTerrainHeight(cell, surface) {
     : "—";
 }
 function apertureBasis(site) {
-  return site.height_source === "reference" ? " (event reference)" : "";
+  const source = site.height_source;
+  if (source === "reference") return " (event reference)";
+  const sample = site.mapped_surface;
+  if (sample?.dataset && [sample.dataset, sample.source].includes(source))
+    return " (" + sample.dataset + ")";
+  return source === "manual" ? " (manual)" : "";
 }
 function apertureLabel(site) {
   return (

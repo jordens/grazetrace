@@ -9,6 +9,7 @@ from astropy import units as u
 from matplotlib import colormaps
 from matplotlib.collections import LineCollection
 from matplotlib.colors import ListedColormap
+from matplotlib.markers import TICKUP
 from matplotlib.patches import Patch, Polygon
 from matplotlib.ticker import MaxNLocator
 from matplotlib.transforms import ScaledTranslation
@@ -31,6 +32,7 @@ from .station_tracks import (
     draw_station_limb,
     mark_contacts,
     matched_angle_clock,
+    synoptic_skyline,
 )
 from .transect import crossing_bands
 
@@ -389,6 +391,48 @@ def draw_timeline(ax, ridge, campaign, time, reference, *, standalone):
     )
     reading_grid(ax)
     ax.spines[["top", "right"]].set_visible(False)
+
+
+def focus_contacts(campaign, panels):
+    """Frame station intervals in UTC and contact marks in their displayed coordinates."""
+    ridge = panels.get("limb")
+    sites = campaign["stations"]
+    if ridge is None or not any(len(contact_indices(s)) for s in sites):
+        return False
+    utc = np.concatenate([np.ravel(s["dark"]) for s in sites])
+    time = np.asarray(campaign["profile"])[:, 0]
+    relief = np.asarray(campaign["relief"]) / 1000
+    sample_time = np.linspace(time[0], time[-1], len(relief))
+
+    def frame(axis, x, height, include):
+        ticks = [line for line in axis.lines if line.get_marker() == TICKUP]
+        horizontal = np.concatenate([include, *[line.get_xdata() for line in ticks]])
+        horizontal = horizontal[np.isfinite(horizontal)]
+        if not len(horizontal):
+            return
+        left, right = horizontal.min(), horizontal.max()
+        dx = max(0.08 * (right - left), np.ptp(axis.get_xlim()) / 200)
+        axis.set_xlim(left - dx, right + dx)
+        within = (x >= left) & (x <= right)
+        levels = np.concatenate([height[within], *[line.get_ydata() for line in ticks]])
+        if axis is ridge:
+            levels = np.append(levels, 0)
+        levels = levels[np.isfinite(levels)]
+        if len(levels):
+            low, high = levels.min(), levels.max()
+            dy = max(0.08 * (high - low), 0.001)
+            axis.set_ylim(low - dy, high + dy)
+
+    frame(ridge, sample_time, relief, utc)
+    if independent := panels.get("synoptic"):
+        frame(independent, *synoptic_skyline(campaign), np.array([]))
+        grid = ridge.get_subplotspec().get_gridspec()
+        heights = list(grid.get_height_ratios())
+        spans = np.array([np.ptp(axis.get_ylim()) for axis in (ridge, independent)])
+        heights[:2] = sum(heights[:2]) * spans / spans.sum()
+        grid.set_height_ratios(heights)
+        ridge.figure.subplots_adjust()
+    return True
 
 
 def profile_figure(campaign, *, timeline=False, standalone=False):

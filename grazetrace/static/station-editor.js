@@ -313,24 +313,39 @@ async function moveStation(site, latitude, longitude, height = site.height) {
   if (!positionChanged && height === site.height) return;
   const next = plan();
   const moved = next.stations.find((s) => s.name === site.name);
-  if (positionChanged) {
-    Object.assign(moved, { latitude, longitude });
-    const sample = moved.mapped_surface;
-    if (sample && [sample.dataset, sample.source].includes(moved.height_source))
-      moved.height_source = "manual";
-    delete moved.mapped_surface;
-    showStationPosition(moved, true);
-  }
-  if (height !== site.height)
-    Object.assign(moved, { height, height_source: "manual" });
+  Object.assign(moved, editedAperture(moved, latitude, longitude, height));
+  showStationPosition(moved, positionChanged);
   const result = await submitPlan({ ...next, active_station: site.name });
-  if (!result && positionChanged) {
-    showStationPosition(site);
-    if (!pendingMove)
-      document.querySelector("#placement-hint").textContent =
-        `Move failed. Station ${site.name} is back at its previous position.`;
+  if (!result && !pendingMove) {
+    displayStation(site);
+    document.getElementById("station-heading").textContent =
+      "Station " + site.name;
+    highlightStation(site.name);
+    for (const input of fields) input.value = moved[input.name];
+    const error = editStatus.textContent;
+    draftChanged();
+    editStatus.textContent = error + " Apply to retry or cancel the edit.";
   }
   return result;
+}
+
+function editedAperture(site, latitude, longitude, height) {
+  const moved = latitude !== site.latitude || longitude !== site.longitude;
+  const sample = site.mapped_surface;
+  const estimated =
+    sample && [sample.dataset, sample.source].includes(site.height_source);
+  return {
+    ...site,
+    latitude,
+    longitude,
+    height,
+    height_source:
+      height !== site.height || (moved && estimated)
+        ? "manual"
+        : site.height_source,
+    mapped_surface: moved ? undefined : sample,
+    offset: moved ? undefined : site.offset,
+  };
 }
 
 const form = document.querySelector("#station-edit");
@@ -362,14 +377,25 @@ function draftChanged() {
   if (pendingMove) window.addEventListener("beforeunload", warnAboutDraft);
   else window.removeEventListener("beforeunload", warnAboutDraft);
   if (pendingMove && placement) chooseMode(null);
+  if (fields.every((input) => input.validity.valid)) {
+    const { latitude, longitude, height } = form.elements;
+    showStationPosition(
+      editedAperture(
+        selectedSite,
+        draftValue(latitude),
+        draftValue(longitude),
+        draftValue(height),
+      ),
+    );
+  }
   setBusy();
   editStatus.textContent = pendingMove
-    ? "Apply or cancel the station changes before continuing."
+    ? "Station inputs edited. Results show the last calculation."
     : "";
 }
 form.oninput = draftChanged;
 form.onreset = () => {
-  displayStation(selectedSite);
+  showPrediction(currentView, false);
   draftChanged();
 };
 form.onsubmit = (event) => {

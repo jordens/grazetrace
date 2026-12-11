@@ -30,7 +30,7 @@ from grazetrace.predict import (
     orientation_scales,
     predict,
 )
-from grazetrace.profile import profile_figure
+from grazetrace.profile import focus_contacts, profile_figure
 from grazetrace.report_notes import astrometry_notes
 from grazetrace.session import PlanningSession
 from grazetrace.station_prediction import StationTimeline, compare_crossings
@@ -166,6 +166,10 @@ class CampaignClock(unittest.TestCase):
         self.assertAlmostEqual(limb.bbox.ymin, timeline.bbox.ymax)
         self.assertEqual(limb.get_xlim(), timeline.get_xlim())
         self.assertGreaterEqual(timeline.get_xlim()[1], 22)
+        self.assertTrue(focus_contacts(event, panels))
+        low, high = limb.get_xlim()
+        self.assertLess(low, 4 / 3)  # B's contact on A's angle-registered clock.
+        self.assertGreater(high, 22)  # B's reappearance on the reception timeline.
         # A reaches closest approach at 11 degrees. Shortening B's coverage
         # only moves the guide once that angle falls outside the overlap.
         event["station_limb_tracks"]["B"][0][1] = 10.5
@@ -189,6 +193,9 @@ class CampaignClock(unittest.TestCase):
             limb.bbox.height / np.ptp(limb.get_ylim()),
             synoptic.bbox.height / np.ptp(synoptic.get_ylim()),
         )
+        self.assertTrue(focus_contacts(event, panels))
+        self.assertLess(synoptic.get_xlim()[0], 11)
+        self.assertGreater(synoptic.get_xlim()[1], 15)
         event["axis_angle_track"][-1][1] = 16
         self.assertIsNone(matched_angle_clock(event))
         self.assertIsNone(count_guide_reference(event))
