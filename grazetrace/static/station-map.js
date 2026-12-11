@@ -76,6 +76,7 @@ function drawPlacementAxis() {
     const projected = path.map((p) => map.project(p, 18));
     L.polyline(path, {
       interactive: false,
+      smoothFactor: 0,
       opacity: 1,
       color: "white",
       weight: 4,
@@ -83,6 +84,7 @@ function drawPlacementAxis() {
     L.polyline(path, {
       color: "#802568",
       className: "limb-scan",
+      smoothFactor: 0,
       weight: 2.4,
       opacity: 1,
     })
