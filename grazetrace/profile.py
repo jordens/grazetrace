@@ -66,7 +66,7 @@ def limb_key(ridge):
     if crests is not None and crests.get_cmap().name == "lunar_depth":
         limit = crests.get_clim()[1]
         notes.append(
-            f"Crest depth runs from blue ({limit:g} km earthward) through grey (lunar centre plane) to red ({limit:g} km starward)."
+            f"Skyline and interior crest depth runs from blue ({limit:g} km earthward) through grey (lunar centre plane) to red ({limit:g} km starward)."
         )
     if any(line.get_gid() == "reference-sphere" for line in ridge.lines):
         notes.append("The dotted curve is the reference sphere.")
@@ -145,23 +145,16 @@ def draw_sunlight(ridge, campaign, trace_time, relief):
     return keys
 
 
-def draw_limb(ridge, counts, campaign, time, *, standalone):
+def draw_terrain_profile(ridge, campaign, time, *, standalone):
+    """Colour the skyline and interior crests on the same visible depth scale."""
     relief = np.asarray(campaign["relief"]) / 1000
     trace_time = np.linspace(time[0], time[-1], relief.size)
-    floor = np.min(campaign.get("side_relief", campaign["relief"])) / 1000
-    low = min(-0.2, floor - 0.1)
-    high = max(0.2, relief.max() + 0.1)
-    if sphere := campaign.get("sphere_height_km"):
-        ridge.plot(
-            np.linspace(time[0], time[-1], len(sphere)),
-            sphere,
-            color="#495760",
-            linestyle=":",
-            linewidth=0.65,
-            zorder=1.8,
-            gid="reference-sphere",
-            label="Reference sphere",
-        )
+    left, right = ridge.get_xlim()
+    low, high = ridge.get_ylim()
+
+    def in_view(t, h):
+        return (left <= t) & (t <= right) & (low <= h) & (h <= high)
+
     depth = np.asarray(campaign.get("limb_depth_km", []))
     if field := campaign.get("crests"):
         times, levels, colours = marker_coordinates(field)
@@ -171,20 +164,15 @@ def draw_limb(ridge, counts, campaign, time, *, standalone):
             bin_km = (high_m - low_m) / (1000 * field["shape"][0])
             below = levels < np.interp(times, trace_time, relief) - bin_km
             times, levels, colours = times[below], levels[below], colours[below]
+        visible = in_view(times, levels)
+        times, levels, colours = times[visible], levels[visible], colours[visible]
         if "depth_unit" in field:
             cmap = depth_colormap()
-            # Symmetric hundreds of km keep the same scale for nearby stations.
-            limit = max(
-                100,
-                100
-                * np.ceil(
-                    max(
-                        np.max(np.abs(colours), initial=0),
-                        np.max(np.abs(depth), initial=0),
-                    )
-                    / 100
-                ),
+            visible_depth = depth[in_view(trace_time, relief)] if depth.size else depth
+            peak = max(
+                np.max(abs(colours), initial=0), np.max(abs(visible_depth), initial=0)
             )
+            limit = max(10, 10 * np.ceil(peak / 10))
             low_colour = -limit
         else:
             cmap = ListedColormap(["#904722", "#2a5e87", "#4e4763"])
@@ -214,7 +202,7 @@ def draw_limb(ridge, counts, campaign, time, *, standalone):
             key.set_ticklabels(
                 [
                     f"{limit:g} km earthward",
-                    "Lunar centre plane",
+                    "Skyline and crest depth · 0 km",
                     f"{limit:g} km starward",
                 ]
             )
@@ -241,6 +229,25 @@ def draw_limb(ridge, counts, campaign, time, *, standalone):
         )
     else:
         ridge.plot(trace_time, relief, color="#202b30", linewidth=SKYLINE_WIDTH)
+
+
+def draw_limb(ridge, counts, campaign, time, *, standalone):
+    relief = np.asarray(campaign["relief"]) / 1000
+    trace_time = np.linspace(time[0], time[-1], relief.size)
+    floor = np.min(campaign.get("side_relief", campaign["relief"])) / 1000
+    low = min(-0.2, floor - 0.1)
+    high = max(0.2, relief.max() + 0.1)
+    if sphere := campaign.get("sphere_height_km"):
+        ridge.plot(
+            np.linspace(time[0], time[-1], len(sphere)),
+            sphere,
+            color="#495760",
+            linestyle=":",
+            linewidth=0.65,
+            zorder=1.8,
+            gid="reference-sphere",
+            label="Reference sphere",
+        )
     ray_colour = station_colours(campaign).get(campaign.get("active_station"), "0.25")
     ridge.axhline(0, color=ray_colour, linewidth=CUT_WIDTH, zorder=4)
     counts.axhline(0, color=ray_colour, linewidth=CUT_WIDTH)
@@ -401,12 +408,6 @@ def focus_contacts(campaign, panels):
             axis.set_ylim(low - dy, high + dy)
 
     frame(ridge, sample_time, relief, utc)
-    for crests in ridge.findobj(lambda artist: artist.get_gid() == "terrain-crests"):
-        # SVG backends otherwise emit even the markers outside the focused view.
-        xy = crests.get_offsets()
-        visible = np.all((xy >= ridge.viewLim.min) & (xy <= ridge.viewLim.max), axis=1)
-        crests.set_offsets(xy[visible])
-        crests.set_array(crests.get_array()[visible])
     if independent := panels.get("synoptic"):
         frame(independent, *synoptic_skyline(campaign), np.array([]))
         grid = ridge.get_subplotspec().get_gridspec()
@@ -418,7 +419,7 @@ def focus_contacts(campaign, panels):
     return True
 
 
-def profile_figure(campaign, *, timeline=False, standalone=False):
+def profile_figure(campaign, *, timeline=False, standalone=False, focus=False):
     time, nominal = np.asarray(campaign["profile"], dtype=float).T
     if len(time) < 2 or not np.all(np.diff(time) > 0) or not np.isfinite(nominal).all():
         raise ValueError("expected finite profile offsets at increasing times")
@@ -527,6 +528,9 @@ def profile_figure(campaign, *, timeline=False, standalone=False):
             standalone=standalone,
         )
         if ridge is not None:
+            if focus:
+                focus_contacts(campaign, {a.get_label(): a for a in figure.axes})
+            draw_terrain_profile(ridge, campaign, time, standalone=standalone)
             ax.set_ylabel("")
             # Recorded observer names can extend beyond the height ruler.
             width = max(
