@@ -144,7 +144,7 @@ def draw_station_limb(ax, campaign, clock, *, inspect, counts=None):
         )
         mark_contacts(ax, x[indices], height[indices], colour)
         if clock is None and inspect and selected:
-            for j, index in enumerate(indices, start=int(site["clipped"][0])):
+            for j, index in zip(contact_indices(site), indices, strict=True):
                 ax.plot(
                     x[index],
                     height[index],
