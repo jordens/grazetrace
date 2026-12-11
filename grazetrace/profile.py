@@ -252,43 +252,7 @@ def draw_limb(ridge, counts, campaign, time, *, standalone):
     ridge.axhline(0, color=ray_colour, linewidth=CUT_WIDTH, zorder=4)
     counts.axhline(0, color=ray_colour, linewidth=CUT_WIDTH)
     ridge.set_ylim(*campaign.get("plot_limits", {}).get("relief_km", (low, high)))
-    ridge.set_ylabel("Above stellar ray (km)")
-    scan = np.asarray(campaign.get("axis_angle_track", [])).reshape(-1, 2)
-    if len(scan) > 1 and (
-        np.all(np.diff(scan[:, 1]) > 0) or np.all(np.diff(scan[:, 1]) < 0)
-    ):
-        sample_time, arc = (scan if scan[0, 1] < scan[-1, 1] else scan[::-1]).T
-        ticks = MaxNLocator(nbins=6).tick_values(arc[0], arc[-1])
-        ticks = ticks[(ticks >= arc[0]) & (ticks <= arc[-1])]
-        upper = ridge.secondary_xaxis("top")
-        tick_times = np.interp(ticks, arc, sample_time)
-        reference = count_guide_reference(campaign)
-        labels = [f"{tick:g}" for tick in ticks]
-        if reference is not None:
-            angle, instant = reference
-            # The count ruler starts at the right spine. Keep its zero and the
-            # reference label legible even when the shared scan ends there.
-            keep = np.abs(tick_times - instant) > 0.09 * np.ptp(sample_time)
-            tick_times = np.append(tick_times[keep], instant)
-            labels = [f"{tick:g}" for tick in ticks[keep]] + [f"{angle:.3f}"]
-        upper.set_xticks(
-            tick_times,
-            labels=labels,
-        )
-        station = campaign.get("active_station")
-        upper.set_xlabel(
-            "Axis angle east of lunar north (°)" + (f" · {station}" if station else "")
-        )
-        if reference is not None:
-            tick = upper.xaxis.get_major_ticks()[-1]
-            tick.label2.set_weight("bold")
-            if instant > scan[-1, 0] - 0.09 * np.ptp(sample_time):
-                tick.label2.set_ha("right")
-                tick.label2.set_transform(
-                    tick.label2.get_transform()
-                    + ScaledTranslation(-5 / 72, 0, ridge.figure.dpi_scale_trans)
-                )
-            tick.tick2line.set_markersize(6)
+    ridge.set_ylabel("Above reference ray (km)")
     sunlight = draw_sunlight(ridge, campaign, trace_time, relief)
     handles, _ = ridge.get_legend_handles_labels()
     if standalone and (handles or sunlight):
@@ -300,7 +264,60 @@ def draw_limb(ridge, counts, campaign, time, *, standalone):
             fontsize="small",
         )
     ridge.spines[["top", "right"]].set_visible(False)
-    reading_grid(ridge)
+
+
+def limb_horizontal_axis(ridge, campaign):
+    """Space the terrain and contact marks by angle; keep their sampled UTC coordinates."""
+    scan = np.asarray(campaign.get("axis_angle_track", [])).reshape(-1, 2)
+    if len(scan) > 1 and (
+        np.all(np.diff(scan[:, 1]) > 0) or np.all(np.diff(scan[:, 1]) < 0)
+    ):
+        sample_time, arc = (scan if scan[0, 1] < scan[-1, 1] else scan[::-1]).T
+        time, angle = scan.T
+        sign = np.sign(angle[-1] - angle[0])
+        ridge.set_xscale(
+            "function",
+            functions=(
+                lambda t: sign * np.interp(t, time, angle),
+                lambda x: np.interp(sign * x, arc, sample_time),
+            ),
+        )
+        left, right = ridge.get_xlim()
+        lo, hi = sorted(np.interp([left, right], time, angle))
+        ticks = MaxNLocator(nbins=6).tick_values(lo, hi)
+        ticks = ticks[(ticks >= lo) & (ticks <= hi)]
+        tick_times = np.interp(ticks, arc, sample_time)
+        reference = count_guide_reference(campaign)
+        labels = [f"{tick:g}" for tick in ticks]
+        if reference is not None and left <= reference[1] <= right:
+            guide, instant = reference
+            # The count ruler starts at the right spine. Keep its zero and the
+            # reference label legible even when the shared scan ends there.
+            keep = np.abs(ticks - guide) > 0.09 * (hi - lo)
+            tick_times = np.append(tick_times[keep], instant)
+            labels = [f"{tick:g}" for tick in ticks[keep]] + [f"{guide:.3f}"]
+        ridge.set_xticks(tick_times, labels=labels)
+        ridge.set_axisbelow(True)
+        ridge.grid(axis="x", linewidth=0.5, color="0.80")
+        station = campaign.get("active_station")
+        ridge.set_xlabel(
+            "Axis angle east of lunar north (°)" + (f" · {station}" if station else "")
+        )
+        if reference is not None and left <= reference[1] <= right:
+            tick = ridge.xaxis.get_major_ticks()[-1]
+            tick.label2.set_weight("bold")
+            if instant > right - 0.09 * (right - left):
+                tick.label2.set_ha("right")
+                tick.label2.set_transform(
+                    tick.label2.get_transform()
+                    + ScaledTranslation(-5 / 72, 0, ridge.figure.dpi_scale_trans)
+                )
+            tick.tick2line.set_markersize(6)
+    else:
+        ridge.set_xlabel("Reference reception time (s from timeline origin)")
+        reading_grid(ridge)
+    ridge.tick_params(axis="x", top=True, labeltop=True, bottom=False, labelbottom=False)
+    ridge.xaxis.set_label_position("top")
 
 
 def draw_timeline(ax, ridge, campaign, time, reference, *, standalone):
@@ -407,7 +424,19 @@ def focus_contacts(campaign, panels):
             dy = max(0.08 * (high - low), 0.001)
             axis.set_ylim(low - dy, high + dy)
 
-    frame(ridge, sample_time, relief, utc)
+    selected = next(
+        (s for s in sites if s["name"] == campaign.get("active_station")), None
+    )
+    frame(
+        ridge,
+        sample_time,
+        relief,
+        contact_times(selected) if selected else np.array([]),
+    )
+    left, right = ridge.get_xlim()
+    ridge.set_xlim(max(left, time[0]), min(right, time[-1]))
+    pad = max(0.08 * np.ptp(utc), np.ptp(time) / 200)
+    panels["timeline"].set_xlim(utc.min() - pad, utc.max() + pad)
     if independent := panels.get("synoptic"):
         frame(independent, *synoptic_skyline(campaign), np.array([]))
         grid = ridge.get_subplotspec().get_gridspec()
@@ -427,8 +456,9 @@ def profile_figure(campaign, *, timeline=False, standalone=False, focus=False):
     if reference.utcoffset() is None:
         raise ValueError("the profile epoch needs a time zone")
     reference = reference.astimezone(UTC)
-    clock = reference.replace(tzinfo=None).isoformat(sep=" ")
-    time_label = f"Reception time from {clock} UTC (s)" if standalone else "Time (s)"
+    origin = reference.replace(tzinfo=None)
+    clock = origin.isoformat(sep=" ") if standalone else origin.time().isoformat()
+    time_label = f"Seconds from {clock} UTC"
     sites = campaign["stations"]
     figure = report_figure(6.3)
     if timeline and all("dark" in site for site in sites):
@@ -458,12 +488,11 @@ def profile_figure(campaign, *, timeline=False, standalone=False, focus=False):
                 height_ratios=heights,
             )
             ridge = figure.add_subplot(grid[0, 0], label="limb")
-            ax = figure.add_subplot(grid[-1, 0], sharex=ridge, label="timeline")
+            ax = figure.add_subplot(grid[-1, 0], label="timeline")
+            ridge.set_xlim(time[0], time[-1])
             counts = figure.add_subplot(grid[0, 1], sharey=ridge, label="counts")
             draw_limb(ridge, counts, campaign, time, standalone=standalone)
             if synoptic:
-                if standalone:
-                    time_label += " · shared skyline approximate for other stations"
                 panel = (
                     figure.add_subplot(grid[1, 0], label="synoptic")
                     if independent
@@ -530,6 +559,7 @@ def profile_figure(campaign, *, timeline=False, standalone=False, focus=False):
         if ridge is not None:
             if focus:
                 focus_contacts(campaign, {a.get_label(): a for a in figure.axes})
+            limb_horizontal_axis(ridge, campaign)
             draw_terrain_profile(ridge, campaign, time, standalone=standalone)
             ax.set_ylabel("")
             # Recorded observer names can extend beyond the height ruler.

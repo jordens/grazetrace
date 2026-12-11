@@ -185,12 +185,17 @@ class CampaignClock(unittest.TestCase):
         self.assertAlmostEqual(limb.bbox.xmax, counts.bbox.xmin)
         self.assertEqual(counts.get_xlim()[0], 0)
         self.assertAlmostEqual(limb.bbox.ymin, timeline.bbox.ymax)
-        self.assertEqual(limb.get_xlim(), timeline.get_xlim())
+        self.assertEqual(limb.get_xlim(), (0, 4))
+        self.assertIn("11.000", [tick.get_text() for tick in limb.get_xticklabels()])
+        # A quarter of the *angular* span (14° → 13°) takes only 2/3 s.
+        xy = limb.transData.transform([(0, 0), (2 / 3, 0), (4, 0)])[:, 0]
+        self.assertAlmostEqual((xy[1] - xy[0]) / (xy[2] - xy[0]), 0.25)
         self.assertGreaterEqual(timeline.get_xlim()[1], 22)
         self.assertTrue(focus_contacts(event, panels))
         low, high = limb.get_xlim()
         self.assertLess(low, 4 / 3)  # B's contact on A's angle-registered clock.
-        self.assertGreater(high, 22)  # B's reappearance on the reception timeline.
+        self.assertLess(high, 4)
+        self.assertGreater(timeline.get_xlim()[1], 22)  # B's actual reception UTC.
         # A reaches closest approach at 11 degrees. Shortening B's coverage
         # only moves the guide once that angle falls outside the overlap.
         event["station_limb_tracks"]["B"][0][1] = 10.5
