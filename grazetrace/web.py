@@ -28,7 +28,7 @@ from .contact_table import contact_table
 from .fetch import KERNELS, AstronomyChanged, DownloadError
 from .figures import station_labels, stations_outermost_first
 from .ground import HeightUnavailable, instrument_offset
-from .identity import generator
+from .identity import generator, prediction_build
 from .occult import annual_paths, read_path
 from .preparation import STRETCH_SECONDS
 from .projects import ProjectChanged, is_project, project_stem
@@ -404,6 +404,7 @@ def open_event(document, campaign=None):
             )
             return page(
                 "issued.html",
+                prediction_build=prediction_build(result.get("provenance", {})),
                 project=project,
                 sites=sites,
                 labels=labels,

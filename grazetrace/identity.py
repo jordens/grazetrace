@@ -36,6 +36,14 @@ def format_build(release, git_revision):
     return f"{label} ({git_revision})" if git_revision else label
 
 
+def prediction_build(provenance):
+    """Display the issuing build, including projects carrying only a generator credit."""
+    software = provenance.get("software", {})
+    if release := software.get("grazetrace"):
+        return format_build(release, software.get("grazetrace_revision"))
+    return (provenance.get("generator") or "").partition(" · ")[0]
+
+
 @cache
 def build_label():
     try:

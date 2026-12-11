@@ -22,7 +22,7 @@
     {% include "appearance.html" %}
     {% block content %}{% endblock %}
     <footer aria-label="Software credits">
-      <small><a href="{{ source_url }}">{{ build_label() }}</a> · {{ software_copyright }} · <a href="{{ source_url }}/blob/HEAD/NOTICE.md">Licence and credits</a>{% block calculation_credit %}{% endblock %}</small>
+      <small><a href="{{ source_url }}">{{ build_label() }}</a>{% if prediction_build | default(none) and prediction_build != build_label() %} · Prediction calculated by {{ prediction_build }}{% endif %} · {{ software_copyright }} · <a href="{{ source_url }}/blob/HEAD/NOTICE.md">Licence and credits</a></small>
     </footer>
     {% if standalone %}
       <script type="text/plain" id="software-license">{{ software_license() | safe }}</script>
