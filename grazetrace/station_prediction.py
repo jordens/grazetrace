@@ -2,7 +2,6 @@
 
 from dataclasses import dataclass
 from functools import lru_cache
-from itertools import pairwise
 from typing import NamedTuple
 
 import numpy as np
@@ -20,7 +19,6 @@ from .geometry import (
     shadow_track,
     visible_pointing,
 )
-from .ground import elevation_accuracy
 from .shadow import (
     axis_angle,
     clearance,
@@ -134,8 +132,6 @@ class ContactScan:
         result["closest_ray_height_km"] = ray_height_at_passage(
             passage.site, passage.centre, self.star, self.pressure_scale
         )
-        if shift := terrain_height_shift(self, passage):
-            result["site_sensitivity"] = {"height": shift}
         if error_warning:
             result["terrain_error_warning"] = error_warning
         elif height_errors:
@@ -284,59 +280,6 @@ def terrain_contact_errors(scan, passage):
             )
             estimates[pair][edge] = {"height_m": float(h), "shift_s": scale}
     return estimates
-
-
-def terrain_height_shift(scan, passage):
-    """Recalculate the nominal UTC window at the adopted terrain height accuracy."""
-    lon, lat, height = passage.coords
-    station = passage.station
-    source = station.get("height_source")
-    sample = station.get("mapped_surface") or {}
-    accuracy = elevation_accuracy(source) if source == sample.get("source") else None
-    if accuracy is None:
-        return None
-    metres, _ = accuracy
-    try:
-        shifted = [
-            scan.timeline((lon, lat, height + delta), passage.centre.utc.isot)
-            for delta in (-metres, metres)
-        ]
-    except (OutsideLunarWindow, RasterioIOError):
-        return {"metres": metres, "unavailable": True}
-    return {"metres": metres, **compare_crossings(passage.timeline, shifted)}
-
-
-def compare_crossings(nominal, shifted):
-    """Match D/R on the same excursion between adjacent nominal clearance extrema."""
-    t = nominal.seconds
-    roots = np.ravel(nominal.dark)
-    interior = np.flatnonzero((roots > t[0]) & (roots < t[-1]))
-    separators = [t[0]]
-    for i, j in pairwise(interior):
-        lo, hi = np.searchsorted(t, roots[[i, j]], side="left")
-        values = nominal.clearance_m[lo:hi]
-        extreme = np.argmax if i % 2 else np.argmin
-        separators.append(
-            t[lo + extreme(values)] if len(values) else (roots[i] + roots[j]) / 2
-        )
-    separators.append(t[-1])
-    shifts = [[None, None] for _ in nominal.dark]
-    counts = []
-    for trial in shifted:
-        other = np.ravel(trial.dark)
-        ids = np.flatnonzero((other > t[0]) & (other < t[-1]))
-        counts.append(len(ids))
-        for n, i in enumerate(interior):
-            lo, hi = separators[n : n + 2]
-            found = ids[(other[ids] > lo) & (other[ids] < hi)]
-            pair, edge = divmod(int(i), 2)
-            if len(found) != 1 or found[0] % 2 != edge:
-                shifts[pair][edge] = "changed"
-            elif shifts[pair][edge] != "changed":
-                shifts[pair][edge] = max(
-                    shifts[pair][edge] or 0, abs(other[found[0]] - roots[i])
-                )
-    return {"shift_s": shifts, "counts": counts}
 
 
 def fresnel_times(scan, passage, rates):

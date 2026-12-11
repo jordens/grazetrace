@@ -59,7 +59,7 @@
   </dl>
 </section>
 {% if elevation_credits %}
-  <footer aria-label="Elevation data credits">
+  <footer id="elevation-data" aria-label="Elevation data credits">
     {% for credit in elevation_credits %}
       <p><small>{% if loop.first %}Elevation data · {% endif %}{{ credit }}</small></p>
     {% endfor %}

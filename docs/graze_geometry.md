@@ -271,7 +271,7 @@ For visual magnitude \(X\), local lunar surface brightness \(\mu_V\) in mag arcs
 
 The characteristic angular diffraction scale of an occultation is \(F/L=\sqrt{\lambda/(2L)}\). At 550 nm it is about 5.5 mas at mean lunar distance. The integration width along the edge normal is \(|v_\perp|t_\mathrm{exp}/L\). The collecting pupil also averages the shadow over its physical diameter. A fitted fringe displacement, projected binary separation and stellar diameter are different measured quantities with different uncertainties. Lunar occultation light curves have yielded stellar diameters at the milliarcsecond scale. [VLT lunar occultations](https://doi.org/10.1051/0004-6361/201015325)
 
-## Instrument-position uncertainty
+## Aperture positioning sensitivity
 
 Let \(x=(E,N,U)\) be the displacement of the aperture from its planned position, in local east, north and ellipsoidal up metres. At a regular contact the signed timing gradient is \(g=-\nabla_x C/C_t\) in seconds per metre. Evaluate the spatial derivative at fixed reception time using the station's terrain clearance. Moving a station can shift the ray both across and along the limb. The displayed radial rate is \(-C_t\), positive at disappearance. The local edge orientation supplies the spatial projection.
 
@@ -279,7 +279,7 @@ Given an aperture-position covariance \(\Sigma_x\), the timing variance for one 
 
 For planning, a one-metre displacement is a sensitivity scenario. A measured fix, antenna-to-aperture offset and height datum support a station-specific error estimate. At ridge switches or where plausible displacements change the contact count, compare the displaced contact sequences. An individual timing standard deviation presumes an identifiable crossing.
 
-When the aperture height comes from a terrain product with published vertical accuracy, the solver raises and lowers the aperture by that distance and repeats the calculation over the same UTC window. The field-sheet footer gives the largest absolute matched contact-time change by station and identifies the height source and its accuracy convention.
+The field sheet holds the adopted coordinates fixed for the prediction. For a planning scale at closest approach, it separately moves the aperture one metre east, north and up at the same reception UTC and projects each change in ray position onto the nominal outward and clockwise axes. Multiply each response by the contemplated signed ground displacement in metres and add the components. The outward component can be compared with the signed interval extreme. A clockwise component can also change clearance on a sloping skyline. These local coefficients describe the ray geometry; confidence in the station survey and the ground-to-aperture offset comes from the observer.
 
 The Observer note uses the errors published for the UTC day of closest approach. UT1 error in seconds maps to east–west aperture displacement through Earth's angular speed times distance from the rotation axis. The two polar-motion components use their respective terrestrial rotation axes. These are daily source uncertainties. Temporal interpolation and a contact's local crossing geometry are separate operations. [Astropy IERS tables](https://docs.astropy.org/en/stable/utils/iers.html)
 

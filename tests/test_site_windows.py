@@ -35,7 +35,6 @@ from grazetrace.predict import (
 from grazetrace.profile import draw_terrain_profile, focus_contacts, profile_figure
 from grazetrace.report_notes import astrometry_notes
 from grazetrace.session import PlanningSession
-from grazetrace.station_prediction import StationTimeline, compare_crossings
 from grazetrace.station_tracks import (
     contact_edge_difference_m,
     count_guide_reference,
@@ -102,21 +101,6 @@ class CampaignClock(unittest.TestCase):
                 (note,) = astrometry_notes(campaign, {}, measured)
                 self.assertIn("UT1−UTC", note.text)
                 self.assertIn("polar-motion tilt", note.text)
-
-    def test_displaced_crossings_can_appear_or_vanish_in_the_window(self):
-        time = np.arange(7)
-        clear = StationTimeline(np.ones(7), [], False, None, time, {})
-        dark = clear._replace(
-            dark=[[0, 1.5], [3.5, 5.5]], clearance_m=np.array([-2, -1, 1, 2, -2, -1, 1])
-        )
-        displaced = dark._replace(dark=[[0, 1.75]])
-        self.assertEqual(
-            compare_crossings(clear, [dark]), {"shift_s": [], "counts": [3]}
-        )
-        self.assertEqual(
-            compare_crossings(dark, [displaced]),
-            {"shift_s": [[None, 0.25], ["changed", "changed"]], "counts": [1]},
-        )
 
     def test_timeline_reads_outermost_first_even_when_ground_offsets_disagree(self):
         event = {
@@ -442,10 +426,11 @@ class StationWindows(unittest.TestCase):
             compact["prediction"]["stations"], original["prediction"]["stations"]
         )
         east, west = views[0]["stations"]
-        shifts = compact["prediction"]["stations"]["East"]["site_sensitivity"]["height"]
-        self.assertEqual(shifts["metres"], 4)
-        self.assertEqual(len(shifts["shift_s"]), len(east["dark"]))
-        self.assertNotIn("site_sensitivity", west)
+        for view in views:
+            response = np.asarray(view["circumstances"]["aperture_enu_m_per_m"])
+            # The projection of an orthonormal terrestrial frame spans both
+            # sky-plane axes, up to small light-path corrections.
+            np.testing.assert_allclose(response.T @ response, np.eye(2), atol=0.01)
         self.assertNotIn("height_test_m", compact["stations"][0])
         for view in views:
             project = issued_project(dict(view, inputs={"event": event}))

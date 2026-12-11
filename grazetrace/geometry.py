@@ -275,11 +275,16 @@ def observing_circumstances(site, instant, star, catalogue, pressure_scale=1.0):
     # Rows are the adopted outward and clockwise axes, viewed from the station.
     s = ray[0]
     axes = np.array([normal, np.cross(s, normal)])
+    enu = local_enu(site)
+    shifts = aperture_steps(
+        site, instant.reshape(1), star, pressure_scale, projected[0], enu
+    )
     directions = np.array([catalogue_ray, barycentric, geometric, s])
     intercepts = (-1000 * (observer @ s)) * (directions @ axes.T)
     intercepts /= (directions @ s)[:, None]
     motion, parallax, solar = np.diff(intercepts, axis=0)
     return {
+        "aperture_enu_m_per_m": (shifts @ axes.T).tolist(),
         "ray_shifts_m": {
             "space_motion": motion.tolist(),
             "parallax": parallax.tolist(),
@@ -310,12 +315,8 @@ def observing_circumstances(site, instant, star, catalogue, pressure_scale=1.0):
     }
 
 
-def ground_transect(site, time, star_position, pressure_scale=1.0):
-    """Local ground normal pointing out of the smooth grazing limit."""
-    projected, _, _ = shadow_track(
-        site, time, star_position, pressure_scale=pressure_scale
-    )
-    radial = unit(projected[0])
+def local_enu(site):
+    """Local east, north, geodetic up unit vectors in terrestrial coordinates."""
     longitude, latitude, _ = site.to_geodetic()
     east = np.array([-np.sin(longitude), np.cos(longitude), 0])
     up = np.array(
@@ -325,16 +326,32 @@ def ground_transect(site, time, star_position, pressure_scale=1.0):
             np.sin(latitude),
         ]
     )
-    north = np.cross(up, east)
+    return np.array([east, np.cross(up, east), up])
+
+
+def aperture_steps(site, time, star_position, pressure_scale, projected, directions):
+    """Moon-centred ray shifts in metres for one-metre terrestrial steps at fixed UTC."""
     base = np.array([value.to_value(u.m) for value in site.to_geocentric()])
     derivatives = []
-    for step in (east, north):
+    for step in directions:
         displaced = EarthLocation.from_geocentric(*(base + step), unit=u.m)
         delta, _, _ = shadow_track(
             displaced, time, star_position, pressure_scale=pressure_scale
         )
-        derivatives.append((delta[0] - projected[0]) * 1000)
+        derivatives.append((delta[0] - projected) * 1000)
+    return np.array(derivatives)
+
+
+def ground_transect(site, time, star_position, pressure_scale=1.0):
+    """Local ground normal pointing out of the smooth grazing limit."""
+    projected, _, _ = shadow_track(
+        site, time, star_position, pressure_scale=pressure_scale
+    )
+    horizontal = local_enu(site)[:2]
+    derivatives = aperture_steps(
+        site, time, star_position, pressure_scale, projected[0], horizontal
+    )
     # At closest approach the time derivative of radius vanishes. Its spatial
     # gradient is therefore also the normal to the smooth ground limit.
-    bearing = unit(np.array(derivatives) @ radial)
-    return bearing[0] * east + bearing[1] * north
+    bearing = unit(derivatives @ unit(projected[0]))
+    return bearing @ horizontal
