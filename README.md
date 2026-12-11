@@ -2,6 +2,8 @@
 
 During a lunar graze, a star skims the Moon’s apparent edge (the limb). Lunar ridges can hide and reveal the star several times. Grazetrace helps you place telescopes and predict those contacts at each station.
 
+[How Grazetrace calculates a station contact](docs/graze_geometry.md#the-station-prediction) · [Identify the inputs and software behind an issued forecast](docs/data-acquisition.md#tracing-an-issued-prediction)
+
 ## Find a graze
 
 Browse the [2027 regional lunar graze calendars](https://jordens.github.io/grazetrace/calendars/). You can also generate a calendar for your own region and interval.
