@@ -30,29 +30,18 @@ class StationContacts:
         missing = [(None, None)] * len(site["dark"])
         self.modes = site.get("stellar_contact_modes_s", missing)
         self.errors = site.get("terrain_contact_errors", missing)
-        self.fresnel = site.get("fresnel_s", missing)
 
-    def contact_row(self, index, tests):
+    def contact_row(self, index):
         pair, side = divmod(index, 2)
         mode = self.modes[pair][side]
-        error = self.errors[pair][side]
-        effects = {"lunar": error["shift_s"] if error else None}
-        for key, trial in self.site.get("site_sensitivity", {}).items():
-            effects[key] = trial["shift_s"][pair][side] if "shift_s" in trial else None
         rate = self.rates[pair][side] if self.rates is not None else None
-        fresnel = self.fresnel[pair][side]
         return {
             "index": index,
             "kind": "R" if side else "D",
             "time": timing_with_uncertainty(
                 self.times[index], np.linalg.norm(mode) if mode is not None else None
             ),
-            "effects": [
-                f"{v:.2g}" if isinstance(v, (float, int)) else v or "—"
-                for v in (effects.get(key) for key in tests)
-            ],
             "rate": f"{rate:+.1f}" if rate is not None else "—",
-            "fresnel": f"{fresnel:.3f}" if fresnel is not None else "—",
         }
 
     def following_interval(self, index, fresnel_length_m):
@@ -84,12 +73,26 @@ class StationContacts:
                 peak = "≥ " + peak
             else:
                 shallow = fresnel_length_m is not None and magnitude < fresnel_length_m
-        return {"duration": duration_text, "peak": peak, "shallow": shallow}
+        sensitive = False
+        if not truncated:
+            for p, k in ((pair, side), (next_pair, next_side)):
+                error = self.errors[p][k]
+                sensitive |= bool(error and error["shift_s"] in ("turn", "window"))
+                sensitive |= any(
+                    "shift_s" in trial and trial["shift_s"][p][k] == "changed"
+                    for trial in self.site.get("site_sensitivity", {}).values()
+                )
+        return {
+            "duration": duration_text,
+            "peak": peak,
+            "shallow": shallow,
+            "sensitive": sensitive,
+        }
 
-    def group(self, tests, fresnel_length_m):
+    def group(self, fresnel_length_m):
         rows = []
         for index in contact_indices(self.site):
-            row = self.contact_row(index, tests)
+            row = self.contact_row(index)
             row["interval"] = (
                 self.following_interval(index, fresnel_length_m)
                 if index + 1 < len(self.times)
@@ -115,7 +118,7 @@ class StationContacts:
         }
 
 
-def table_notes(predicted, terrain_terms, *, extrema, slopes, optical):
+def table_notes(predicted, *, extrema, slopes):
     notes = []
     notes.append("D = disappearance, R = reappearance.")
     if extrema:
@@ -124,22 +127,10 @@ def table_notes(predicted, terrain_terms, *, extrema, slopes, optical):
         )
     if slopes:
         notes.append("Positive radial rate means the skyline rises past the ray.")
-    if optical:
-        notes.append(
-            "The Fresnel timescale is one Fresnel length divided by the crossing speed normal to the edge. A dash marks an unresolved or irregular crossing."
-        )
     if any("stellar_contact_modes_s" in site for site in predicted):
         notes.append(
             "Parentheses give the stellar catalogue 1σ in the last displayed digits. Duration uses the shared catalogue error at both ends."
         )
-    if terrain_terms:
-        notes.append(
-            "Lunar shift is the larger time displacement for raising or lowering the local skyline by the projected crest pixel’s RMS height error."
-        )
-        if "turn" in terrain_terms:
-            notes.append("“turn” marks a possible change in contact count.")
-        if "window" in terrain_terms:
-            notes.append("“window” marks a shift beyond the prediction window.")
     return notes
 
 
@@ -149,47 +140,25 @@ def contact_table(
     if not predicted:
         return ""
     stations = [StationContacts(site) for site in predicted]
-    terrain_terms = {
-        entry["shift_s"]
-        for station in stations
-        for pair in station.errors
-        for entry in pair
-        if entry is not None
-    }
-    tests = {}
-    if terrain_terms:
-        tests["lunar"] = "Lunar shift (s)"
-    for key, label in (
-        ("height", "Height shift (s)"),
-        ("horizontal", "Position shift (s)"),
-    ):
-        if any(key in site.get("site_sensitivity", {}) for site in predicted):
-            tests[key] = label
-    groups = [station.group(tests, fresnel_length_m) for station in stations]
+    groups = [station.group(fresnel_length_m) for station in stations]
     slopes = any(station.rates is not None for station in stations)
-    optical = any("fresnel_s" in site for site in predicted)
     extrema = any(
         "penetration_m" in site or "clearance_m" in site for site in predicted
     )
     headers = ["Duration (s)"]
     if slopes:
         headers.append("Radial rate (m/s)")
-    if optical:
-        headers.append("Fresnel timescale (s)")
     if extrema:
         headers.append("Peak separation (m)")
-    headers.extend(tests.values())
-    notes = table_notes(
-        predicted, terrain_terms, extrema=extrema, slopes=slopes, optical=optical
-    )
-    if "height" in tests or "horizontal" in tests:
+    notes = table_notes(predicted, extrema=extrema, slopes=slopes)
+    if any(
+        row["interval"] and row["interval"]["sensitive"]
+        for group in groups
+        for row in group["rows"]
+    ):
         notes.append(
-            "Site shifts give the largest absolute contact time change for the aperture displacements in Prediction details. “changed” marks an ambiguous or missing crossing."
+            "* A terrain or aperture displacement trial could not follow at least one endpoint of this interval."
         )
-        if "horizontal" in tests:
-            notes.append(
-                "Position shifts use displacements east, west, north and south."
-            )
     if any(
         row["interval"] and row["interval"]["shallow"]
         for group in groups
@@ -206,6 +175,5 @@ def contact_table(
         headers=headers,
         notes=notes,
         slopes=slopes,
-        optical=optical,
         extrema=extrema,
     )

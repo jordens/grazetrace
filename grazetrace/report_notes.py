@@ -9,7 +9,6 @@ from urllib.parse import parse_qs, urlsplit
 from astropy import units as u
 from astropy.coordinates import Angle
 
-from .campaign import contact_indices
 from .geometry import RAY_MODEL, REFERENCE_KM, fresnel_length
 from .ground import GLO90_NOTICE, elevation_accuracy
 from .station_tracks import contact_edge_difference_m
@@ -83,17 +82,56 @@ def aperture_notes(stations):
     }
     for warning in sorted(warnings):
         yield ModelNote("Lunar height errors", warning)
+    trials = {}
     for site in stations:
         for key, trial in site.get("site_sensitivity", {}).items():
-            description = f"{key.capitalize()} displacement ±{trial['metres']:g} m."
-            if trial.get("unavailable"):
-                description += " Terrain coverage unavailable."
+            source = (
+                (site.get("mapped_surface") or {}).get("dataset", "")
+                if key == "height"
+                else ""
+            )
+            trials.setdefault((key, trial["metres"], source), []).append(
+                (site["name"], trial)
+            )
+    for (key, metres, source), group in trials.items():
+        results = []
+        for name, trial in group:
+            shifts = [
+                v
+                for pair in trial.get("shift_s", [])
+                for v in pair
+                if isinstance(v, (int, float))
+            ]
+            if shifts:
+                results.append(f"{name} {max(shifts):.2g} s")
+            elif trial.get("unavailable"):
+                results.append(f"{name} outside terrain coverage")
             else:
-                counts = sorted(set(trial["counts"]))
-                if counts != [len(contact_indices(site))]:
-                    totals = " or ".join(map(str, counts))
-                    description += f" Displaced runs yielded {totals} contacts."
-            yield ModelNote(f"Station {site['name']}", description)
+                results.append(f"{name} no matched crossings")
+        yield ModelNote(
+            "Aperture sensitivity",
+            f"{source} {key} trial ±{metres:g} m. Largest matched timing shifts by station: {', '.join(results)}.".strip(),
+        )
+    lunar = [
+        v["shift_s"]
+        for s in stations
+        for p in s.get("terrain_contact_errors", [])
+        for v in p
+        if v and isinstance(v["shift_s"], (float, int))
+    ]
+    if lunar:
+        yield ModelNote(
+            "Lunar height sensitivity",
+            f"Shifting the skyline by the projected crest pixel RMS gives matched timing displacements of {min(lunar):.2g}–{max(lunar):.2g} s across the array.",
+        )
+    optical = [
+        v for s in stations for p in s.get("fresnel_s", []) for v in p if v is not None
+    ]
+    if optical:
+        yield ModelNote(
+            "Optical transition",
+            f"At regular crossings one Fresnel length normal to the edge takes {min(optical):.2g}–{max(optical):.2g} s across the array.",
+        )
 
 
 def astrometry_notes(campaign, event, circumstances):
