@@ -9,7 +9,7 @@ from urllib.parse import parse_qs, urlsplit
 from astropy import units as u
 from astropy.coordinates import Angle
 
-from .geometry import REFERENCE_KM, fresnel_length
+from .geometry import RAY_MODEL, REFERENCE_KM, fresnel_length
 from .ground import GLO90_NOTICE, elevation_accuracy
 from .station_tracks import contact_edge_difference_m
 
@@ -157,7 +157,7 @@ def astrometry_notes(campaign, event, circumstances):
 def light_path_notes(campaign, event, circumstances):
     if campaign.get("ray_model") in (
         "solar-monopole-midpoint",
-        "solar-midpoint-standard-air-v1",
+        RAY_MODEL,
     ):
         text = "First-order solar bending at the Earth–Moon chord midpoint"
         text += (
