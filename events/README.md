@@ -2,7 +2,7 @@
 
 The planner shows the [Berlin station project](berlin.project.json) as its example when opened without input files. It contains the seven-site plan for SAO 138464 on 2026-12-30. The [Berlin event definition](berlin.json) uses the Gaia DR3 stellar solution and provides a starting point for a fresh plan.
 
-To scout either event below, open its JSON in the planner, select a stretch of the graze limit and calculate the station array.
+Open an event JSON in Scout, select a stretch of the limit and calculate its station array.
 
 ## 16 Tauri over southern Brandenburg, 2026-12-21
 
@@ -18,11 +18,11 @@ The southern mean-limb limit passes 51.6715° N, 13.4350° E at 22:50:22 UTC, ab
 | D | 51.70684 | 13.43685 | 4 |
 | E | 51.70971 | 13.43700 | 6 |
 
-These are scouting positions. Check access and the southwestern sightline before choosing instrument coordinates. The heights used for this forecast came from the local DGM1 bare-earth survey and GCG2016 geoid. [Brandenburg DGM](https://geobasis-bb.de/lgb/de/geodaten/3d-produkte/gelaendemodell/)
+The forecast uses DGM1 bare-earth heights and the GCG2016 quasigeoid. Check access and the southwestern sightline before fixing the instrument positions. [Brandenburg DGM](https://geobasis-bb.de/lgb/de/geodaten/3d-produkte/gelaendemodell/)
 
 The Sun is 62° below the terrestrial horizon. The lunar disc is 93% illuminated, and the smooth limb at the graze position angle lies only about 2″ from the visible sunlit surface. A historical photoelectric occultation of 16 Tauri admitted a double-source fit. The predicted contacts follow one Gaia catalogue direction, so a recorded transition could have more than one step. [Historical occultation analysis](https://doi.org/10.1017/S1539299600000794)
 
-Station B has a predicted 0.16 s reappearance. Halving the timeline sample interval from 0.05 s to 0.025 s preserved all 26 contacts and moved each by at most 2.2 ms. This measures time-sampling sensitivity for the same terrain and astrometry. Actual timing also depends on terrain resolution, stellar structure and instrument position.
+Station B has a predicted 0.160 s reappearance. Halving the time step from 50 to 25 ms preserved all 26 contacts and moved each by at most 2.2 ms.
 
 ## ZC 3380 near Rheinsberg, 2027-01-12
 

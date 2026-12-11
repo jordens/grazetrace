@@ -21,4 +21,4 @@ For measured changes in contact time and count, see the [forecast comparison](..
 
 A surveyed site and contact UTC locate a point on the apparent limb. Comparing absolute contact times requires an independently calibrated clock.
 
-For field work, check access, lights and the actual horizon at the installed site. For a report, keep the measured position, height datum, telescope reference point, exposure and UTC calibration with the video. [IOTA recording resources](https://occultations.org/observing/educational-materials/equipment/) · [IOTA site and observation format](https://astro-limovie.info/jclo/reportform/ReportFormat1_0.txt)
+Record the instrument position, height datum, telescope reference point, exposure and UTC calibration with the video. [IOTA recording resources](https://occultations.org/observing/educational-materials/equipment/) · [IOTA site and observation format](https://astro-limovie.info/jclo/reportform/ReportFormat1_0.txt)

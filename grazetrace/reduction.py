@@ -173,7 +173,7 @@ def main(argv=None):
         "observations", type=Path, help="contact CSV or IOTA 2008 text report"
     )
     parser.add_argument(
-        "--iota-target", help="IOTA catalogue code and number, e.g. S79521"
+        "--iota-target", help="IOTA catalogue code and number, e.g. S138464"
     )
     parser.add_argument(
         "--output", type=Path, required=True, help="base name for the CSV and SVG"

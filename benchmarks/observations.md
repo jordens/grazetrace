@@ -7,7 +7,7 @@ For an expedition with an issued station project and an IOTA 2008 lunar report, 
 Reduction checks the issued input fingerprint. If a project predates that check, preserve the original and issue a new prediction to a separate file for the comparison.
 
 ```sh
-grazetrace reduce expedition.project.json observations.dat --iota-target S79521 --output reduction
+grazetrace reduce expedition.project.json observations.dat --iota-target S109952 --output reduction
 ```
 
 The CSV preserves the reported kind and UTC for every contact. To review a classification, edit the adopted kind in a copy and run `grazetrace reduce expedition.project.json reviewed.csv --output reviewed-reduction`. Each observer’s matching maximizes ordered same-kind pairs within `--gate` seconds, then minimizes their total absolute time difference. The SVG shows ray minus skyline at every observation and observed minus calculated time for matched contacts. The optional CSV column `time_accuracy_s` supplies the reported timing tolerance in seconds.
