@@ -1,7 +1,5 @@
 """Render a prediction as a live station report or self-contained field sheet."""
 
-import base64
-import gzip
 import io
 from datetime import UTC, datetime
 from pathlib import Path
@@ -177,14 +175,7 @@ def prediction_view(campaign, *, editable=False):
     if inputs.get("event", {}).get("terrain", inputs.get("dem")) == "ldem_16.lbl":
         prediction_title += " · coarse terrain preview"
     navigation.append(("prediction", prediction_title))
-    full_scan = inline_svg(plot)
-    if focus_contacts(campaign, panels):
-        timeline = inline_svg(plot)
-        full_scan = base64.b64encode(
-            gzip.compress(full_scan.encode(), compresslevel=3, mtime=0)
-        ).decode()
-    else:
-        timeline, full_scan = full_scan, None
+    focus_contacts(campaign, panels)
     epoch = datetime.fromisoformat(campaign["epoch"]).astimezone(UTC)
     sites = stations_outermost_first(campaign)
     predicted = [site for site in sites if "dark" in site]
@@ -222,8 +213,7 @@ def prediction_view(campaign, *, editable=False):
         editable=editable,
         station=active_station_name,
         title=prediction_title,
-        timeline=timeline,
-        full_scan=full_scan,
+        timeline=inline_svg(plot),
         limb_key=limb_key(panels["limb"]) if "limb" in panels else "",
         caption=profile_caption(campaign),
         contacts=contacts,

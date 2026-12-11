@@ -184,7 +184,6 @@ async function submitPlan(
   }
 }
 function displayView(result, fitArray) {
-  const fullScan = report.querySelector('#chart-extent[aria-pressed="true"]');
   currentView = result;
   views.delete(result.active);
   views.set(result.active, result);
@@ -194,7 +193,6 @@ function displayView(result, fitArray) {
   note.textContent = result.note;
   navigation.innerHTML = result.navigation;
   report.innerHTML = result.figure;
-  if (fullScan) report.querySelector("#chart-extent")?.click();
   showPrediction(result, fitArray);
   observeTerrain();
 }
