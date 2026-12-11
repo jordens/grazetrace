@@ -15,6 +15,7 @@ from .contact_table import contact_table
 from .corridor import ground_point
 from .figures import station_labels, stations_outermost_first
 from .geometry import fresnel_length, location, unit
+from .ground import instrument_offset
 from .identity import generator, prediction_build
 from .landmarks import station_landmarks
 from .profile import limb_key, profile_figure
@@ -288,6 +289,9 @@ def render_report(
         view=view,
         notices=notices,
         map_data=map_data,
+        instrument_offset_m=instrument_offset(view["event"] or {})
+        if editable
+        else None,
         chart=chart,
         editable=editable,
         standalone=not editable,

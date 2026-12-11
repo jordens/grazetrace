@@ -1,18 +1,14 @@
 import unittest
 from xml.etree import ElementTree
 
-from grazetrace.contact_table import contact_table, timing_with_uncertainty
+from grazetrace.contact_table import contact_table
 
 
 class ContactTable(unittest.TestCase):
-    def test_small_catalogue_uncertainty_is_visible_in_seconds(self):
-        self.assertEqual(timing_with_uncertainty(1, 0.0004), "1.0000(4)")
-        self.assertEqual(timing_with_uncertainty(12.334, 0.005), "12.334(5)")
-
-    def test_duration_preserves_common_stellar_shift_and_contact_turn(self):
+    def test_times_and_durations_show_milliseconds_with_catalogue_modes(self):
         site = {
             "name": "A",
-            "dark": [[1, 2]],
+            "dark": [[1.00049, 2.00051]],
             "penetration_m": [8.7],
             "contact_angle_deg": [[12.102, 12.065]],
             "penetration_angle_deg": [12.086],
@@ -25,8 +21,8 @@ class ContactTable(unittest.TestCase):
         self.assertEqual(
             [[td.text for td in row.findall("td")] for row in rows],
             [
-                ["D", "1.0000(10)", "12.102", "1.000(0) *", "+8.7", "12.086"],
-                ["R", "2.0000(10)", "12.065", None, None, None],
+                ["D", "1.000", "12.102", "1.000 *", "+8.7", "12.086"],
+                ["R", "2.001", "12.065", None, None, None],
             ],
         )
 
@@ -45,20 +41,20 @@ class ContactTable(unittest.TestCase):
                 ["".join(td.itertext()).strip() for td in row.findall("td")]
                 for row in rows
             ],
-            [["R", "3.00", "5.00", "-2.5"], ["D", "8.00", "≥ 4.00", "≥ +6.0"]],
+            [["R", "3.000", "5.000", "-2.5"], ["D", "8.000", "≥ 4.000", "≥ +6.0"]],
         )
         # Map highlights use indices in the original sequence, including window edges.
         self.assertEqual(
             [row.find(".//button").get("data-contact") for row in rows], ["1", "2"]
         )
         self.assertIn(
-            "dark at window start · duration ≥ 3.00 s · penetration ≥ 4.0 m", table
+            "dark at window start · duration ≥ 3.000 s · penetration ≥ 4.0 m", table
         )
 
     def test_entirely_dark_window_has_bounds_without_contacts(self):
-        site = {"name": "A", "dark": [[-5, 6]], "clipped": [True, True]}
+        site = {"name": "A", "dark": [[-5, 6.0009]], "clipped": [True, True]}
         table = contact_table([site])
-        self.assertIn("Dark throughout this window · duration ≥ 11.00 s", table)
+        self.assertIn("Dark throughout this window · duration ≥ 11.000 s", table)
         self.assertNotIn("<td>D</td>", table)
         self.assertNotIn("<td>R</td>", table)
 

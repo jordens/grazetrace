@@ -32,6 +32,7 @@ from .station_tracks import (
     matched_angle_clock,
     synoptic_skyline,
 )
+from .templating import display_utc
 from .transect import crossing_bands
 
 
@@ -292,7 +293,7 @@ def limb_horizontal_axis(ridge, campaign):
         ridge.set_xticks(tick_times, labels=labels)
         ridge.set_axisbelow(True)
         ridge.grid(axis="x", linewidth=0.5, color="0.80")
-        ridge.set_xlabel("Axis angle east of lunar north (°)")
+        ridge.set_xlabel("Axis angle east of projected lunar north (°)")
     else:
         ridge.set_xlabel("Reference reception time (s from timeline origin)")
         reading_grid(ridge)
@@ -438,9 +439,7 @@ def profile_figure(campaign, *, timeline=False, standalone=False, focus=False):
     if reference.utcoffset() is None:
         raise ValueError("the profile epoch needs a time zone")
     reference = reference.astimezone(UTC)
-    origin = reference.replace(tzinfo=None)
-    clock = origin.isoformat(sep=" ") if standalone else origin.time().isoformat()
-    time_label = f"Seconds from {clock} UTC"
+    time_label = f"Seconds from {display_utc(reference, clock_only=not standalone)}"
     sites = campaign["stations"]
     figure = report_figure(6.3)
     if timeline and all("dark" in site for site in sites):
@@ -494,7 +493,7 @@ def profile_figure(campaign, *, timeline=False, standalone=False, focus=False):
                 )
             if independent:
                 panel.set_xlabel(
-                    "Axis angle east of lunar north (°, independent scale)"
+                    "Axis angle east of projected lunar north (°, independent scale)"
                 )
                 # GridSpec apportions the available height in these ratios.
                 # Preserve both physical origins and give one kilometre equal ink.
