@@ -32,7 +32,7 @@ from grazetrace.predict import (
     orientation_scales,
     predict,
 )
-from grazetrace.profile import focus_contacts, profile_figure
+from grazetrace.profile import draw_terrain_profile, focus_contacts, profile_figure
 from grazetrace.report_notes import astrometry_notes
 from grazetrace.session import PlanningSession
 from grazetrace.station_prediction import StationTimeline, compare_crossings
@@ -54,6 +54,25 @@ def timeline_panels(event):
 
 
 class CampaignClock(unittest.TestCase):
+    def test_depth_colours_share_the_visible_skyline_and_crest_range(self):
+        event = {
+            "relief": [0, 0, 0, 0],
+            "limb_depth_km": [150, -34, 20, 20],
+            "crests": {
+                "depth_unit": "km",
+                "markers": [(1, -10, -34), (2, -500, 140), (3, -10, 78)],
+            },
+        }
+        for right, limit in [(2, 40), (3, 80)]:
+            axis = report_figure(3).subplots()
+            axis.set(xlim=(1, right), ylim=(-0.1, 0.1))
+            draw_terrain_profile(axis, event, np.arange(4), standalone=False)
+            crests, skyline = axis.collections
+            self.assertEqual(crests.get_clim(), (-limit, limit))
+            np.testing.assert_allclose(
+                skyline.get_colors()[1], crests.to_rgba(-34), atol=1 / 255
+            )
+
     def test_observer_note_uses_adopted_iers_series_or_applied_rotation(self):
         site = location({"latitude": 52.4, "longitude": 13.5, "height": 87})
         with iers.conf.set_temp("auto_download", False):

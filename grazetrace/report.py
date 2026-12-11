@@ -17,7 +17,7 @@ from .figures import station_labels, stations_outermost_first
 from .geometry import fresnel_length, location, unit
 from .identity import format_build, generator
 from .landmarks import station_landmarks
-from .profile import focus_contacts, limb_key, profile_figure
+from .profile import limb_key, profile_figure
 from .report_notes import (
     elevation_credits,
     model_sources,
@@ -153,7 +153,7 @@ def prediction_view(campaign, *, editable=False):
     navigation = []
     guide = None
     count_reference = count_guide_reference(campaign)
-    plot = profile_figure(campaign, timeline=True)
+    plot = profile_figure(campaign, timeline=True, focus=True)
     panels = {axis.get_label(): axis for axis in plot.axes}
     if "transect" in campaign:
         navigation.append(("sites", "Station map"))
@@ -175,7 +175,6 @@ def prediction_view(campaign, *, editable=False):
     if inputs.get("event", {}).get("terrain", inputs.get("dem")) == "ldem_16.lbl":
         prediction_title += " · coarse terrain preview"
     navigation.append(("prediction", prediction_title))
-    focus_contacts(campaign, panels)
     epoch = datetime.fromisoformat(campaign["epoch"]).astimezone(UTC)
     sites = stations_outermost_first(campaign)
     predicted = [site for site in sites if "dark" in site]
