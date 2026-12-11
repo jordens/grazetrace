@@ -6,6 +6,8 @@ The 5.19 installer manifest confirms that the 15 DE431 tables, LOLA profile, exp
 
 ## How large is each difference?
 
+For plot axes, height datums, sign conventions and conversions between the outputs, use the [graze profile conversion sheet](profile-conventions.md).
+
 The magnitude column uses the physical coordinate of the comparison. A ray shift is in the fixed-aperture Moon-centred plane, with components outward and clockwise. A skyline residual is radial; an ephemeris comparison is a 3-D vector length; a site displacement is terrestrial. For spatial quantities the descriptive size bins are **S1** below 1 m, **S2** 1 to <10 m, **S3** 10 to <100 m and **S4** ≥100 m. A bin always applies to the named measurement or trial. A dash means the program-to-program magnitude is unknown. A correction against vacuum, a horizontal sample spacing and a provider uncertainty are different quantities.
 
 **Evidence** is scored for the stated difference: **3** for directly checked values or representation, **2** for an identified input difference quantified in one solver, **1** for an inference supported by documentation or structure, **0** for an unestablished difference. No matched 5.19 station output was used; attribution of a measured 5.19 contact residual therefore remains open for every row.
