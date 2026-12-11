@@ -90,10 +90,6 @@ class StationContacts:
             for p, k in ((pair, side), (next_pair, next_side)):
                 error = self.errors[p][k]
                 sensitive |= bool(error and error["shift_s"] in ("turn", "window"))
-                sensitive |= any(
-                    "shift_s" in trial and trial["shift_s"][p][k] == "changed"
-                    for trial in self.site.get("site_sensitivity", {}).values()
-                )
         return {
             "duration": duration_text,
             "peak": peak,
@@ -146,7 +142,7 @@ def table_notes(predicted, *, extrema):
     notes.append("D = disappearance, R = reappearance.")
     if extrema:
         notes.append(
-            "Extreme is the largest separation in the sampled interval: positive in darkness, negative in clear sky."
+            "Extreme is the largest sampled radial separation between ray and skyline during the interval. Positive in darkness, negative in clear sky."
         )
     if any("stellar_contact_modes_s" in site for site in predicted):
         notes.append(
@@ -184,7 +180,7 @@ def contact_table(
         for row in group["rows"]
     ):
         notes.append(
-            "* A terrain or aperture displacement trial could not follow at least one endpoint of this interval."
+            "* The lunar crest-height trial could not follow at least one endpoint of this interval."
         )
     if any(
         row["interval"] and row["interval"]["shallow"]

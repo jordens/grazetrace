@@ -24,6 +24,7 @@ from .geometry import (
     RAY_MODEL,
     REFERENCE_KM,
     ground_transect,
+    local_enu,
     location,
     observing_circumstances,
     pressure_ratio,
@@ -408,16 +409,8 @@ def array_profile(
     )
     circumstances.update(orientation_scales(centre, site))
     anchor = array.anchor
-    lon = origin.lon.rad
-    east = np.array([-np.sin(lon), np.cos(lon), 0.0])
-    up = np.array(
-        [
-            np.cos(origin.lat.rad) * np.cos(lon),
-            np.cos(origin.lat.rad) * np.sin(lon),
-            np.sin(origin.lat.rad),
-        ]
-    )
-    azimuth = np.degrees(np.arctan2(normal @ east, normal @ np.cross(up, east))) % 360
+    east, north, _ = local_enu(origin)
+    azimuth = np.degrees(np.arctan2(normal @ east, normal @ north)) % 360
     origin_xyz = array.origin_xyz
     local_zero = (site.itrs.cartesian.xyz.to_value(u.m) - origin_xyz) @ normal
     offset_scale = axis @ normal

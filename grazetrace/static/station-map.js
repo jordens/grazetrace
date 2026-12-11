@@ -549,6 +549,10 @@ function showStationPosition(site, pan = false) {
 }
 
 function drawStations() {
+  const terrainHeading = document.querySelector("#terrain-height-heading");
+  if (document.querySelector("#elevation-data"))
+    terrainHeading.href = "#elevation-data";
+  else terrainHeading.removeAttribute("href");
   for (const [name, pin] of stationPins) {
     if (stations.some((site) => site.name === name)) continue;
     pin.remove();

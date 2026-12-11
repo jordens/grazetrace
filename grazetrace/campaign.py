@@ -121,7 +121,6 @@ def issued_project(campaign):
         "stellar_contact_modes_s",
         "terrain_contact_errors",
         "terrain_error_warning",
-        "site_sensitivity",
         "sampling_sensitive",
         "sampling_comparison",
     )

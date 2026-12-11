@@ -23,13 +23,13 @@ class HeightUnavailable(ValueError):
 
 
 def elevation_accuracy(source):
-    """Vertical displacement (m) and its published meaning for a known source."""
+    """Published vertical accuracy of the elevation product."""
     if source == "Copernicus GLO-90" or (source or "").startswith(
         "Copernicus GLO-90 surface estimate ("
     ):
-        return 4.0, "Absolute surface-height accuracy <4 m (90% linear error)."
+        return "Absolute surface-height accuracy <4 m (90% linear error)."
     if (source or "").startswith("GeoBasis-DE / LGB DGM1"):
-        return 0.3, "LGB specifies ground-height accuracy of ±0.3 m."
+        return "LGB specifies ground-height accuracy of ±0.3 m."
     return None
 
 

@@ -9,6 +9,7 @@ from urllib.parse import parse_qs, urlsplit
 from astropy import units as u
 from astropy.coordinates import Angle
 
+from .campaign import contact_indices
 from .geometry import RAY_MODEL, REFERENCE_KM, fresnel_length
 from .ground import GLO90_NOTICE, elevation_accuracy
 from .station_tracks import contact_edge_difference_m
@@ -41,10 +42,11 @@ def elevation_credits(stations):
                 and source.endswith(") with NGA EGM2008. " + GLO90_NOTICE)
             ):
                 # The project carries each tile ID; the sheet needs one provider notice.
-                source = (
-                    "GLO-90 · Copernicus global 90 m surface model, including vegetation and buildings. NGA EGM2008 geoid. "
-                    + GLO90_NOTICE
+                credits.add(
+                    "GLO-90 · Copernicus global 90 m surface model, including vegetation and buildings. "
+                    f"{accuracy} NGA EGM2008 geoid. {GLO90_NOTICE}"
                 )
+                continue
             elif source == sample.get("source"):
                 label = sample.get("dataset")
                 if label == "DGM1" and source.startswith("GeoBasis-DE / LGB DGM1"):
@@ -53,7 +55,7 @@ def elevation_credits(stations):
                     )
                 elif label and label != source:
                     source = f"{label} · {source}"
-            credits.add(f"{source} {accuracy[1]}" if accuracy else source)
+            credits.add(f"{source} {accuracy}" if accuracy else source)
     return sorted(credits)
 
 
@@ -67,6 +69,20 @@ def model_sources(campaign, predicted):
     notes = []
     if time := provenance.get("computed_utc"):
         notes.append(ModelNote("Calculated at", time))
+    if steps := circumstances.get("aperture_enu_m_per_m"):
+        where = f"station {site['name']}" if site else "the mean-limit origin"
+        outward, clockwise = (
+            ", ".join(f"{v:+.2f}" for v in column)
+            for column in zip(*steps, strict=True)
+        )
+        notes.append(
+            ModelNote(
+                "Aperture positioning",
+                f"For independent 1 m moves east, north and up at {where}, the outward ray shifts at closest approach are {outward} m, respectively. "
+                f"The clockwise shifts are {clockwise} m. "
+                "Compare the outward shift with the interval extreme; a clockwise shift also samples a different part of the skyline.",
+            )
+        )
     return [
         *notes,
         *astrometry_notes(campaign, event, circumstances),
@@ -83,38 +99,6 @@ def aperture_notes(stations):
     }
     for warning in sorted(warnings):
         yield ModelNote("Lunar height errors", warning)
-    trials = {}
-    for site in stations:
-        for key, trial in site.get("site_sensitivity", {}).items():
-            source = (
-                (site.get("mapped_surface") or {}).get("dataset", "")
-                if key == "height"
-                else ""
-            )
-            trials.setdefault((key, trial["metres"], source), []).append(
-                (site["name"], trial)
-            )
-    for (key, metres, source), group in trials.items():
-        results = []
-        for name, trial in group:
-            shifts = [
-                v
-                for pair in trial.get("shift_s", [])
-                for v in pair
-                if isinstance(v, (int, float))
-            ]
-            if shifts:
-                results.append(f"{name} {max(shifts):.2g} s")
-            elif trial.get("unavailable"):
-                results.append(f"{name} outside terrain coverage")
-            else:
-                results.append(f"{name} no matched crossings")
-            if any("changed" in pair for pair in trial.get("shift_s", [])):
-                results[-1] += " (some crossings lost their match)"
-        yield ModelNote(
-            "Aperture sensitivity",
-            f"{source} {key} trial ±{metres:g} m. Largest absolute matched contact-time change by station: {', '.join(results)}.".strip(),
-        )
     lunar = [
         v["shift_s"]
         for s in stations
@@ -309,10 +293,9 @@ def terrain_notes(campaign, site, circumstances):
             if entry
         ]
         if heights:
-            terrain += f" Native pixel-height RMS at contact crests is {min(heights):.2g}–{max(heights):.2g} m."
-        elif "skyline_above_sphere_m" in circumstances:
-            low, high = circumstances["skyline_above_sphere_m"]
-            terrain += f" The sampled skyline lies {low:+.0f} to {high:+.0f} m relative to the reference sphere."
+            terrain += f" Available native pixel-height RMS at contact crests spans {min(heights):.2g}–{max(heights):.2g} m."
+        elif site and contact_indices(site):
+            terrain += " Crest-height RMS at the contacts is unavailable."
         if terrain.startswith("Global"):
             terrain_links = (
                 ("PDS grid", "https://pds-geosciences.wustl.edu/missions/lro/lola.htm"),
