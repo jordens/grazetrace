@@ -59,6 +59,7 @@ def placement_guide(campaign, limits, band):
         if frame
         else [origin.lat.deg, origin.lon.deg],
         "station_parallels": parallels,
+        "scan": campaign.get("map_scan"),
         "offsets": offsets.tolist(),
         "points": transect,
         "band": list(band),

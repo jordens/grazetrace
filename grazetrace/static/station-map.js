@@ -68,8 +68,60 @@ function drawPlacementAxis() {
       line.map((p) => localPoint(...p)),
       { color: "#476760", weight: 1.5, dashArray: "6 4", interactive: false },
     ).addTo(placementAxis);
+  const scan = guide?.scan;
+  const key = document.getElementById("scan-key");
+  key.hidden = !scan;
+  if (scan) {
+    const path = scan.points.map(([lat, lon]) => localPoint(lat, lon));
+    const projected = path.map((p) => map.project(p, 18));
+    L.polyline(path, {
+      interactive: false,
+      opacity: 1,
+      color: "white",
+      weight: 4,
+    }).addTo(placementAxis);
+    L.polyline(path, {
+      color: "#802568",
+      className: "limb-scan",
+      weight: 2.4,
+      opacity: 1,
+    })
+      .addTo(placementAxis)
+      .bindTooltip("", { sticky: true })
+      .on("mousemove", ({ target, latlng }) => {
+        const pointer = map.project(latlng, 18);
+        let best = Infinity,
+          seconds;
+        for (let i = 1; i < path.length; i++) {
+          const a = projected[i - 1],
+            b = projected[i];
+          const p = L.LineUtil.closestPointOnSegment(pointer, a, b);
+          const distance = p.distanceTo(pointer);
+          if (distance < best) {
+            best = distance;
+            const fraction = a.distanceTo(p) / (a.distanceTo(b) || 1);
+            seconds =
+              scan.points[i - 1][2] +
+              fraction * (scan.points[i][2] - scan.points[i - 1][2]);
+          }
+        }
+        const utc = new Date(
+          Date.parse(scan.epoch) + Math.round(seconds * 10) * 100,
+        );
+        target.setTooltipContent(
+          utc.toISOString().slice(0, 21).replace("T", " ") + " UTC",
+        );
+      });
+    const direction = ["N", "NE", "E", "SE", "S", "SW", "W", "NW"][
+      Math.round(scan.dark_bearing / 45) % 8
+    ];
+    key.textContent =
+      "Plum line · lunar limb scan at " +
+      scan.height_m.toFixed(1) +
+      " m WGS84 · occulted toward " +
+      direction;
+  }
 }
-map.on("zoomend", drawPlacementAxis);
 drawPlacementAxis();
 
 const sightLayer = L.layerGroup().addTo(map);

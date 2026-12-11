@@ -14,6 +14,10 @@ test("the station sheet links contacts offline and prints in light", async ({
   await page.context().setOffline(true);
   await page.goto(pathToFileURL(file).href);
   const mapData = JSON.parse(await page.locator("#map-data").textContent());
+  if (mapData.guide?.scan) {
+    await expect(page.locator("#scan-key")).toContainText("occulted toward");
+    await expect(page.locator("#map path.limb-scan")).toBeAttached();
+  }
   const download = page.waitForEvent("download");
   await page.getByRole("button", { name: "Download project" }).click();
   const saved = await json(await (await download).createReadStream());
