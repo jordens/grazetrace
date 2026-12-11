@@ -5,6 +5,7 @@ from datetime import UTC, datetime, timedelta
 import numpy as np
 import spiceypy as spice
 from astropy import units as u
+from astropy.coordinates import EarthLocation
 from astropy.time import Time
 from astropy.utils import iers
 
@@ -35,6 +36,7 @@ from .geometry import (
 from .ground import station_aperture
 from .lighting import skyline_illumination
 from .lunar_map import lunar_map, project_limb
+from .map_scan import ground_scan
 from .provenance import prediction_provenance
 from .shadow import (
     axis_angle,
@@ -444,6 +446,26 @@ def forecast(
     if synoptic:
         cut["station_limb_tracks"] = synoptic.tracks
         cut["plot_limits"] = synoptic.plot_limits(reference["name"])
+    if draw_crests and stations:
+        map_origin = EarthLocation.from_geodetic(
+            origin.lon, origin.lat, stations[0]["height"] * u.m
+        )
+        vertices = ground_scan(
+            map_origin,
+            normal,
+            (centre, seconds),
+            (np.radians(angle), (REFERENCE_KM - sphere_height) * 1000),
+            (profile_seconds, relief),
+            star,
+            pressure_scale,
+        )
+        if vertices:
+            cut["map_scan"] = {
+                "points": vertices,
+                "epoch": centre.utc.isot + "Z",
+                "height_m": stations[0]["height"],
+                "dark_bearing": (azimuth + 180) % 360,
+            }
     return {
         "title": event["title"],
         "source": f"{terrain.description}.",
