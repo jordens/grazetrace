@@ -163,67 +163,43 @@ def draw_limb(ridge, counts, campaign, time, *, standalone):
     if field := campaign.get("crests"):
         extent = np.asarray(field["extent"]) * [1, 1, 0.001, 0.001]
         pixels = crest_pixels(field)
-        cmap = None
+        rows, columns = pixels.shape
+        times = extent[0] + (np.arange(columns) + 0.5) * np.diff(extent[:2]) / columns
+        dh = (extent[3] - extent[2]) / rows
+        levels = extent[2] + (np.arange(rows) + 0.5) * dh
+        below = levels[:, None] < np.interp(times, trace_time, relief) - dh
         if "depth_unit" in field:
             cmap = depth_colormap()
-            # The skyline line already represents the winning crest.
-            rows, columns = pixels.shape
-            dt = (extent[1] - extent[0]) / columns
-            dh = (extent[3] - extent[2]) / rows
-            times = extent[0] + (np.arange(columns) + 0.5) * dt
-            skyline = np.interp(times, trace_time, relief)
-            levels = extent[2] + (np.arange(rows) + 0.5) * dh
-            below = levels[:, None] < skyline - dh
-            pixels = np.where(below, pixels, np.nan)
+            row, col = np.nonzero(below & np.isfinite(pixels))
             # Symmetric hundreds of km keep the same scale for nearby stations.
             limit = max(
                 100,
                 100
                 * np.ceil(
                     max(
-                        np.max(np.abs(pixels[np.isfinite(pixels)]), initial=0),
+                        np.max(np.abs(pixels[row, col]), initial=0),
                         np.max(np.abs(depth), initial=0),
                     )
                     / 100
                 ),
             )
+            low_colour = -limit
         else:
-            # Saved predictions with the original categorical side raster.
-            palette = np.array(
-                [
-                    [0, 0, 0, 0],
-                    [144, 71, 34, 255],
-                    [42, 94, 135, 255],
-                    [78, 71, 99, 255],
-                ],
-                dtype=np.uint8,
-            )
-            pixels = palette[pixels]
-            limit = 1
-        image = ridge.imshow(
-            pixels,
+            row, col = np.nonzero(below & (pixels != 0))
+            cmap = ListedColormap(["#904722", "#2a5e87", "#4e4763"])
+            low_colour, limit = 1, 3
+        image = ridge.scatter(
+            times[col],
+            levels[row],
+            c=pixels[row, col],
+            s=(1.5 * SKYLINE_WIDTH) ** 2,
+            linewidths=0,
             cmap=cmap,
-            vmin=-limit,
+            vmin=low_colour,
             vmax=limit,
-            extent=extent,
-            origin="lower",
-            aspect="auto",
-            interpolation="none",
             zorder=1.5,
             gid="terrain-crests",
         )
-        # A crest within one raster height bin of the envelope is unresolved
-        # from the skyline at this display resolution. Give the line that bin.
-        bin_height = (extent[3] - extent[2]) / pixels.shape[0]
-        floor = min(extent[2], relief.min() - bin_height)
-        outline = np.vstack(
-            (
-                (trace_time[0], floor),
-                np.column_stack((trace_time, relief - bin_height)),
-                (trace_time[-1], floor),
-            )
-        )
-        image.set_clip_path(Polygon(outline, transform=ridge.transData))
         if standalone and "depth_unit" in field:
             figure_height = ridge.figure.get_figheight()
             key = ridge.figure.colorbar(
@@ -424,6 +400,12 @@ def focus_contacts(campaign, panels):
             axis.set_ylim(low - dy, high + dy)
 
     frame(ridge, sample_time, relief, utc)
+    for crests in ridge.findobj(lambda artist: artist.get_gid() == "terrain-crests"):
+        # SVG backends otherwise emit even the markers outside the focused view.
+        xy = crests.get_offsets()
+        visible = np.all((xy >= ridge.viewLim.min) & (xy <= ridge.viewLim.max), axis=1)
+        crests.set_offsets(xy[visible])
+        crests.set_array(crests.get_array()[visible])
     if independent := panels.get("synoptic"):
         frame(independent, *synoptic_skyline(campaign), np.array([]))
         grid = ridge.get_subplotspec().get_gridspec()
