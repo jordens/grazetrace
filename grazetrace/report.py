@@ -181,6 +181,8 @@ def prediction_view(campaign, *, editable=False):
     light_time = campaign.get("circumstances", {}).get("light_time_s")
     contacts = contact_table(
         predicted,
+        tracks=campaign.get("station_limb_tracks"),
+        epoch=campaign["epoch"],
         labels=station_labels(campaign["stations"]),
         active_station=active_station_name if "relief" in campaign else None,
         fresnel_length_m=fresnel_length(light_time) if light_time else None,

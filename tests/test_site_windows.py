@@ -186,7 +186,9 @@ class CampaignClock(unittest.TestCase):
         self.assertEqual(counts.get_xlim()[0], 0)
         self.assertAlmostEqual(limb.bbox.ymin, timeline.bbox.ymax)
         self.assertEqual(limb.get_xlim(), (0, 4))
-        self.assertIn("11.000", [tick.get_text() for tick in limb.get_xticklabels()])
+        ticks = [float(tick.get_text()) for tick in limb.get_xticklabels()]
+        self.assertGreaterEqual(len(ticks), 4)
+        np.testing.assert_allclose(np.diff(ticks), np.diff(ticks)[0])
         # A quarter of the *angular* span (14° → 13°) takes only 2/3 s.
         xy = limb.transData.transform([(0, 0), (2 / 3, 0), (4, 0)])[:, 0]
         self.assertAlmostEqual((xy[1] - xy[0]) / (xy[2] - xy[0]), 0.25)

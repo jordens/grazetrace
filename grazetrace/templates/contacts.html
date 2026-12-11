@@ -1,15 +1,22 @@
 <section id="contacts">
+  {% set contact_columns = 2 + angles %}
+  {% set interval_columns = 1 + (1 + angles if extrema else 0) %}
   <h2>Contact times</h2>
   <div class="contact-table">
     <table>
+      {% if epoch %}<caption>Reception times in seconds from {{ epoch }}</caption>{% endif %}
       <thead>
         <tr>
-          <th>Station</th>
-          <th>Contact</th>
+          <th rowspan="2" scope="col">Station</th>
+          <th colspan="{{ contact_columns }}" scope="colgroup">Contact</th>
+          <th colspan="{{ interval_columns }}" scope="colgroup">Following interval</th>
+        </tr>
+        <tr>
+          <th>D/R</th>
           <th>Time (s)</th>
-          {% for label in headers %}
-            <th>{{ label }}</th>
-          {% endfor %}
+          {% if angles %}<th>Axis angle (°)</th>{% endif %}
+          <th>Duration (s)</th>
+          {% if extrema %}<th>Extreme (m)</th>{% if angles %}<th>Angle at extreme (°)</th>{% endif %}{% endif %}
         </tr>
       </thead>
       {% for group in groups %}
@@ -33,15 +40,17 @@
               {% else %}
                 <td>{{ row.time }}</td>
               {% endif %}
+              {% if angles %}<td>{{ row.angle }}</td>{% endif %}
               <td{% if row.interval %} class="interval"{% endif %}>{{ row.interval.duration if row.interval else "" }}{% if row.interval and row.interval.sensitive %} *{% endif %}</td>
-                {% if slopes %}<td>{{ row.rate }}</td>{% endif %}
-                {% if extrema and row.interval %}<td class="interval">{{ row.interval.peak }}{% if row.interval.shallow %} †{% endif %}</td>{% endif %}
-                {% if extrema and not row.interval %}<td></td>{% endif %}
+              {% if extrema %}
+                <td{% if row.interval %} class="interval"{% endif %}>{{ row.interval.peak if row.interval else "" }}{% if row.interval and row.interval.shallow %} †{% endif %}</td>
+                {% if angles %}<td{% if row.interval %} class="interval"{% endif %}>{{ row.interval.angle if row.interval else "" }}</td>{% endif %}
+              {% endif %}
             </tr>
           {% else %}
             <tr>
               <th scope="rowgroup">{{ label }}{{ group.warning }}</th>
-              <td colspan="{{ headers | length + 2 }}">{{ group.empty }}</td>
+              <td colspan="{{ contact_columns + interval_columns }}">{{ group.empty }}</td>
             </tr>
           {% endfor %}
         </tbody>

@@ -12,7 +12,6 @@ from matplotlib.colors import ListedColormap
 from matplotlib.markers import TICKUP
 from matplotlib.patches import Patch, Polygon
 from matplotlib.ticker import MaxNLocator
-from matplotlib.transforms import ScaledTranslation
 
 from .campaign import contact_indices
 from .crests import marker_coordinates
@@ -28,7 +27,6 @@ from .figures import (
 from .geometry import location
 from .station_tracks import (
     contact_times,
-    count_guide_reference,
     draw_station_limb,
     mark_contacts,
     matched_angle_clock,
@@ -287,36 +285,20 @@ def limb_horizontal_axis(ridge, campaign):
         ticks = MaxNLocator(nbins=6).tick_values(lo, hi)
         ticks = ticks[(ticks >= lo) & (ticks <= hi)]
         tick_times = np.interp(ticks, arc, sample_time)
-        reference = count_guide_reference(campaign)
-        labels = [f"{tick:g}" for tick in ticks]
-        if reference is not None and left <= reference[1] <= right:
-            guide, instant = reference
-            # The count ruler starts at the right spine. Keep its zero and the
-            # reference label legible even when the shared scan ends there.
-            keep = np.abs(ticks - guide) > 0.09 * (hi - lo)
-            tick_times = np.append(tick_times[keep], instant)
-            labels = [f"{tick:g}" for tick in ticks[keep]] + [f"{guide:.3f}"]
+        labels = [
+            np.format_float_positional(round(tick % 360, 9) % 360, trim="-")
+            for tick in ticks
+        ]
         ridge.set_xticks(tick_times, labels=labels)
         ridge.set_axisbelow(True)
         ridge.grid(axis="x", linewidth=0.5, color="0.80")
-        station = campaign.get("active_station")
-        ridge.set_xlabel(
-            "Axis angle east of lunar north (°)" + (f" · {station}" if station else "")
-        )
-        if reference is not None and left <= reference[1] <= right:
-            tick = ridge.xaxis.get_major_ticks()[-1]
-            tick.label2.set_weight("bold")
-            if instant > right - 0.09 * (right - left):
-                tick.label2.set_ha("right")
-                tick.label2.set_transform(
-                    tick.label2.get_transform()
-                    + ScaledTranslation(-5 / 72, 0, ridge.figure.dpi_scale_trans)
-                )
-            tick.tick2line.set_markersize(6)
+        ridge.set_xlabel("Axis angle east of lunar north (°)")
     else:
         ridge.set_xlabel("Reference reception time (s from timeline origin)")
         reading_grid(ridge)
-    ridge.tick_params(axis="x", top=True, labeltop=True, bottom=False, labelbottom=False)
+    ridge.tick_params(
+        axis="x", top=True, labeltop=True, bottom=False, labelbottom=False
+    )
     ridge.xaxis.set_label_position("top")
 
 
