@@ -105,6 +105,28 @@ class DesktopRequests(unittest.TestCase):
         self.assertEqual(revised["observations"], project["observations"])
         self.assertNotIn("prediction", revised)
 
+    def test_gaia_position_only_project(self):
+        client = create_app(
+            SimpleNamespace(data_directory=ROOT), [], None, None, ROOT
+        ).test_client()
+        catalogue = (
+            b"source_id,astrometry_origin,winning_source_id_astro,unreliable_astrometry,"
+            b"ref_epoch,ra,dec,pmra,pmdec,parallax,radial_velocity,ra_error\n"
+            b"42,all_source_astrometry,42,,2016,90,20,,,,,\n"
+        )
+        with patch("grazetrace.catalogue.urlopen", return_value=BytesIO(catalogue)):
+            result = client.post(
+                "/plan?star",
+                data={"id": "Gaia DR4 42"},
+                base_url=LOCAL,
+                headers={"Origin": LOCAL},
+            )
+        self.assertEqual(result.status_code, 200)
+        star = result.get_json()
+        self.assertIsNone(star["parallax_mas"])
+        self.assertIn("pm_ra_cosdec_mas_yr", star["provenance"]["assumed"])
+        self.assertNotIn("astrometry_errors", star)
+
     def test_gaia_orbit_requires_component_solution(self):
         client = create_app(
             SimpleNamespace(data_directory=ROOT), [], None, None, ROOT

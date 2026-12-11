@@ -59,7 +59,10 @@ def closest_approach(site, epoch, star, pressure_scale=1.0):
     radii = np.linalg.norm(projected, axis=1)
     index = np.argmin(radii)
     if index in (0, len(search) - 1):
-        raise ValueError("closest approach lies outside the event search window")
+        raise ValueError(
+            "Closest approach at this position falls outside the 30-minute search "
+            "on either side of the event time. Check the UTC date, latitude and longitude."
+        )
     before, minimum, after = radii[index - 1 : index + 2]
     correction = 5 * (before - after) / (before - 2 * minimum + after)
     return epoch + (search[index] + correction) * u.s

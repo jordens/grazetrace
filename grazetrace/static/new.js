@@ -18,6 +18,14 @@ form.onsubmit = async (e) => {
   const save = e.submitter?.value === "save";
   const target = field("target").value.trim();
   try {
+    const utc = field("epoch").value.replace(" ", "T").replace(/Z$/, "");
+    const date = new Date(utc + "Z");
+    if (!Number.isFinite(date.getTime()) || !date.toISOString().startsWith(utc))
+      throw new Error("Enter a valid UTC date and time as YYYY-MM-DD HH:MM.");
+    if (Boolean(field("lat").value) !== Boolean(field("lon").value))
+      throw new Error(
+        "Enter both latitude and longitude, or leave both blank to find the graze.",
+      );
     form.inert = true;
     statusOutput.textContent = "Reading catalogue solution…";
     const star = resolved.get(target) ?? (await lookupGaia(target));
@@ -26,7 +34,7 @@ form.onsubmit = async (e) => {
       title: Object.hasOwn(stars, target)
         ? target.split(" · ")[0]
         : star.source,
-      epoch: new Date(field("epoch").value + "Z").toISOString(),
+      epoch: date.toISOString(),
       star,
       reference: {
         latitude: field("lat").valueAsNumber,
@@ -34,6 +42,18 @@ form.onsubmit = async (e) => {
         height: field("height").valueAsNumber,
       },
     };
+    if (!field("lat").value) {
+      statusOutput.textContent = "Finding a graze near this UTC…";
+      const response = await fetch("/plan?find-stretch", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ star, epoch: project.epoch }),
+      });
+      if (!response.ok) throw new Error(await response.text());
+      const stretch = await response.json();
+      Object.assign(project.reference, stretch.reference);
+      project.epoch = stretch.epoch;
+    }
     if (save) {
       await saveProject(project, statusOutput, e.submitter);
       form.inert = false;

@@ -103,24 +103,32 @@ def gaia_star(identifier):
         )
         if row["unreliable_astrometry"].lower() in {"true", "1"}:
             provenance["unreliable_astrometry"] = True
-    if any(not row[key] for key in axes) or float(row["parallax"]) <= 0:
-        raise ValueError(
-            "This solver needs proper motion and a positive catalogue parallax. Choose another published solution for this target."
+    if not all(row[key] for key in ("ra", "dec", "ref_epoch")):
+        raise ValueError(f"{designation} has no usable catalogue position and epoch.")
+    assumed = [
+        field
+        for key, field in (
+            ("pmra", "pm_ra_cosdec_mas_yr"),
+            ("pmdec", "pm_dec_mas_yr"),
+            ("radial_velocity", "rv_km_s"),
         )
-    if any(not row[key] for key in (*errors, *correlations)):
-        raise ValueError(f"{designation} has an incomplete astrometric covariance.")
-    if not row["radial_velocity"]:
-        provenance["assumed"] = ["rv_km_s"]
-    return {
+        if not row[key]
+    ]
+    if assumed:
+        provenance["assumed"] = assumed
+    parallax = float(row["parallax"] or 0)
+    star = {
         "source": designation,
         "provenance": provenance,
         "epoch_year": float(row["ref_epoch"]),
         "ra_deg": float(row["ra"]),
         "dec_deg": float(row["dec"]),
-        "pm_ra_cosdec_mas_yr": float(row["pmra"]),
-        "pm_dec_mas_yr": float(row["pmdec"]),
-        "parallax_mas": float(row["parallax"]),
+        "pm_ra_cosdec_mas_yr": float(row["pmra"] or 0),
+        "pm_dec_mas_yr": float(row["pmdec"] or 0),
+        "parallax_mas": parallax if parallax > 0 else None,
         "rv_km_s": float(row["radial_velocity"] or 0),
-        "astrometry_errors": [float(row[key]) for key in errors],
-        "astrometry_correlations": [float(row[key]) for key in correlations],
     }
+    if all(row.get(key) for key in (*errors, *correlations)):
+        star["astrometry_errors"] = [float(row[key]) for key in errors]
+        star["astrometry_correlations"] = [float(row[key]) for key in correlations]
+    return star

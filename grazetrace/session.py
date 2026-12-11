@@ -7,6 +7,8 @@ from importlib.metadata import version
 from pathlib import Path
 
 import spiceypy as spice
+from astropy import units as u
+from astropy.time import Time
 from astropy.utils import iers
 
 from .campaign import issued_project, sampling_settings
@@ -23,6 +25,7 @@ from .predict import event_corridor, forecast, predict, station_terrain_map
 from .preparation import extend_terrain, resolve_terrain, track_preview
 from .station_prediction import station_epoch, station_solution
 from .stations import propose_array
+from .survey import search
 from .terrain import load_terrain
 
 
@@ -75,6 +78,25 @@ class PlanningSession:
     @cached_property
     def astronomy(self):
         return astronomy_inputs(self.data_directory)
+
+    def find_stretch(self, star, epoch):
+        time = Time(epoch)
+        verify_astronomy({}, self.astronomy)
+        with spice.KernelPool(self._kernels):
+            paths = search(
+                [star], time - u.hour * 1, time + u.hour * 1, (-180, -90, 180, 90)
+            )
+        rows = (row for path in paths for row in path["rows"])
+        unix = time.unix
+        row = min(rows, key=lambda row: abs(row[2] - unix), default=None)
+        if row is None:
+            raise ValueError(
+                "No grazing track for this star within one hour of the entered UTC. Check the target and UTC date."
+            )
+        return {
+            "epoch": Time(row[2], format="unix").utc.isot + "Z",
+            "reference": {"latitude": row[0], "longitude": row[1]},
+        }
 
     def track_preview(self, event):
         verify_astronomy(event, self.astronomy)

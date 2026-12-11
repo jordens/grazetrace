@@ -88,7 +88,10 @@ def astrometry_notes(campaign, event, circumstances):
         links = ()
         if str(origin.get("url", "")).startswith(("https://", "http://")):
             links = ((origin.get("provider", "Catalogue record"), origin["url"]),)
-        if "rv_km_s" in origin.get("assumed", []):
+        assumed = origin.get("assumed", [])
+        if "pm_ra_cosdec_mas_yr" in assumed or "pm_dec_mas_yr" in assumed:
+            text += " Missing proper-motion components were set to zero."
+        if "rv_km_s" in assumed and event["star"].get("parallax_mas"):
             text += " Adopted radial velocity 0 km/s (unavailable in catalogue)."
         if origin.get("unreliable_astrometry"):
             text += " Gaia flags this astrometry as unreliable. Check the target solution before placing stations."

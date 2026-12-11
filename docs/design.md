@@ -6,7 +6,7 @@ A published graze candidate identifies a star, a time and a region. The organise
 
 ## One editable project
 
-An event needs a stellar solution, approximate UTC and a terrestrial seed near the intended limit. Star and time alone leave the geographic branch open. Published paths supply the seed; direct entry supplies it explicitly. The project records the adopted stellar solution. For a multiple star, select the component to be observed.
+Scout starts from a terrestrial position on or near the intended limit. A published path or the organiser can supply this position. With just a target and approximate UTC, the planner selects the worldwide track sample nearest that time. The project records the adopted stellar solution. For a multiple star, select the component to be observed.
 
 [Project contents and offline field sheets](data-acquisition.md#tracing-an-issued-prediction)
 

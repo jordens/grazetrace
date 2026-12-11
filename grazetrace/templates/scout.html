@@ -9,6 +9,10 @@
   <h1>{{ payload.event.title }}</h1>
   {% with event=payload.event %}
     {% include "reported-stations.html" %}
+    {% set assumed = event.star.get("provenance", {}).get("assumed", []) %}
+    {% if "pm_ra_cosdec_mas_yr" in assumed and "pm_dec_mas_yr" in assumed %}
+      <p>This track uses the catalogue position at epoch {{ event.star.epoch_year }} with zero proper motion.</p>
+    {% endif %}
   {% endwith %}
   <p>Choose a stretch of the graze limit. Along this line the stellar ray grazes the smooth reference Moon. Ticks show local closest approach in UTC.</p>
   <div id="map" aria-label="Regional graze limit"></div>

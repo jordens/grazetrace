@@ -513,6 +513,10 @@ def plan():
     if "star" in request.args:
         with project_input():
             return gaia_star(request.form["id"])
+    if "find-stretch" in request.args:
+        with project_input():
+            data = request.get_json()
+            return workbench().session.find_stretch(data["star"], data["epoch"])
     if "import" in request.args:
         upload = request.files.get("file")
         if not upload:

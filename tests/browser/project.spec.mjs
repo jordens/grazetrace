@@ -11,6 +11,22 @@ test.beforeEach(async ({ context, baseURL }) => {
   );
 });
 
+test("target and ISO UTC open Scout without coordinates", async ({ page }) => {
+  await page.goto("/new");
+  await page
+    .getByLabel("Target", { exact: true })
+    .fill(await page.locator("#known option").first().textContent());
+  const utc = page.getByLabel("Approximate graze time");
+  await utc.fill("2026-02-30 02:15");
+  await page.getByRole("button", { name: "Scout", exact: true }).click();
+  await expect(page.getByRole("status")).toContainText("valid UTC date");
+  await utc.fill("2026-12-30 02:15");
+  await page.getByRole("button", { name: "Scout", exact: true }).click();
+  await expect(
+    page.getByRole("button", { name: "Calculate station array" }),
+  ).toBeVisible();
+});
+
 test("download-only workbenches return the project to its owner", async ({
   page,
 }) => {
