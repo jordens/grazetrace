@@ -168,44 +168,8 @@ def prediction_view(campaign, *, editable=False):
             min([offsets.min(), *station_offsets]),
             max([offsets.max(), *station_offsets]),
         ]
-        click = None
-        if editable and active_station_name and campaign.get("transect_height_scale"):
-            ridge, counts = panels["limb"], panels["counts"]
-            height = np.asarray(ridge.get_ylim())
-            frame = campaign["offset_reference"]
-            zero = frame["local_zero_m"]
-            metres = (
-                1000
-                * frame["offset_scale"]
-                / np.asarray(campaign["transect_height_scale"])
-            )
-            projected_offsets = zero + height[:, None] * metres
-            limits = [
-                min(limits[0], projected_offsets.min()),
-                max(limits[1], projected_offsets.max()),
-            ]
-            times = np.asarray(campaign["profile"])[:, 0]
-            count_time = (
-                (times[0] + times[-1]) / 2
-                if count_reference is None
-                else count_reference[1]
-            )
-            click = {
-                "height_km": height.tolist(),
-                "zero_m": zero,
-                "ground_m_per_km": metres.tolist(),
-                "count_fraction": float(
-                    (count_time - times[0]) / (times[-1] - times[0])
-                ),
-            }
-            for axis, bounds, name in (
-                (ridge, (times[0], times[-1]), "limb"),
-                (counts, counts.get_xlim(), "counts"),
-            ):
-                axis.axvspan(*bounds, color="none", zorder=20, gid=f"place-{name}")
         if abs(campaign.get("offset_reference", {}).get("offset_scale", 1)) > 1e-12:
             guide = placement_guide(campaign, limits, band)
-            guide["click"] = click
     prediction_title = (
         "Limb and station timeline" if "relief" in campaign else "Station timeline"
     )
@@ -214,10 +178,8 @@ def prediction_view(campaign, *, editable=False):
         prediction_title += " · coarse terrain preview"
     navigation.append(("prediction", prediction_title))
     full_scan = inline_svg(plot)
-    focus_height = None
     if focus_contacts(campaign, panels):
         timeline = inline_svg(plot)
-        focus_height = list(panels["limb"].get_ylim())
         full_scan = base64.b64encode(
             gzip.compress(full_scan.encode(), compresslevel=3, mtime=0)
         ).decode()
@@ -256,14 +218,12 @@ def prediction_view(campaign, *, editable=False):
     navigation.append(("inputs", "Prediction details"))
     report_html = render_page(
         "report.html",
-        click_to_place=bool(guide and guide["click"]),
         count_reference=count_reference,
         editable=editable,
         station=active_station_name,
         title=prediction_title,
         timeline=timeline,
         full_scan=full_scan,
-        focus_height=focus_height,
         limb_key=limb_key(panels["limb"]) if "limb" in panels else "",
         caption=profile_caption(campaign),
         contacts=contacts,

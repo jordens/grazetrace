@@ -5,7 +5,7 @@ from unittest.mock import patch
 
 import numpy as np
 
-from grazetrace.crests import crest_columns, crest_raster
+from grazetrace.crests import interior_crests, projected_crests
 from grazetrace.figures import report_figure
 from grazetrace.geometry import unit
 from grazetrace.lighting import front_surface_angles, sunlight
@@ -32,7 +32,7 @@ class ProjectedCrests(unittest.TestCase):
             patch("grazetrace.crests.depth_meridians", return_value=(radial, ray)),
             patch("grazetrace.crests.spice.spkpos", return_value=(sun, None)),
         ):
-            field = crest_raster(Sphere(), times, radial, ray, times, np.zeros(3))
+            field = projected_crests(Sphere(), times, radial, ray, times, np.zeros(3))
         face = field["face_sunlight"]
         levels = np.asarray(face["levels_m"])
         states = np.frombuffer(
@@ -84,30 +84,38 @@ class ProjectedCrests(unittest.TestCase):
     def test_prominence_uses_the_saddle_and_stops_at_missing_terrain(self):
         # Two high summits flank a shallow ripple at height 9.
         height = np.array([[0, 10, 8, 9, 6, 12, 0], [0, 10, 8, np.nan, 6, 12, 0]])
-        columns = crest_columns(
-            height, [1000, 1000], np.arange(-3, 4) / 100, 0, 14, 14, prominence=3
+
+        def heights(cut):
+            return [
+                h
+                for h, _ in interior_crests(
+                    cut.astype(float), 1000, np.arange(-3, 4) / 100, 0, 3
+                )
+            ]
+
+        self.assertEqual(heights(height[0]), [10])
+        self.assertEqual(heights(height[1]), [])
+
+    def test_exact_heights_and_coincident_peaks_keep_their_own_depths(self):
+        cut = np.array([0, 7.123, 0, 4.321, 0, 0, 4.321, 0, 8, 0, 0])
+        peaks = list(interior_crests(cut, 1000, np.arange(-5, 6) / 100, 0, 0))
+        np.testing.assert_allclose(
+            peaks,
+            [
+                [7.123, -0.04 * 1.007123],
+                [4.321, -0.02 * 1.004321],
+                [4.321, 0.01 * 1.004321],
+            ],
         )
-        self.assertEqual(np.flatnonzero(np.isfinite(columns[:, 0])).tolist(), [10, 12])
-        self.assertEqual(np.flatnonzero(np.isfinite(columns[:, 1])).tolist(), [12])
 
-    def test_hidden_ridges_and_coincident_heights(self):
-        profile = [0, 7, 0, 4, 0, 0, 4, 0, 8, 0, 0]
-        tan_beta = np.arange(-5, 6) / 100
-        columns = crest_columns(
-            np.array([profile, profile], dtype=float), [1000, 1000], tan_beta, 0, 10, 10
-        )
-        expected = np.full(10, np.nan)
-        expected[[4, 7, 8]] = [1.004 * -0.02, 1.007 * -0.04, 1.008 * 0.03]
-        np.testing.assert_allclose(columns[:, 0], expected)
+    def test_interior_plateau_uses_earthward_endpoint(self):
+        cut = np.array([0.0, 3.0, 3.0, 3.0, 1.0, 5.0, 0.0])
+        peaks = list(interior_crests(cut, 1000, np.arange(-2, 5) / 100, 0, 0))
+        np.testing.assert_allclose(peaks, [[3.0, -0.01003]])
 
-    def test_plateau_shoulder_and_missing_terrain(self):
-        height = np.array([[0, 3, 3, 3, 1], [4, 3, 3, 3, 1], [0, 3, np.nan, 3, 1]])
-        columns = crest_columns(height, [1000] * 3, np.arange(-2, 3) / 100, 0, 5, 5)
-        np.testing.assert_allclose(columns[3], [-0.01003, np.nan, np.nan])
-
-    def test_sphere_has_one_projected_crest(self):
+    def test_sphere_has_no_interior_crests(self):
         angle = np.linspace(-0.02, 0.02, 201)
         height = 1737400 * np.cos(angle) - 1737400
-        columns = crest_columns(height[None, :], [1737400], np.tan(angle), -399, 1, 400)
-        self.assertEqual(columns[-1, 0], 0)
-        self.assertEqual(np.isfinite(columns).sum(), 1)
+        self.assertEqual(
+            list(interior_crests(height, 1737400, np.tan(angle), -399, 0)), []
+        )

@@ -15,7 +15,7 @@ from matplotlib.ticker import MaxNLocator
 from matplotlib.transforms import ScaledTranslation
 
 from .campaign import contact_indices
-from .crests import crest_pixels
+from .crests import marker_coordinates
 from .figures import (
     CUT_WIDTH,
     SKYLINE_WIDTH,
@@ -60,8 +60,11 @@ def depth_colormap():
 def limb_key(ridge):
     """Caption key for marks actually drawn on the report axes."""
     notes = []
-    if ridge.images and ridge.images[0].get_cmap().name == "lunar_depth":
-        limit = ridge.images[0].get_clim()[1]
+    crests = next(
+        (c for c in ridge.collections if c.get_gid() == "terrain-crests"), None
+    )
+    if crests is not None and crests.get_cmap().name == "lunar_depth":
+        limit = crests.get_clim()[1]
         notes.append(
             f"Crest depth runs from blue ({limit:g} km earthward) through grey (lunar centre plane) to red ({limit:g} km starward)."
         )
@@ -161,23 +164,22 @@ def draw_limb(ridge, counts, campaign, time, *, standalone):
         )
     depth = np.asarray(campaign.get("limb_depth_km", []))
     if field := campaign.get("crests"):
-        extent = np.asarray(field["extent"]) * [1, 1, 0.001, 0.001]
-        pixels = crest_pixels(field)
-        rows, columns = pixels.shape
-        times = extent[0] + (np.arange(columns) + 0.5) * np.diff(extent[:2]) / columns
-        dh = (extent[3] - extent[2]) / rows
-        levels = extent[2] + (np.arange(rows) + 0.5) * dh
-        below = levels[:, None] < np.interp(times, trace_time, relief) - dh
+        times, levels, colours = marker_coordinates(field)
+        if "markers" not in field:
+            # Previously issued rasters include the skyline in the top occupied bin.
+            _, _, low_m, high_m = field["extent"]
+            bin_km = (high_m - low_m) / (1000 * field["shape"][0])
+            below = levels < np.interp(times, trace_time, relief) - bin_km
+            times, levels, colours = times[below], levels[below], colours[below]
         if "depth_unit" in field:
             cmap = depth_colormap()
-            row, col = np.nonzero(below & np.isfinite(pixels))
             # Symmetric hundreds of km keep the same scale for nearby stations.
             limit = max(
                 100,
                 100
                 * np.ceil(
                     max(
-                        np.max(np.abs(pixels[row, col]), initial=0),
+                        np.max(np.abs(colours), initial=0),
                         np.max(np.abs(depth), initial=0),
                     )
                     / 100
@@ -185,13 +187,12 @@ def draw_limb(ridge, counts, campaign, time, *, standalone):
             )
             low_colour = -limit
         else:
-            row, col = np.nonzero(below & (pixels != 0))
             cmap = ListedColormap(["#904722", "#2a5e87", "#4e4763"])
             low_colour, limit = 1, 3
-        image = ridge.scatter(
-            times[col],
-            levels[row],
-            c=pixels[row, col],
+        crests = ridge.scatter(
+            times,
+            levels,
+            c=colours,
             s=(2.75 * SKYLINE_WIDTH) ** 2,
             linewidths=0,
             cmap=cmap,
@@ -203,7 +204,7 @@ def draw_limb(ridge, counts, campaign, time, *, standalone):
         if standalone and "depth_unit" in field:
             figure_height = ridge.figure.get_figheight()
             key = ridge.figure.colorbar(
-                image,
+                crests,
                 cax=ridge.figure.add_axes(
                     [0.38, 0.58 / figure_height, 0.3, 0.055 / figure_height]
                 ),
@@ -222,7 +223,7 @@ def draw_limb(ridge, counts, campaign, time, *, standalone):
         # One colour per attained sample. Switch colours halfway between
         # times; interpolating depth would invent terrain between ridges.
         points = np.column_stack((trace_time, relief))
-        colours = image.cmap(image.norm(depth), bytes=True)
+        colours = crests.cmap(crests.norm(depth), bytes=True)
         changes = np.flatnonzero(np.any(np.diff(colours, axis=0), axis=1)) + 1
         runs = np.split(points, changes)
         joins = (points[changes - 1] + points[changes]) / 2

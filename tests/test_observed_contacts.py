@@ -15,7 +15,7 @@ from astropy.time import Time
 from astropy.utils import iers
 
 from grazetrace.batch import main as issue
-from grazetrace.comparison import comparison_axes, comparison_figure, observed_profiles
+from grazetrace.comparison import comparison_axes, comparison_figure
 from grazetrace.fetch import KERNELS, default_data_directory
 from grazetrace.geometry import (
     atmospheric_offset,
@@ -23,6 +23,7 @@ from grazetrace.geometry import (
     propagated_star,
     shadow_track,
 )
+from grazetrace.observations import observed_profiles
 from grazetrace.preparation import scan_terrain, window_meridians
 from grazetrace.reduction import main as reduce_cli
 from grazetrace.reduction import match_contacts, reduce_contacts

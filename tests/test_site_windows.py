@@ -1,6 +1,7 @@
 import json
 import unittest
 from pathlib import Path
+from unittest.mock import patch
 
 import numpy as np
 import spiceypy as spice
@@ -12,7 +13,7 @@ from scipy.integrate import quad
 
 from grazetrace.astrometry import cut_errors
 from grazetrace.campaign import editable_project, issued_project
-from grazetrace.comparison import comparison_axes, observed_profiles
+from grazetrace.comparison import comparison_axes
 from grazetrace.fetch import KERNELS, default_data_directory
 from grazetrace.figures import report_figure
 from grazetrace.geometry import (
@@ -24,6 +25,7 @@ from grazetrace.geometry import (
     shadow_track,
     unit,
 )
+from grazetrace.observations import observed_profiles
 from grazetrace.predict import (
     earth_orientation,
     nearest_utc_minute,
@@ -384,7 +386,10 @@ class StationWindows(unittest.TestCase):
             scouting={"ground": [], "surface": []},
         )
         with PlanningSession(DATA) as session:
-            compact = session.predict(None, batch_input, project_only=True)
+            with patch(
+                "grazetrace.predict.placement_profile", side_effect=AssertionError
+            ):
+                compact = session.predict(None, batch_input, project_only=True)
             editor = session.predict(None, batch_input, defer_terrain_map=True)
             self.assertNotIn("lunar_map_png", editor)
             self.assertEqual(editor["epoch"], views[0]["epoch"])
