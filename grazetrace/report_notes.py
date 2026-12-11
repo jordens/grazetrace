@@ -81,8 +81,7 @@ def model_sources(campaign, predicted):
             ModelNote(
                 "Aperture positioning",
                 f"For independent 1 m moves east, north and up at {where}, the outward ray shifts at closest approach are {outward} m, respectively. "
-                f"The clockwise shifts are {clockwise} m. "
-                "Compare the outward shift with the interval extreme; a clockwise shift also samples a different part of the skyline.",
+                f"The clockwise shifts are {clockwise} m.",
             )
         )
     return [
@@ -140,7 +139,7 @@ def astrometry_notes(campaign, event, circumstances):
         if cut := campaign.get("stellar_cut"):
             text += (
                 f" The stellar catalogue contributes up to {max(cut['sigma_m']):.2g} m (1σ) "
-                "to ray height at matched limb angle over this scan. The catalogue errors are shared across stations."
+                "to ray height at matched limb angle over this scan."
             )
         elif errors := catalogue.get("position_errors_mas") or catalogue.get(
             "astrometry_errors"
@@ -196,7 +195,7 @@ def astrometry_notes(campaign, event, circumstances):
             else "."
         )
         if "ray_shifts_m" in circumstances:
-            text += f" Rotation over that interval moves the limb location {circumstances['light_time_rotation_m']:.2g} m on the lunar surface."
+            text += f" Using passage-time orientation shifts the sampled location on the reference sphere by {circumstances['light_time_rotation_m']:.2g} m relative to reception-time orientation."
         elif "light_time_translation_km" in circumstances:
             text += (
                 f" Over that time the barycentric centre moves {circumstances['light_time_translation_km']:.2g} km across "
@@ -393,7 +392,7 @@ def event_references(event):
         yield ModelNote("Published path", label)
 
 
-def profile_caption(campaign):
+def profile_caption(campaign, *, separate_tracks=False):
     field_station = campaign.get("active_station")
     notes = []
     if "relief" in campaign:
@@ -406,8 +405,16 @@ def profile_caption(campaign):
             f"Zero follows {ray}. Terrain above a station’s ray hides the star."
         )
         if campaign.get("station_limb_tracks"):
+            if separate_tracks:
+                notes.append(
+                    "The separate station-track panel uses height above the reference sphere."
+                )
+            elif len(campaign["stations"]) > 1:
+                notes.append(
+                    "Dashed tracks show the other stations’ rays at matching lunar axis angles."
+                )
             notes.append(
-                "Contact ticks use each station’s lunar axis angle. The number beside each timeline station is its predicted contact count."
+                "Ticks mark each station’s predicted contacts. The number beside its timeline row counts those contacts."
             )
     if any("dark" in site for site in campaign["stations"]):
         notes.append(
