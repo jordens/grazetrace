@@ -222,7 +222,7 @@ def terrain_notes(campaign, site, circumstances):
     if "light_time_s" in circumstances:
         fresnel = fresnel_length(circumstances["light_time_s"])
         timing.append(
-            f"Point source, sharp edge. Fresnel length {fresnel:.1f} m at 550 nm. Stellar diameter and exposure can broaden recorded contacts."
+            f"Point source, sharp edge. Fresnel length {fresnel:.1f} m at 550 nm."
         )
     if timing:
         yield ModelNote("Contact timing", " ".join(timing))
