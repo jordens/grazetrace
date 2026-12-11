@@ -301,7 +301,7 @@ def terrain_notes(campaign, site, circumstances):
     if terrain.startswith(
         ("Adjusted south-polar LOLA", "Adjusted north-polar LOLA", "Global LOLA")
     ):
-        terrain += f" Reference radius {REFERENCE_KM:,.1f} km. Skyline tolerance 0.25 m on the interpolated surface."
+        terrain += f" Reference radius {REFERENCE_KM:,.1f} km. At each lunar angle the skyline is the outermost terrain projected parallel to the stellar ray. Search tolerance 0.25 m on the interpolated surface."
         heights = [
             entry["height_m"]
             for pair in (site or {}).get("terrain_contact_errors", [])
@@ -402,20 +402,19 @@ def profile_caption(campaign):
     field_station = campaign.get("active_station")
     notes = []
     if "relief" in campaign:
-        notes.append(
-            "Positive height means lunar terrain extends above the reference stellar ray."
+        ray = (
+            f"station {field_station}’s stellar ray"
+            if field_station
+            else "the reference stellar ray"
         )
-        skyline = (
-            f"{field_station}’s skyline" if field_station else "the reference skyline"
-        )
         notes.append(
-            f"Horizontal cuts through {skyline} estimate contact counts at nearby sites."
+            f"Zero follows {ray}. Terrain above a station’s ray hides the star."
         )
         if campaign.get("station_limb_tracks"):
-            notes.append("Contact ticks align by lunar axis angle.")
+            notes.append("Contact ticks place each station on the limb by lunar angle.")
     if any("dark" in site for site in campaign["stations"]):
         notes.append(
-            "Timeline bars give dark intervals calculated with each station’s own skyline."
+            "Timeline bars show when each station’s own skyline hides the star."
         )
     elif placement := campaign.get("placement"):
         notes.append(placement)

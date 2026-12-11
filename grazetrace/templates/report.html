@@ -7,7 +7,7 @@
     <figcaption>
       {% if limb_key %}<p>{{ limb_key }}</p>{% endif %}
       {{ caption }}
-      {% if count_reference is not none %}The count guides use the bold angle on the top axis, the shared angle nearest {{ station }}’s closest approach.{% endif %}
+      {% if count_reference is not none %}The guides on the count ruler use each ray’s height at {{ "%.3f"|format(count_reference[0]) }}°.{% endif %}
     </figcaption>
   </figure>
 </section>
