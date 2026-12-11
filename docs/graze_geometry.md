@@ -1,5 +1,18 @@
 # Geometry of a lunar graze
 
+## The station prediction
+
+For each instrument, Grazetrace predicts when lunar terrain intercepts light from a point star. The calendar locates a regional graze and Scout helps place instruments. The field-sheet UTCs come from a separate calculation at each aperture.
+
+1. **Place the star and the aperture.** Propagate the project’s stellar solution from its catalogue epoch to the event. With a distance, apply space motion and observer parallax; a direction-only solution uses angular proper motion. Transform the WGS84 instrument position and ellipsoidal height at reception using IERS Earth rotation and polar motion. [Ray and station calculation](../grazetrace/geometry.py)
+2. **Trace the incoming light.** Use JPL DE440s for the Earth, Sun and Moon. Evaluate the lunar centre and orientation at light passage. Apply first-order solar bending and the lateral displacement of the ray through a standard atmosphere, scaled to the project’s pressure reading when supplied. The model uses one passage epoch across ridge depths. [Frames, epochs and bending](#position-direction-and-epoch)
+3. **Find the blocking ridge.** At each sampled UTC, rotate the ray into the DEM’s lunar mean-Earth frame. Search the interpolated terrain through depth for the largest projected radius at that limb angle. The project identifies the terrain actually used, including a coarse global grid when selected. The field-resolution polar products use bilinear heights on their native grid. [Terrain reconstruction and search](#from-terrain-to-the-edge-of-the-shadow)
+4. **Time the crossing.** Subtract skyline radius from ray radius. The solver interpolates clearance linearly between time samples; negative clearance gives a dark interval. An interval already dark at a scan boundary is marked clipped. A complete flash can fall between samples. These are geometric contacts. Diffraction, a stellar companion and camera exposure can change what an observer records. [Contact solver](../grazetrace/shadow.py) · [Timing sensitivity](#contact-timing-and-observed-topography) · [Optical limits](#illumination-and-the-recorded-signal)
+
+Report a ray shift in outward and clockwise metres at a named aperture and UTC. For the terrain, compare radial skyline heights at the same limb angle and view. A timing shift in seconds describes a particular crossing: translating the ray changes its clearance according to the local ridge slope, and the crossing rate sets the time response. A shallow flash can disappear altogether. [Ray displacement](#reading-a-ray-displacement) · [Tracing the inputs of an issued prediction](data-acquisition.md#tracing-an-issued-prediction)
+
+## Mean-limb geometry
+
 The **mean-limb graze limit** joins instrument positions on Earth, at the adopted height, where the stellar ray is tangent to the lunar reference sphere at closest approach. The instant of closest approach at each point on the limit is **central graze**. A **transect** is a local line across that track. On the planning diagram a station at signed distance \(x\) along the transect follows the horizontal line \(x=\mathrm{const}\). Its crossings of the terrain shadow boundary give the estimated disappearance and reappearance times.
 
 ## Position, direction and epoch
@@ -224,7 +237,7 @@ At \(D=384{,}400\) km and \(R=1{,}737.4\) km:
 | Light travel | \(D/c=1.28\) s. Lunar rotation over this interval moves an equatorial point about 6 m. | Evaluate the body centre and orientation at passage time. Earth orbital translation matters when reception and passage epochs differ. |
 | Five minutes of motion | Lunar orbit roughly 300 km, Earth rotation near Berlin 85 km, lunar rotation up to 1.4 km of surface travel. | Update state and orientation across the event. A bounded acceleration \(A\) limits tangent extrapolation error to \(A\Delta t^2/2\). Sphere rotation leaves its outline invariant. |
 | Astrometry | 1 mas subtends 1.86 m in the shadow plane. | Propagate proper motion, parallax and covariance. Compare common offsets with the station baseline. |
-| Wave optics and detector | \(F=\sqrt{\lambda D/2}\simeq10\) m at \(0.55\,\mu\mathrm m\). Source diameter \(\theta\) adds scale \(D\theta\). | At a regular locally straight edge, diffraction time is of order \(F/|v_\perp|\). Exposure, cadence and clock delay enter the observing model. [Lunar-limb diffraction](https://www.aanda.org/articles/aa/pdf/2012/02/aa18476-11.pdf) |
+| Wave optics and detector | \(F=\sqrt{\lambda D/2}\simeq10\) m at \(0.55\,\mu\mathrm m\). Source diameter \(\theta\) adds scale \(D\theta\). | At a regular locally straight edge, diffraction time is of order \(F/\lvert v_\perp\rvert\). Exposure, cadence and clock delay enter the observing model. [Lunar-limb diffraction](https://www.aanda.org/articles/aa/pdf/2012/02/aa18476-11.pdf) |
 
 Check the chain at its boundaries: a sphere has the same radius at every meridian, a chord through its disk has two contacts, a tangent has one touch, and changing the shadow-plane basis preserves both. A single high pixel tests angular support. Two competing ridges test depth selection. Recomputing a chosen site's track tests the transect approximation. An independent ephemeris tests the absolute frame and epoch. Historical observed sequences test the combined physical model. Timing precision for a particular campaign depends on these checks and on the uncertainty of its actual inputs.
 

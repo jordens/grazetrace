@@ -10,15 +10,20 @@ Use the station HTML to observe, the project JSON to resume planning, and the sc
 
 ### Tracing an issued prediction
 
-For a local ground survey, supply a WGS84 ellipsoidal-height GeoTIFF (EPSG:4979) ending in `-ground.tif`. Set `DATASET` to its short display name and `SOURCE` to the attribution. Optional `SOURCE_URL`, `EDITION` and `GEOID` tags travel with each sampled height. A saved pin keeps its adopted sample when opened on another machine.
+Open a saved station project containing `prediction` to view its issued times. **Download issued project** preserves that result. **Recalculate and edit stations** starts a calculation with the editable inputs. **Recalculate with installed astronomy** explicitly adopts a new set of astronomical inputs.
 
-The project carries the adopted stellar solution with its catalogue source. For a published path it also identifies the original file by its SHA-256 digest and, for an annual table, the selected entry. Keep the original table if you want to check the published path.
+| To check | Where to look in the issued JSON |
+|---|---|
+| One disappearance or reappearance | Select the same name in `stations` (aperture coordinates and height) and `prediction.stations` (result). Add each endpoint of `dark` in seconds to `prediction.epoch` in UTC. Check `clipped` for a window boundary. `sampling` gives the requested time resolution. |
+| Star and observer | `star` records the adopted astrometric values and available catalogue provenance. The Gaia importer sets missing proper-motion components and radial velocity to zero and lists them in `star.provenance.assumed`. A missing or nonpositive parallax gives a direction-only solution. `astronomy_sha256` identifies the JPL kernels and IERS tables. A supplied `pressure_reading` scales the standard atmospheric column. |
+| Lunar terrain | `terrain` and `terrain_sha256` identify the actual grid or crop. Check `terrain_error_sha256` when interpreting a reported crest-height error. The provenance can also name the parent DEM. |
+| Calculation and uncertainty | `prediction.ray_model` identifies the ray prescription. `prediction.provenance` records the calculation UTC and available software identity, including numerical-library versions in current issues. The station record carries the available stellar, terrain and sampling terms. Each has its own interpretation. [Station model](graze_geometry.md#the-station-prediction) · [Stellar and terrain errors](graze_geometry.md#uncertainty-on-the-stellar-cut) |
 
-**Save project** stores the last calculation under `prediction`. Each station has its own dark intervals in seconds from the prediction epoch, radial crossing rates, Fresnel timescales, interval extrema and available timing uncertainties. The ray model and scientific inputs accompany the results. Use `prediction.provenance` for the calculation date and original software build. Reopening recalculates from the editable inputs. Saving again replaces the previous forecast.
+An issued project preserves contact results. Reconstructing the ray and skyline at an arbitrary UTC requires the numerical inputs and solver. Current reduction checks the model and input fingerprint; older projects can still display stored times even when they predate that check. Keep an older issue when saving a new comparison. [Reduction and replay](../benchmarks/observations.md#replay-a-fixed-site-comparison)
 
 For historical replay, archive the scientific files named in the project (terrain crop, optional error grid, kernels and IERS data) with the software build. Their digests verify recovered copies if a provider moves or revises a file. The saved aperture coordinates suffice to repeat the contact calculation. Keep the original Earth survey and geoid to repeat a height lookup. The obstruction check fingerprints the sampled surface heights along its three sightlines. The field sheet preserves the map geometry used for scouting and its source credits.
 
-To adopt updated astronomical inputs, choose **Recalculate with installed astronomy** and save the resulting project.
+For a published path, the project identifies the original file by SHA-256 and, for an annual table, the selected entry. Keep the original table to check the scouting path.
 
 ## File placement and cleanup
 
@@ -52,6 +57,8 @@ Keep the inputs needed to reopen your saved plans when cleaning the cache. Resta
 | Aerial photography and navigation | The scout and station maps offer Berlin–Brandenburg orthophotos for events in the service extent. A deployment can supply its own attributed WMS. Imagery loads when selected. The Google Maps station link passes coordinates on click. | The field sheet embeds roads for offline use. For evidence about vegetation or access, record the image date or field observation. [Berlin imagery product](https://geobasis-bb.de/lgb/de/geodaten/luftbilder/luftbilder-aktuell/) · [Maps URL contract](https://developers.google.com/maps/documentation/urls/get-started) |
 
 ## Station coordinates and heights in external views
+
+For a local ground survey, supply a WGS84 ellipsoidal-height GeoTIFF (EPSG:4979) ending in `-ground.tif`. Set `DATASET` to its short display name and `SOURCE` to the attribution. Optional `SOURCE_URL`, `EDITION` and `GEOID` tags travel with each sampled height. A saved pin keeps its adopted sample when opened on another machine.
 
 A height lookup uses the local bare-ground survey where available. Elsewhere it estimates WGS84 aperture height by adding the Copernicus GLO-90 surface height, EGM2008 geoid undulation and instrument offset. Roofs and tree canopy can raise the mapped surface above ground. A measured aperture height can be entered directly. For offline lookup, place the Copernicus and NGA rasters under their upstream names in the data directory. [Copernicus tile coverage](https://copernicus-dem-30m.s3.amazonaws.com/readme.html) · [NGA geoid](https://github.com/OSGeo/PROJ-data/blob/master/us_nga/us_nga_README.txt)
 
