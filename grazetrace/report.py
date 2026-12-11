@@ -217,7 +217,7 @@ def prediction_view(campaign, *, editable=False):
         title=prediction_title,
         timeline=inline_svg(plot),
         limb_key=limb_key(panels["limb"]) if "limb" in panels else "",
-        caption=profile_caption(campaign),
+        caption=profile_caption(campaign, separate_tracks="synoptic" in panels),
         contacts=contacts,
         terrain_map=terrain_map,
         deferred_map=deferred_map,
