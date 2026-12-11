@@ -20,7 +20,7 @@ The first search caches the DE440s ephemeris and a fixed edition of the XZ80Q zo
 
 **If you received a field sheet**, open the HTML named for your station. It works offline. The timeline shows the array on one UTC scale. Select a contact time to highlight the crossing on the limb, timeline and terrain map. [Profile coordinates](docs/graze_geometry.md#angular-coordinates-on-the-station-profile) · [Timing uncertainties](docs/graze_geometry.md#uncertainty-on-the-stellar-cut)
 
-Preview [station B’s field sheet](https://jordens.github.io/grazetrace/) for the Berlin graze on 30 December 2026, calculated on native 60 m lunar terrain. Open the [Berlin station project](events/berlin.project.json) in the planner to explore and edit all seven sites. The [planning examples](events/README.md) include two more grazes to scout.
+Preview [station B’s field sheet](https://jordens.github.io/grazetrace/) for the Berlin graze on 2026-12-30, calculated on native 60 m lunar terrain. Open the [Berlin station project](events/berlin.project.json) in the planner to explore and edit all seven sites. The [planning examples](events/README.md) include two more grazes to scout.
 
 **From a checkout** (Python 3.11 or later), use PowerShell on Windows:
 
@@ -53,7 +53,7 @@ The desktop file chooser saves work on `event.json` beside it as `event.project.
 
 ## Prepare your own event
 
-Choose **New project** with the target and approximate UTC. Leave the position blank to find a graze worldwide within one hour of that time, or enter coordinates to scout a particular stretch. Select a loaded target or paste its full Gaia designation, e.g. `Gaia DR4 3599492076508072704`. Bare numeric IDs select DR3.
+Choose **New project** and enter the target and approximate time in UTC (`YYYY-MM-DD HH:MM`). Enter an SAO designation such as `SAO 79521` to look up its Gaia DR3 identifier in SIMBAD, select a loaded target, or enter a full Gaia DR3 or DR4 designation. Bare numeric IDs select Gaia DR3. Leave the position blank to find a graze worldwide within one hour of that time, or enter coordinates to scout a particular stretch.
 
 Choose **Update stellar solution…** while scouting to recalculate the track near the selected stretch, or from the station plan to recalculate contacts at the same apertures. Select the observed component and **Recalculate as a new project**. The original stays open for comparison.
 

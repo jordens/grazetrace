@@ -2,9 +2,9 @@
 function targetLookup(name) {
   const link = document.querySelector("#target-lookup");
   link.href = name
-    ? "https://simbad.cds.unistra.fr/simbad/sim-id?Ident=" +
+    ? "https://simbad.cfa.harvard.edu/simbad/sim-id?Ident=" +
       encodeURIComponent(name)
-    : "https://simbad.cds.unistra.fr/simbad/sim-fid";
+    : "https://simbad.cfa.harvard.edu/simbad/sim-fid";
 }
 
 async function lookupGaia(id) {

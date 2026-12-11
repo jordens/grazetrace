@@ -1,4 +1,4 @@
-"""Resolve a release-qualified Gaia designation into a portable stellar solution."""
+"""Resolve SAO and Gaia identifiers into portable stellar solutions."""
 
 import csv
 import re
@@ -21,9 +21,7 @@ def tap_rows(endpoint, query):
     with urlopen(url, timeout=20) as response:
         rows = csv.DictReader(response.read().decode().splitlines())
         if "source_id" not in (rows.fieldnames or ()):
-            raise ValueError(
-                "The Gaia archive returned an unreadable catalogue response."
-            )
+            raise ValueError("The catalogue returned an unreadable response.")
         return url, list(rows)
 
 
@@ -46,13 +44,26 @@ def dr4_counterparts(source):
 
 
 def gaia_star(identifier):
+    sao = re.fullmatch(r"SAO\s*([0-9]{1,6})", identifier.strip(), re.IGNORECASE)
+    if sao:
+        name = f"SAO {int(sao[1])}"
+        crossmatch_url, matches = tap_rows(
+            "https://simbad.cfa.harvard.edu/simbad/sim-tap/sync",
+            "SELECT DISTINCT g.id AS source_id FROM ident AS s "
+            "JOIN ident AS g ON s.oidref=g.oidref "
+            f"WHERE s.id='{name}' AND g.id LIKE 'Gaia DR3 %'",
+        )
+        if len(matches) != 1:
+            raise ValueError(
+                f"SIMBAD lists {len(matches)} Gaia DR3 identifiers for {name}. "
+                "Check the component in SIMBAD and enter its Gaia designation."
+            )
+        identifier = matches[0]["source_id"]
     match = re.fullmatch(
         r"(?:(?:Gaia\s+)?DR([34])\s+)?([0-9]{1,19})", identifier.strip(), re.IGNORECASE
     )
     if not match:
-        raise ValueError(
-            "Enter Gaia DR4 or Gaia DR3 followed by the numeric source ID."
-        )
+        raise ValueError("Enter an SAO designation or a Gaia DR3 or DR4 source ID.")
     release, source_id = match.groups()
     release = release or "3"  # Bare IDs have historically selected DR3.
     designation = f"Gaia DR{release} {source_id}"
@@ -131,4 +142,7 @@ def gaia_star(identifier):
     if all(row.get(key) for key in (*errors, *correlations)):
         star["astrometry_errors"] = [float(row[key]) for key in errors]
         star["astrometry_correlations"] = [float(row[key]) for key in correlations]
+    if sao:
+        star["identifiers"] = [name]
+        provenance["crossmatch_url"] = crossmatch_url
     return star

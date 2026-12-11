@@ -105,6 +105,36 @@ class DesktopRequests(unittest.TestCase):
         self.assertEqual(revised["observations"], project["observations"])
         self.assertNotIn("prediction", revised)
 
+    def test_sao_lookup_returns_named_gaia_solution_or_requests_component(self):
+        client = create_app(
+            SimpleNamespace(data_directory=ROOT), [], None, None, ROOT
+        ).test_client()
+        designation = "Gaia DR3 868513756724899840"
+
+        def lookup(*responses):
+            with patch(
+                "grazetrace.catalogue.urlopen", side_effect=map(BytesIO, responses)
+            ):
+                return client.post(
+                    "/plan?star",
+                    data={"id": "sao79521"},
+                    base_url=LOCAL,
+                    headers={"Origin": LOCAL},
+                )
+
+        result = lookup(
+            f"source_id\n{designation}\n".encode(),
+            b"source_id,ref_epoch,ra,dec,pmra,pmdec,parallax,radial_velocity\n"
+            b"868513756724899840,2016,90,20,,,,\n",
+        )
+        self.assertEqual(result.status_code, 200)
+        self.assertEqual(result.json["source"], designation)
+        self.assertEqual(result.json["identifiers"], ["SAO 79521"])
+        for rows in ("", "Gaia DR3 41\nGaia DR3 42\n"):
+            result = lookup(("source_id\n" + rows).encode())
+            self.assertEqual(result.status_code, 400)
+            self.assertIn("component", result.get_data(as_text=True))
+
     def test_gaia_position_only_project(self):
         client = create_app(
             SimpleNamespace(data_directory=ROOT), [], None, None, ROOT

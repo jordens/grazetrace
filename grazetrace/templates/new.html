@@ -11,12 +11,12 @@
       Target
       <input id="target"
              list="known"
-             placeholder="Loaded target or Gaia DR4 / DR3 designation"
+             placeholder="SAO 79521, Gaia designation or loaded target"
              size="38"
              required>
     </label>
     <datalist id="known"></datalist>
-    <small>Calendar downloads include the target. For other stars, copy the Gaia designation for the observed component from <a id="target-lookup" href="https://simbad.cds.unistra.fr/simbad/sim-fid" target="_blank" rel="noopener">SIMBAD identifiers</a>.</small>
+    <small>Enter an SAO number with its prefix, or a full Gaia DR3 or DR4 designation. <a id="target-lookup" href="https://simbad.cfa.harvard.edu/simbad/sim-fid" target="_blank" rel="noopener">Check identifiers in SIMBAD</a>.</small>
     <label>
       Approximate graze time (UTC)
       <input id="epoch" type="text" placeholder="YYYY-MM-DD HH:MM" pattern="[0-9]{4}-[0-9]{2}-[0-9]{2}[ T]([01][0-9]|2[0-3]):[0-5][0-9](:[0-5][0-9])?Z?" required>

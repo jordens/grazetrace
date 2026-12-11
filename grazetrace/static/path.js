@@ -23,13 +23,16 @@ const statusOutput = document.querySelector("output");
 const map = L.map("map");
 streetLayer(19).addTo(map);
 solutions.forEach(addSolution);
-catalogue.add(new Option("Look up a Gaia DR4 or DR3 source…", "lookup"));
+catalogue.add(new Option("Look up an SAO or Gaia designation…", "lookup"));
 function selectKnown(identifiers) {
   const matches = solutions.filter(({ star }) =>
     star.identifiers?.some((id) => identifiers.includes(id)),
   );
+  const sao = identifiers.find((id) => /^SAO \d+$/.test(id));
   catalogue.value = matches.length === 1 ? JSON.stringify(matches[0].star) : "";
-  document.querySelector("#gaia-choice").hidden = true;
+  if (!matches.length && sao) catalogue.value = "lookup";
+  document.querySelector("#gaia").value = sao ?? "";
+  document.querySelector("#gaia-choice").hidden = catalogue.value !== "lookup";
 }
 if (!paths) {
   selectKnown([target]);
@@ -110,7 +113,6 @@ if (!paths) {
     if (selectedPath !== path) {
       selectKnown(path.companion_note ? [] : path.identifiers);
       field("solution").value = "";
-      field("gaia").value = "";
     }
     selectedPath = path;
     target = path.target;

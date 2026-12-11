@@ -33,7 +33,7 @@ form.onsubmit = async (e) => {
     const project = {
       title: Object.hasOwn(stars, target)
         ? target.split(" · ")[0]
-        : star.source,
+        : (star.identifiers?.[0] ?? star.source),
       epoch: date.toISOString(),
       star,
       reference: {

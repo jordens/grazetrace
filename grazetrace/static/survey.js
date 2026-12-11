@@ -220,8 +220,7 @@ function rebuild() {
       lines = L.featureGroup();
     const entry = { path, star, limit: path.limit, tr, lines };
     const date = iso(pick[2]).slice(0, 10);
-    tr.insertCell().textContent =
-      (month.value ? date.slice(8) : date) + " · " + iso(pick[2]).slice(11, 16);
+    tr.insertCell().textContent = iso(pick[2]).slice(0, 16).replace("T", " ");
     const button = document.createElement("button");
     button.textContent = star.identifiers[0];
     button.onclick = () => choose(entry, pick);

@@ -1,4 +1,4 @@
-# Tunstall Forest, 26 March 2019
+# Tunstall Forest, 2019-03-26
 
 James Appleton’s video shows two dark intervals of ZC 2401. The Gaia DR3 replay with 60 m terrain and standard air predicts both, plus a short additional disappearance close to the first reappearance. The late pair allows a direct timing comparison with the published Occult forecast. [OASI forecast and recordings, table 2](https://oasi.org.uk/archive/observations/grazing_occs/grazing_occs.php) · [Timing diagram](https://oasi.org.uk/archive/observations/grazing_occs/20190326_ZC2401_timings.png)
 

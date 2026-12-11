@@ -33,6 +33,9 @@ Path(sys.argv[1]).write_text(render_page("survey.html", standalone=True, survey=
       [lat, lon],
     );
   await pan(1.001, 1.001);
+  await expect(page.locator("tbody tr td").first()).toHaveText(
+    "2027-01-01 10:41",
+  );
   await page.getByRole("button", { name: "XZ 1" }).click();
   const mag = page.getByLabel("Faintest magnitude");
   await mag.focus();
