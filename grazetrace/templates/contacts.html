@@ -9,7 +9,7 @@
         <tr>
           <th rowspan="2" scope="col">Station</th>
           <th colspan="{{ contact_columns }}" scope="colgroup">Contact</th>
-          <th colspan="{{ interval_columns }}" scope="colgroup">Interval after this contact</th>
+          <th colspan="{{ interval_columns }}" scope="colgroup">Following interval</th>
         </tr>
         <tr>
           <th>D/R</th>
@@ -41,10 +41,10 @@
                 <td>{{ row.time }}</td>
               {% endif %}
               {% if angles %}<td>{{ row.angle }}</td>{% endif %}
-              <td>{{ row.interval.duration if row.interval else "" }}{% if row.interval and row.interval.sensitive %} *{% endif %}</td>
+              <td{% if row.interval %} class="interval"{% endif %}>{{ row.interval.duration if row.interval else "" }}{% if row.interval and row.interval.sensitive %} *{% endif %}</td>
               {% if extrema %}
-                <td>{{ row.interval.peak if row.interval else "" }}{% if row.interval and row.interval.shallow %} †{% endif %}</td>
-                {% if angles %}<td>{{ row.interval.angle if row.interval else "" }}</td>{% endif %}
+                <td{% if row.interval %} class="interval"{% endif %}>{{ row.interval.peak if row.interval else "" }}{% if row.interval and row.interval.shallow %} †{% endif %}</td>
+                {% if angles %}<td{% if row.interval %} class="interval"{% endif %}>{{ row.interval.angle if row.interval else "" }}</td>{% endif %}
               {% endif %}
             </tr>
           {% else %}

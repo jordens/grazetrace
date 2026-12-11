@@ -80,8 +80,19 @@ th:first-child {
 #sites-table td:first-child {
   text-align: left;
 }
-#coordinates tr[aria-current],
 #contacts tbody[aria-current] {
+  position: relative;
+  z-index: 0;
+}
+/* Paint one rectangle behind the group, including the half-row interval offsets. */
+#contacts tbody[aria-current]::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+}
+#coordinates tr[aria-current],
+#contacts tbody[aria-current]::before {
   background-color: light-dark(#f9ebe4, #432e26);
 }
 #coordinates td:first-child,
@@ -119,6 +130,14 @@ tbody {
 .contact-table th[scope="colgroup"] {
   text-align: center;
   border-bottom: 1px solid #ccc;
+}
+.contact-table .interval {
+  transform: translateY(50%);
+}
+.contact-table tbody:has(tr:last-child .interval)::after {
+  content: "";
+  display: table-row;
+  height: 1em;
 }
 .table-note {
   font-size: 0.92rem;
