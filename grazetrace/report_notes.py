@@ -21,7 +21,6 @@ from .geometry import (
     fresnel_length,
 )
 from .ground import GLO90_NOTICE, elevation_accuracy
-from .identity import SOURCE
 from .station_tracks import contact_edge_difference_m
 from .templating import display_utc
 
@@ -32,7 +31,6 @@ class ModelNote:
     text: str
     links: tuple[tuple[str, str], ...] = ()
     displacements: tuple[tuple[str, str, str], ...] = ()
-    details: tuple[str, str] | None = None
 
 
 def elevation_credits(stations):
@@ -228,7 +226,7 @@ def light_path_notes(campaign, event, circumstances):
         "solar-monopole-midpoint",
         RAY_MODEL,
     ):
-        text = "The model evaluates first-order gravitational deflection of starlight by the Sun at the midpoint of the Earth–Moon chord."
+        text = "Solar gravitational deflection is evaluated to first order at the midpoint of the Earth–Moon chord."
         shifts = circumstances.get("ray_shifts_m")
         if not shifts and "solar_bending_m" in circumstances:
             text += f" This shifts the ray intercept at the Moon {circumstances['solar_bending_m']:.2g} m away from the projected Sun relative to the undeflected ray through the aperture."
@@ -253,6 +251,13 @@ def light_path_notes(campaign, event, circumstances):
                     f"{abs(tangent):.1f} m {'clockwise' if tangent >= 0 else 'counterclockwise'} "
                     "about the lunar centre, celestial north up and east left)."
                 )
+            if campaign["ray_model"] == RAY_MODEL:
+                text += (
+                    " Lateral displacement uses the first moment of curvature along the vacuum ray. "
+                    f"Refractivity falls exponentially above a sphere of radius {ATMOSPHERE_RADIUS_M / 1000:,.0f} km "
+                    f"with scale height {SCALE_HEIGHT_M / 1000:g} km and vertical integral "
+                    f"{SEA_LEVEL_COLUMN_M:g} m at {SEA_LEVEL_HPA:g} hPa, proportional to aperture pressure."
+                )
             if reading:
                 text += (
                     f" Measured {reading['hpa']:g} hPa at {reading['latitude']:.5f}°, "
@@ -264,30 +269,7 @@ def light_path_notes(campaign, event, circumstances):
                 text += " Near the horizon the first-order atmosphere is poorly constrained."
         elif campaign["ray_model"] == "solar-monopole-midpoint":
             text += " This prediction used a vacuum ray."
-        if (
-            campaign["ray_model"] == RAY_MODEL
-            and "air_offset_radial_m" in circumstances
-        ):
-            yield ModelNote(
-                "Light path",
-                text,
-                links=(
-                    (
-                        "Ray equations",
-                        f"{SOURCE}/blob/HEAD/docs/graze_geometry.md#pressure-and-correlated-timing-shifts",
-                    ),
-                ),
-                details=(
-                    "Atmospheric displacement model",
-                    (
-                        "The displacement toward projected geodetic zenith is the first moment of ray curvature along the vacuum path. "
-                        f"The model uses a spherical Earth of radius {ATMOSPHERE_RADIUS_M / 1000:,.0f} km and exponential refractivity with scale height {SCALE_HEIGHT_M / 1000:g} km. "
-                        f"The vertically integrated refractivity above the aperture is {SEA_LEVEL_COLUMN_M:g} m times the ratio of aperture pressure to {SEA_LEVEL_HPA:g} hPa."
-                    ),
-                ),
-            )
-        else:
-            yield ModelNote("Light path", text)
+        yield ModelNote("Light path", text)
         if shifts:
             station = campaign.get("active_station")
             where = f"station {station}" if station else "the mean-limit origin"
