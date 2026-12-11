@@ -174,6 +174,12 @@ class PaintRock(unittest.TestCase):
             for row in (first, last):
                 self.assertLess(abs(float(row["observed_minus_calculated_s"])), 1e-6)
                 self.assertLess(abs(float(row["ray_minus_skyline_m"])), 1)
+            project["stations"][0]["height"] += 100
+            with self.assertRaisesRegex(ValueError, "inputs differ"):
+                reduce_contacts(project, [first], DATA, 1)
+            del prediction["provenance"]["replay_sha256"]
+            with self.assertRaisesRegex(ValueError, "predates replay"):
+                reduce_contacts(project, [first], DATA, 1)
             for model in ("solar-monopole-midpoint", "unknown", None):
                 prediction["ray_model"] = model
                 with self.assertRaisesRegex(ValueError, "issued ray model"):

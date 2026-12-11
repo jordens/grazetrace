@@ -17,6 +17,7 @@ from .comparison import comparison_figure, observed_profiles
 from .fetch import KERNELS, astronomy_inputs, default_data_directory, verify_astronomy
 from .geometry import RAY_MODEL, pressure_ratio, propagated_star
 from .identity import generator
+from .provenance import replay_fingerprint
 from .terrain import load_terrain
 
 
@@ -76,6 +77,15 @@ def reduce_contacts(project, rows, directory, gate):
     if not event.get("astronomy_sha256") or not event.get("terrain_sha256"):
         raise ValueError(
             "The issued project lacks reference file hashes. Recalculate and save a new prediction."
+        )
+    binding = issued.get("provenance", {}).get("replay_sha256")
+    if not binding:
+        raise ValueError(
+            "This prediction predates replay input verification. Recalculate and save a new prediction."
+        )
+    if binding != replay_fingerprint(event, event["stations"], issued["epoch"], model):
+        raise ValueError(
+            "The project inputs differ from the issued prediction. Restore the issued project or calculate a new prediction."
         )
     epoch = Time(issued["epoch"])
     epoch.precision = 6

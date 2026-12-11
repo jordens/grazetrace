@@ -1,6 +1,7 @@
 """Software and reference data used to produce an issued prediction."""
 
 import hashlib
+import json
 import platform
 import sys
 from datetime import UTC, datetime
@@ -13,6 +14,41 @@ import spiceypy as spice
 
 from .fetch import FILES
 from .identity import generator, revision
+
+
+def replay_fingerprint(event, stations, epoch, model):
+    """Identify the physical inputs and clocks used for a station sequence."""
+    star = event["star"]
+    astrometry = (
+        "epoch_year",
+        "ra_deg",
+        "dec_deg",
+        "pm_ra_cosdec_mas_yr",
+        "pm_dec_mas_yr",
+        "parallax_mas",
+        "rv_km_s",
+    )
+    # Browser JSON can spell the same measurement as an integer or signed zero.
+    inputs = {
+        "model": model,
+        "event_epoch": event["epoch"],
+        "clock": epoch,
+        "star": [float(star.get(k) or 0) + 0.0 for k in astrometry],
+        "pressure": [
+            float(event["pressure_reading"][k]) + 0.0 for k in ("hpa", "height")
+        ]
+        if "pressure_reading" in event
+        else None,
+        "sampling": {k: float(v) for k, v in event["sampling"].items()},
+        "astronomy": event["astronomy_sha256"],
+        "terrain": event["terrain_sha256"],
+        "stations": {
+            s["name"]: [float(s[k]) + 0.0 for k in ("longitude", "latitude", "height")]
+            for s in stations
+        },
+    }
+    encoded = json.dumps(inputs, sort_keys=True, allow_nan=False)
+    return hashlib.sha256(encoded.encode()).hexdigest()
 
 
 def prediction_provenance(terrain, astronomy, *, used_height_errors):
