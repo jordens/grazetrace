@@ -1,5 +1,7 @@
 """Reduce recorded contacts and the station-specific DEM edge to lunar limb coordinates."""
 
+from datetime import UTC, datetime
+
 import numpy as np
 from astropy import units as u
 from astropy.time import Time
@@ -23,7 +25,10 @@ def comparison_axes(profiles):
         for p in profiles
         for r in p["records"]
     )
-    origin = Time(earliest.utc.strftime("%Y-%m-%dT%H:%M:00"))
+    utc = earliest.utc.ymdhms
+    origin = Time(
+        datetime(utc.year, utc.month, utc.day, utc.hour, utc.minute, tzinfo=UTC)
+    )
     clock = [
         (Time(p["epoch"]) - origin).to_value(u.s) + np.asarray(p["seconds"])
         for p in profiles
@@ -77,6 +82,11 @@ def comparison_figure(profiles, *, standalone=True):
             indices = np.asarray(record["indices"])
             # Earlier predictions saved ray heights only at reported contacts.
             height = ray[indices] if ray is not None else np.asarray(record["height_m"])
+            clearance = (
+                np.asarray(record["ray_minus_skyline_m"])
+                if "ray_minus_skyline_m" in record
+                else height - edge[indices]
+            )
             marker_colour = None if shared_site else colour
             for side, marker in enumerate((TICKDOWN, TICKUP)):
                 sel = (
@@ -98,7 +108,7 @@ def comparison_figure(profiles, *, standalone=True):
                 marker_colour = points.get_color()
                 residual.plot(
                     x,
-                    y - edge[indices[sel]],
+                    clearance[sel],
                     marker=marker,
                     linestyle="none",
                     color=marker_colour,

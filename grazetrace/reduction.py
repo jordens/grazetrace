@@ -5,6 +5,7 @@ import csv
 import json
 from itertools import groupby
 from pathlib import Path
+from shutil import copyfile, rmtree
 
 import numpy as np
 import spiceypy as spice
@@ -17,7 +18,7 @@ from .comparison import comparison_figure
 from .fetch import KERNELS, astronomy_inputs, default_data_directory, verify_astronomy
 from .geometry import RAY_MODEL, pressure_ratio, propagated_star
 from .identity import generator
-from .observations import observed_profiles
+from .observations import observed_profile
 from .provenance import replay_fingerprint
 from .terrain import load_terrain
 
@@ -67,6 +68,47 @@ def match_contacts(times, kinds, predicted, phases, gate):
     return result
 
 
+def matched_groups(rows, stations, issued, epoch, gate):
+    def key(row):
+        return row["station"], row.get("observer", "")
+
+    for (name, observer), group in groupby(sorted(rows, key=key), key=key):
+        records = sorted(group, key=lambda row: Time(row["observed_utc"]))
+        obs = (Time([r["observed_utc"] for r in records]) - epoch).to_value(u.s)
+        site = issued["stations"][name]
+        if any(t < site["window"][0] or t > site["window"][1] for t in obs):
+            raise ValueError(
+                f"{name}: observation outside the issued station window. Check the target, date and project."
+            )
+        endpoints = contact_indices(site)
+        times = np.ravel(site["dark"])[endpoints]
+        phases = ["DR"[i % 2] for i in endpoints]
+        kinds = [r.get("adopted_kind") or r["reported_kind"] for r in records]
+        if any(k not in ("D", "R") for k in kinds):
+            raise ValueError("Specify D or R for each adopted contact.")
+        pairs = match_contacts(obs, kinds, times, phases, gate)
+        for i, r in enumerate(records):
+            r["adopted_kind"] = kinds[i]
+            r["calculated_utc"] = (
+                (epoch + times[pairs[i]] * u.s).utc.isot + "Z" if i in pairs else ""
+            )
+            r["observed_minus_calculated_s"] = (
+                float(obs[i] - times[pairs[i]]) if i in pairs else None
+            )
+        record = {
+            "observer": f"{name} · {observer}"
+            if observer and observer != name
+            else name,
+            "observed_s": obs.tolist(),
+            "kinds": kinds,
+            "observed_minus_calculated_s": [
+                r["observed_minus_calculated_s"] for r in records
+            ],
+            "time_accuracy_s": [float(r.get("time_accuracy_s") or 0) for r in records],
+        }
+        yield dict(stations[name], epoch=epoch.isot, records=[record]), records
+
+
 def reduce_contacts(project, rows, directory, gate):
     event = editable_project(project)
     issued = project["prediction"]
@@ -91,47 +133,8 @@ def reduce_contacts(project, rows, directory, gate):
     epoch = Time(issued["epoch"])
     epoch.precision = 6
     stations = {s["name"]: s for s in event["stations"]}
-    observations, groups = [], []
 
-    def key(row):
-        return row["station"], row.get("observer", "")
-
-    for (name, observer), group in groupby(sorted(rows, key=key), key=key):
-        records = sorted(group, key=lambda row: Time(row["observed_utc"]))
-        obs = (Time([r["observed_utc"] for r in records]) - epoch).to_value(u.s)
-        site = issued["stations"][name]
-        if any(t < site["window"][0] or t > site["window"][1] for t in obs):
-            raise ValueError(
-                f"{name}: observation outside the issued station window. Check the target, date and project."
-            )
-        endpoints = contact_indices(site)
-        times = np.ravel(site["dark"])[endpoints]
-        phases = ["DR"[i % 2] for i in endpoints]
-        kinds = [r.get("adopted_kind") or r["reported_kind"] for r in records]
-        if any(k not in ("D", "R") for k in kinds):
-            raise ValueError("Specify D or R for each adopted contact.")
-        pairs = match_contacts(obs, kinds, times, phases, gate)
-        differences = [
-            float(t - times[pairs[i]]) if i in pairs else None
-            for i, t in enumerate(obs)
-        ]
-        for i, r in enumerate(records):
-            r["adopted_kind"] = kinds[i]
-            r["calculated_utc"] = (
-                (epoch + times[pairs[i]] * u.s).utc.isot + "Z" if i in pairs else ""
-            )
-            r["observed_minus_calculated_s"] = differences[i]
-        record = {
-            "observer": f"{name} · {observer}"
-            if observer and observer != name
-            else name,
-            "observed_s": obs.tolist(),
-            "kinds": kinds,
-            "observed_minus_calculated_s": differences,
-            "time_accuracy_s": [float(r.get("time_accuracy_s") or 0) for r in records],
-        }
-        observations.append(dict(stations[name], epoch=epoch.isot, records=[record]))
-        groups.append(records)
+    groups = list(matched_groups(rows, stations, issued, epoch, gate))
     if not groups:
         raise ValueError("No D/R observations for this target.")
     verify_astronomy(event, astronomy_inputs(directory))
@@ -141,26 +144,26 @@ def reduce_contacts(project, rows, directory, gate):
         iers.conf.set_temp("auto_download", False),
         spice.KernelPool([str(directory / k) for k in KERNELS]),
     ):
-        profiles = observed_profiles(
-            observations,
-            propagated_star(event["star"], Time(event["epoch"])),
-            terrain,
-            sampling_settings(event)["station_step"],
-            pressure_ratio(event),
-        )
-    for records, profile in zip(groups, profiles, strict=True):
-        (report,) = profile["records"]
-        clearance = np.subtract(profile["ray_m"], profile["edge_m"])
-        for i, (row, index) in enumerate(zip(records, report["indices"], strict=True)):
-            row["ray_minus_skyline_m"] = clearance[index]
-            if row.get("time_accuracy_s") and "clearance_range_m" in report:
-                row["clearance_low_m"], row["clearance_high_m"] = report[
-                    "clearance_range_m"
-                ][i]
-            else:
-                row.pop("clearance_low_m", None)
-                row.pop("clearance_high_m", None)
-    return profiles, [r for group in groups for r in group]
+        star = propagated_star(event["star"], Time(event["epoch"]))
+        step = sampling_settings(event)["station_step"]
+        pressure = pressure_ratio(event)
+        profiles, contacts = [], []
+        for site, records in groups:
+            angle = profiles[0]["angle_deg"][0] if profiles else None
+            profile = observed_profile(site, star, terrain, step, pressure, angle)
+            profiles.append(profile)
+            (report,) = profile["records"]
+            for i, row in enumerate(records):
+                row["ray_minus_skyline_m"] = report["ray_minus_skyline_m"][i]
+                if float(row.get("time_accuracy_s") or 0):
+                    row["clearance_low_m"], row["clearance_high_m"] = report[
+                        "clearance_range_m"
+                    ][i]
+                else:
+                    row.pop("clearance_low_m", None)
+                    row.pop("clearance_high_m", None)
+            contacts.extend(records)
+    return profiles, contacts
 
 
 def main(argv=None):
@@ -183,7 +186,9 @@ def main(argv=None):
     )
     parser.add_argument("--data", type=Path, default=default_data_directory())
     args = parser.parse_args(argv)
-    table, plot = (args.output.with_suffix(s) for s in (".csv", ".svg"))
+    table, plot = (
+        args.output.parent / (args.output.name + s) for s in (".csv", ".svg")
+    )
     if args.observations.resolve() in (table.resolve(), plot.resolve()):
         parser.error("Choose an output name distinct from the observation input.")
     if not np.isfinite(args.gate) or args.gate <= 0:
@@ -202,7 +207,6 @@ def main(argv=None):
     figure = comparison_figure(profiles)
     credit = generator()
     figure.suptitle(project.get("title", "Lunar graze"))
-    figure.savefig(plot, metadata={"Creator": credit})
     fields = (
         "station",
         "observer",
@@ -216,10 +220,32 @@ def main(argv=None):
         "clearance_low_m",
         "clearance_high_m",
     )
-    with table.open("w", encoding="utf-8", newline="") as stream:
-        writer = csv.DictWriter(stream, fields, extrasaction="ignore")
-        writer.writeheader()
-        writer.writerows(rows)
+    stage = args.output.parent / ("." + args.output.name + ".reduction-pending")
+    try:
+        stage.mkdir()
+    except FileExistsError:
+        parser.error(f"An active or interrupted reduction owns {stage}.")
+    try:
+        staged_table, staged_plot = stage / "contacts.csv", stage / "limb.svg"
+        figure.savefig(staged_plot, metadata={"Creator": credit})
+        with staged_table.open("w", encoding="utf-8", newline="") as stream:
+            writer = csv.DictWriter(stream, fields, extrasaction="ignore")
+            writer.writeheader()
+            writer.writerows(rows)
+        backup = stage / "previous.csv"
+        if table.exists():
+            copyfile(table, backup)
+        staged_table.replace(table)
+        try:
+            staged_plot.replace(plot)
+        except OSError:
+            if backup.exists():
+                backup.replace(table)
+            else:
+                table.unlink()
+            raise
+    finally:
+        rmtree(stage)
     print(
         f"{sum(bool(r['calculated_utc']) for r in rows)}/{len(rows)} recorded contacts matched within {args.gate:g} s."
     )

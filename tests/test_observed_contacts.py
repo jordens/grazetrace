@@ -35,6 +35,18 @@ DATA = default_data_directory()
 
 
 class ContactMatching(unittest.TestCase):
+    def test_reduction_clock_floors_before_midnight(self):
+        profile = {
+            "epoch": "2026-03-26T23:59:59.9998",
+            "seconds": [0.0, 0.1],
+            "angle_deg": [1, 2],
+            "ray_m": [0, 1],
+            "records": [{"indices": [0], "observer": "A"}],
+        }
+        clock, _, label, _ = comparison_axes([profile])
+        self.assertIn("23:59:00 UTC", label)
+        self.assertAlmostEqual(clock[0][0], 59.9998, places=6)
+
     def test_missing_contact_does_not_shift_the_remaining_pairings(self):
         self.assertEqual(
             match_contacts([0, 0.7, 3.1], ["D", "D", "R"], [0.6, 3], ["D", "R"], 1),
@@ -163,18 +175,33 @@ class PaintRock(unittest.TestCase):
                     "--data",
                     str(DATA),
                     "--output",
-                    str(root / "result"),
+                    str(root / "result.1"),
                 ]
             )
-            with (root / "result.csv").open() as stream:
+            with (root / "result.1.csv").open() as stream:
                 first, unmatched, last = csv.DictReader(stream)
-            self.assertTrue((root / "result.svg").is_file())
+            self.assertTrue((root / "result.1.svg").is_file())
             self.assertEqual((last["reported_kind"], last["adopted_kind"]), ("D", "R"))
             self.assertEqual(unmatched["calculated_utc"], "")
             self.assertTrue(np.isfinite(float(unmatched["ray_minus_skyline_m"])))
             for row in (first, last):
                 self.assertLess(abs(float(row["observed_minus_calculated_s"])), 1e-6)
                 self.assertLess(abs(float(row["ray_minus_skyline_m"])), 1)
+            # A failed second replacement restores the previous CSV.
+            (root / "failed.csv").write_text("previous reduction")
+            (root / "failed.svg").mkdir()
+            with self.assertRaises(OSError):
+                reduce_cli(
+                    [
+                        str(saved),
+                        str(observed),
+                        "--data",
+                        str(DATA),
+                        "--output",
+                        str(root / "failed"),
+                    ]
+                )
+            self.assertEqual((root / "failed.csv").read_text(), "previous reduction")
             project["stations"][0]["height"] += 100
             with self.assertRaisesRegex(ValueError, "inputs differ"):
                 reduce_contacts(project, [first], DATA, 1)
