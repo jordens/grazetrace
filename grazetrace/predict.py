@@ -44,8 +44,6 @@ from .shadow import (
 from .sightline import sightline
 from .station_prediction import (
     ContactScan,
-    closest_ray_height,
-    site_sensitivity,
     station_contacts,  # noqa: F401 - existing batch-script import
     station_epoch,
 )
@@ -412,7 +410,8 @@ def forecast(
     )
     default_source = "manual" if reference or event.get("stations") else "reference"
     for station in sites:
-        passage = scan.at_station(station, event["epoch"], anchor)
+        aperture = station_aperture(station, ground, default_source)
+        passage = scan.at_station(aperture, event["epoch"], anchor)
         modes = stellar_modes(passage.site, passage.centre)
         measurements = scan.measurements(
             passage,
@@ -421,13 +420,7 @@ def forecast(
             height_errors=error_hash,
             error_warning=error_warning,
         )
-        record = station_aperture(station, ground, default_source)
-        record.update(measurements)
-        if sensitivity := site_sensitivity(scan, passage, record):
-            record["site_sensitivity"] = sensitivity
-        record["closest_ray_height_km"] = closest_ray_height(
-            passage.coords, tuple(star), event["epoch"], pressure_scale
-        )
+        record = aperture | measurements
         position = passage.site.itrs.cartesian.xyz.to_value(u.m)
         record["offset"] = float((position - origin_xyz) @ normal)
         stations.append(record)

@@ -67,6 +67,12 @@ def editable_project(document):
     return project
 
 
+def contact_indices(station):
+    """Original D/R endpoint indices, excluding clipped window boundaries."""
+    left, right = station.get("clipped", (False, False))
+    return range(int(left), 2 * len(station["dark"]) - int(right))
+
+
 def station_radial_rates(station):
     """Signed skyline speeds (m/s). Older predictions stored timing response (s/m)."""
     if "radial_rate_m_s" in station:

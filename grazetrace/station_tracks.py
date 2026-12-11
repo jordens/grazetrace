@@ -4,14 +4,13 @@ import numpy as np
 from matplotlib.markers import TICKUP
 from matplotlib.transforms import Bbox, ScaledTranslation
 
+from .campaign import contact_indices
 from .figures import CUT_WIDTH, SKYLINE_WIDTH, station_colours, stations_outermost_first
 
 
 def contact_times(site):
     """True D/R times in order, excluding sampled window boundaries."""
-    times = np.ravel(site["dark"])
-    left, right = site.get("clipped", (False, False))
-    return times[int(left) : len(times) - int(right)]
+    return np.ravel(site["dark"])[contact_indices(site)]
 
 
 def mark_contacts(axis, x, height, colour):
