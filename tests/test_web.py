@@ -158,7 +158,7 @@ class DesktopRequests(unittest.TestCase):
         client = create_app(
             SimpleNamespace(data_directory=ROOT), [], None, None, ROOT
         ).test_client()
-        designation = "Gaia DR3 868513756724899840"
+        designation = "Gaia DR3 123"
 
         def lookup(*responses):
             with patch(
@@ -166,7 +166,7 @@ class DesktopRequests(unittest.TestCase):
             ):
                 return client.post(
                     "/plan?star",
-                    data={"id": "sao79521"},
+                    data={"id": "sao12345"},
                     base_url=LOCAL,
                     headers={"Origin": LOCAL},
                 )
@@ -174,11 +174,11 @@ class DesktopRequests(unittest.TestCase):
         result = lookup(
             f"source_id\n{designation}\n".encode(),
             b"source_id,ref_epoch,ra,dec,pmra,pmdec,parallax,radial_velocity\n"
-            b"868513756724899840,2016,90,20,,,,\n",
+            b"123,2016,90,20,,,,\n",
         )
         self.assertEqual(result.status_code, 200)
         self.assertEqual(result.json["source"], designation)
-        self.assertEqual(result.json["identifiers"], ["SAO 79521"])
+        self.assertEqual(result.json["identifiers"], ["SAO 12345"])
         for rows in ("", "Gaia DR3 41\nGaia DR3 42\n"):
             result = lookup(("source_id\n" + rows).encode())
             self.assertEqual(result.status_code, 400)

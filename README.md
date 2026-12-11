@@ -51,11 +51,11 @@ The planner opens in your browser. **Explore stations** calculates the Berlin ex
 
 New arrays are lettered from the highest stellar ray at closest approach (A) to the lowest. Moving an instrument keeps its name. The tables and timeline follow the current ray-height order.
 
-The desktop file chooser saves work on `event.json` beside it as `event.project.json`. New projects and the example ask where to save. A browser upload opens as a copy. **Save project** shows the destination, and **Saved projects** lets you reopen a recent file after restarting.
+Opening `event.json` on desktop saves your work beside it as `event.project.json`. For new projects and the example, choose a destination. Browser uploads open as copies. Reopen a recent file from **Saved projects**.
 
 ## Prepare your own event
 
-Choose **New project** and enter the target and approximate time in UTC (`YYYY-MM-DD HH:MM`). Enter an SAO designation such as `SAO 79521` to look up its Gaia DR3 identifier in SIMBAD, select a loaded target, or enter a full Gaia DR3 or DR4 designation. Bare numeric IDs select Gaia DR3. Leave the position blank to find a graze worldwide within one hour of that time, or enter coordinates to scout a particular stretch.
+Choose **New project** and enter a target and approximate UTC (`YYYY-MM-DD HH:MM`). An SAO designation such as `SAO 138464` looks up Gaia DR3 via SIMBAD. You can also select a loaded target or enter a Gaia DR3 or DR4 designation. Bare numeric IDs select DR3. Leave the position blank for a worldwide search within one hour, or enter coordinates for a local stretch.
 
 Under **Prediction details**, choose **Compare stellar solution…** to recalculate the same apertures for another component. The original stays open for comparison.
 
@@ -84,7 +84,7 @@ python -m grazetrace.planner build/prediction.json build/field.html
 
 For station measurements in a portable project, run `python -m grazetrace.predict station-plan.json result.project.json --project-only`. Open the result in the planner to continue editing.
 
-[Published observations and forecast comparisons](benchmarks/README.md) · [Planner design](docs/design.md) · [Geometry and numerical methods](docs/graze_geometry.md) · [BSD 2-Clause licence](LICENSE) · [Third-party notices](NOTICE.md)
+[Published observations and forecast comparisons](benchmarks/README.md) · [Reading the station planner](docs/station-planner.md) · [Geometry and numerical methods](docs/graze_geometry.md) · [BSD 2-Clause licence](LICENSE) · [Third-party notices](NOTICE.md)
 
 ## Development checks
 

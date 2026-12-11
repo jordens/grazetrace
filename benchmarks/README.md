@@ -11,7 +11,7 @@ Two Japanese video arrays isolate the effect of lunar terrain. We replayed the s
 | Northern limb, 2014 | 1 of 62 | **53 of 62** |
 | Southern limb, 2018 | 6 of 52 | **40 of 52** |
 
-A second check uses *every* eligible contact, including those without a matching prediction. At those UTCs the median absolute distance from the stellar ray to the predicted skyline fell from 66 to 5 m in 2014 and from 74 to 3 m in 2018. **Use fine terrain when choosing station offsets.** The global grid missed most of the flashes in both arrays. [Scoring rules, recordings and replay](observations.md#japanese-arrays)
+At every eligible contact UTC, including unmatched contacts, the median absolute ray-to-skyline distance fell from 66 to 5 m in 2014 and from 74 to 3 m in 2018. [Scoring rules, recordings and replay](observations.md#japanese-arrays)
 
 ## How did the published forecasts compare?
 
