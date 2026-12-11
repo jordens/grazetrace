@@ -12,6 +12,7 @@ from scipy.integrate import quad
 
 from grazetrace.astrometry import cut_errors
 from grazetrace.campaign import editable_project, issued_project
+from grazetrace.comparison import comparison_axes, observed_profiles
 from grazetrace.fetch import KERNELS, default_data_directory
 from grazetrace.figures import report_figure
 from grazetrace.geometry import (
@@ -329,6 +330,41 @@ class StationWindows(unittest.TestCase):
                 )
                 for active in sites
             ]
+            # Compare the plotted limb ordinate at actual station UTCs away from
+            # the zero crossings, where an inverted sign would be visible.
+            view = views[0]
+            samples = [80, 150, 210]
+            times = np.asarray(view["profile"])[samples, 0]
+            recording = dict(
+                sites[0],
+                epoch=view["epoch"],
+                records=[{"observer": "East", "observed_s": times.tolist()}],
+            )
+            profiles = observed_profiles(
+                [recording],
+                propagated_star(event["star"], Time(event["epoch"])),
+                terrain,
+                1,
+                pressure_ratio(event),
+            )
+            (x,), (base,), _, _ = comparison_axes(profiles)
+            profile = profiles[0]
+            indices = profile["records"][0]["indices"]
+            origin = Time(
+                (Time(view["epoch"]) + times[0] * u.s).utc.strftime("%Y-%m-%dT%H:%M:00")
+            )
+            np.testing.assert_allclose(
+                x[indices],
+                times + (Time(view["epoch"]) - origin).sec,
+                atol=1e-6,
+                rtol=0,
+            )
+            np.testing.assert_allclose(
+                (np.asarray(profile["edge_m"]) - base)[indices],
+                np.asarray(view["relief"])[samples],
+                atol=1e-4,
+                rtol=0,
+            )
         # A portable project can be recomputed in batch with the same station results.
         original = issued_project(dict(views[0], inputs={"event": event}))
         batch_input = dict(

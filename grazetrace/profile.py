@@ -12,8 +12,8 @@ from matplotlib.colors import ListedColormap
 from matplotlib.patches import Patch, Polygon
 from matplotlib.ticker import MaxNLocator
 from matplotlib.transforms import ScaledTranslation
-from scipy.ndimage import minimum_filter
 
+from .campaign import contact_indices
 from .crests import crest_pixels
 from .figures import (
     CUT_WIDTH,
@@ -164,8 +164,7 @@ def draw_limb(ridge, counts, campaign, time, *, standalone):
         cmap = None
         if "depth_unit" in field:
             cmap = depth_colormap()
-            # The raster includes the winning crest. Remove its height bin at
-            # the original sample time before spreading ink into nearby columns.
+            # The skyline line already represents the winning crest.
             rows, columns = pixels.shape
             dt = (extent[1] - extent[0]) / columns
             dh = (extent[3] - extent[2]) / rows
@@ -174,12 +173,6 @@ def draw_limb(ridge, counts, campaign, time, *, standalone):
             levels = extent[2] + (np.arange(rows) + 0.5) * dh
             below = levels[:, None] < skyline - dh
             pixels = np.where(below, pixels, np.nan)
-            # Widen sparse marks along time while preserving each height bin.
-            ink = minimum_filter(
-                np.where(np.isfinite(pixels), pixels, np.inf),
-                size=(1, 3),
-            )
-            pixels = np.where(below & np.isnan(pixels) & np.isfinite(ink), ink, pixels)
             # Symmetric hundreds of km keep the same scale for nearby stations.
             limit = max(
                 100,
@@ -334,7 +327,8 @@ def draw_timeline(ax, ridge, campaign, time, reference, *, standalone):
         colour = colours[site["name"]]
         i = len(labels)
         name = site["name"] if standalone else codes[site["name"]]
-        count = 2 * len(site["dark"]) - sum(site.get("clipped", ()))
+        endpoints = contact_indices(site)
+        count = len(endpoints)
         labels.append(
             f"{name} · {count}" if campaign.get("station_limb_tracks") else name
         )
@@ -352,9 +346,8 @@ def draw_timeline(ax, ridge, campaign, time, reference, *, standalone):
             bounds.extend((site["dark"][0][0], site["dark"][-1][1]))
         ax.broken_barh(intervals, (i - 0.26, 0.52), facecolors=colour)
         if ridge is not None and site["name"] == campaign.get("active_station"):
-            left, right = site.get("clipped", (False, False))
             contacts = np.ravel(site["dark"])
-            for j in range(int(left), len(contacts) - int(right)):
+            for j in endpoints:
                 for panel, axis, y in (("limb", ridge, 0), ("timeline", ax, i)):
                     axis.plot(
                         contacts[j],
