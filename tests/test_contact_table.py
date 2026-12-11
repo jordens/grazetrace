@@ -23,8 +23,8 @@ class ContactTable(unittest.TestCase):
         self.assertEqual(
             [[td.text for td in row.findall("td")] for row in rows],
             [
-                ["D", "1.0000(10)", "1.000(0)", "+100.0", "+8.7", "0.0004"],
-                ["R", "2.0000(10)", None, "-25.0", None, "turn"],
+                ["D", "1.0000(10)", "1.000(0) *", "+100.0", "+8.7"],
+                ["R", "2.0000(10)", None, "-25.0", None],
             ],
         )
 
@@ -70,7 +70,6 @@ class ContactTable(unittest.TestCase):
             "clearance_m": [2, 12],
         }
         table = contact_table([site], fresnel_length_m=10)
-        self.assertIn("<th>Fresnel timescale (s)</th>", table)
-        self.assertIn("<td>0.038</td>", table)
+        self.assertNotIn("<th>Fresnel timescale (s)</th>", table)
         for value in ("+4.0 †", "-2.0 †", "+10.0", "-12.0", "≥ +3.0"):
             self.assertIn(f">{value}</td>", table)
