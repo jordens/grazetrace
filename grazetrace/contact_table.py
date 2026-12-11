@@ -2,7 +2,7 @@
 
 import numpy as np
 
-from .campaign import station_radial_rates
+from .campaign import contact_indices, station_radial_rates
 from .templating import render_page
 
 
@@ -80,10 +80,7 @@ class StationContacts:
 
     def group(self, tests, fresnel_length_m):
         rows = []
-        # Clipped endpoints bound intervals but have no D/R to report.
-        for index in range(
-            int(self.clipped_start), len(self.times) - int(self.clipped_end)
-        ):
+        for index in contact_indices(self.site):
             row = self.contact_row(index, tests)
             row["interval"] = (
                 self.following_interval(index, fresnel_length_m)

@@ -90,7 +90,7 @@ class ContactScan:
         centre = Time(epoch)
         centre.precision = 6
         return StationPass(
-            coords,
+            station,
             location(station),
             centre,
             (centre - anchor).to_value(u.s),
@@ -98,7 +98,7 @@ class ContactScan:
         )
 
     def measurements(self, passage, error_grid, modes, *, height_errors, error_warning):
-        """Campaign-clock measurements and indices of bright-interval extrema."""
+        """Scientific results for this aperture, with times on the campaign clock."""
         timeline = passage.timeline
         seconds, distance, dark = timeline.seconds, timeline.clearance_m, timeline.dark
         rates = contact_radial_rates(seconds, distance, dark)
@@ -112,6 +112,11 @@ class ContactScan:
             "clearance_time": (seconds[gaps] + passage.shift).tolist(),
         }
         result["fresnel_s"] = fresnel_times(self, passage, rates)
+        result["closest_ray_height_km"] = ray_height_at_passage(
+            passage.site, passage.centre, self.star, self.pressure_scale
+        )
+        if sensitivity := site_sensitivity(self, passage):
+            result["site_sensitivity"] = sensitivity
         if error_warning:
             result["terrain_error_warning"] = error_warning
         elif height_errors:
@@ -130,11 +135,15 @@ class ContactScan:
 class StationPass:
     """Station clearance samples on a local clock centred on closest approach."""
 
-    coords: tuple
+    station: dict
     site: EarthLocation
     centre: Time
     shift: float  # Local time zero in seconds on the campaign clock.
     timeline: StationTimeline
+
+    @property
+    def coords(self):
+        return tuple(self.station[k] for k in ("longitude", "latitude", "height"))
 
 
 @lru_cache(maxsize=128)
@@ -152,8 +161,12 @@ def closest_ray_height(coords, star, epoch, pressure_scale):
     """Signed ray height in km above the lunar sphere at this aperture's closest approach."""
     instant = Time(station_epoch(coords, star, epoch, pressure_scale=pressure_scale))
     site = EarthLocation.from_geodetic(*coords[:2], coords[2] * u.m)
+    return ray_height_at_passage(site, instant, np.asarray(star), pressure_scale)
+
+
+def ray_height_at_passage(site, instant, star, pressure_scale):
     projected, _, _ = shadow_track(
-        site, instant.reshape(1), np.asarray(star), pressure_scale=pressure_scale
+        site, instant.reshape(1), star, pressure_scale=pressure_scale
     )
     return float(np.linalg.norm(projected[0]) - REFERENCE_KM)
 
@@ -254,9 +267,10 @@ def terrain_contact_errors(scan, passage):
     return estimates
 
 
-def site_sensitivity(scan, passage, station):
+def site_sensitivity(scan, passage):
     """Recalculate the same UTC window at the specified aperture displacements."""
     lon, lat, height = passage.coords
+    station = passage.station
     tests = {}
     source = station.get("height_source")
     sample = station.get("mapped_surface") or {}

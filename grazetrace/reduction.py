@@ -12,7 +12,7 @@ from astropy import units as u
 from astropy.time import Time
 from astropy.utils import iers
 
-from .campaign import editable_project, sampling_settings
+from .campaign import contact_indices, editable_project, sampling_settings
 from .comparison import comparison_figure, observed_profiles
 from .fetch import KERNELS, astronomy_inputs, default_data_directory, verify_astronomy
 from .geometry import RAY_MODEL, pressure_ratio, propagated_star
@@ -93,11 +93,9 @@ def reduce_contacts(project, rows, directory, gate):
             raise ValueError(
                 f"{name}: observation outside the issued station window. Check the target, date and project."
             )
-        times = np.ravel(site["dark"])
-        phases = np.tile(["D", "R"], len(site["dark"]))
-        clipped = site.get("clipped", [False, False])
-        endpoints = slice(int(clipped[0]), len(times) - int(clipped[1]))
-        times, phases = times[endpoints], phases[endpoints]
+        endpoints = contact_indices(site)
+        times = np.ravel(site["dark"])[endpoints]
+        phases = ["DR"[i % 2] for i in endpoints]
         kinds = [r.get("adopted_kind") or r["reported_kind"] for r in records]
         if any(k not in ("D", "R") for k in kinds):
             raise ValueError("Specify D or R for each adopted contact.")
