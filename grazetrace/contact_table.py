@@ -132,8 +132,6 @@ def table_notes(predicted, terrain_terms, *, extrema, slopes, optical):
             notes.append("“turn” marks a possible change in contact count.")
         if "window" in terrain_terms:
             notes.append("“window” marks a shift beyond the prediction window.")
-    warnings = (site.get("terrain_error_warning") for site in predicted)
-    notes.extend(dict.fromkeys(warning for warning in warnings if warning))
     return notes
 
 
@@ -178,28 +176,12 @@ def contact_table(
     )
     if "height" in tests or "horizontal" in tests:
         notes.append(
-            "Site shifts give the largest absolute contact time change for the station displacements below. “changed” marks an ambiguous or missing crossing."
+            "Site shifts give the largest absolute contact time change for the aperture displacements in Prediction details. “changed” marks an ambiguous or missing crossing."
         )
         if "horizontal" in tests:
             notes.append(
                 "Position shifts use displacements east, west, north and south."
             )
-        for site in predicted:
-            for key, trial in site.get("site_sensitivity", {}).items():
-                description = f"{site['name']} {key} ±{trial['metres']:g} m"
-                if trial.get("unavailable"):
-                    notes.append(description + " (terrain coverage unavailable).")
-                else:
-                    counts = sorted(set(trial["counts"]))
-                    nominal = 2 * len(site["dark"]) - sum(site.get("clipped", ()))
-                    suffix = (
-                        " ("
-                        + "/".join(map(str, counts))
-                        + " contacts in displaced runs)"
-                        if counts != [nominal]
-                        else ""
-                    )
-                    notes.append(description + suffix + ".")
     if any(
         row["interval"] and row["interval"]["shallow"]
         for group in groups
