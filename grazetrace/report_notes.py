@@ -6,6 +6,7 @@ from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from urllib.parse import parse_qs, urlsplit
 
+import numpy as np
 from astropy import units as u
 from astropy.coordinates import Angle
 
@@ -13,6 +14,7 @@ from .campaign import contact_indices
 from .geometry import RAY_MODEL, REFERENCE_KM, fresnel_length
 from .ground import GLO90_NOTICE, elevation_accuracy
 from .station_tracks import contact_edge_difference_m
+from .templating import display_utc
 
 
 @dataclass(frozen=True)
@@ -93,6 +95,16 @@ def model_sources(campaign, predicted):
     ]
 
 
+def duration_range(seconds):
+    low, high = min(seconds), max(seconds)
+    scale, unit = (1000, "ms") if low < 0.01 else (1, "s")
+    values = [
+        np.format_float_positional(v * scale, precision=2, fractional=False, trim="-")
+        for v in (low, high)
+    ]
+    return f"{values[0]}–{values[1]} {unit}"
+
+
 def aperture_notes(stations):
     warnings = {
         s["terrain_error_warning"] for s in stations if s.get("terrain_error_warning")
@@ -109,7 +121,7 @@ def aperture_notes(stations):
     if lunar:
         yield ModelNote(
             "Lunar height sensitivity",
-            f"Shifting the skyline by the projected crest pixel RMS gives absolute contact-time changes of {min(lunar):.2g}–{max(lunar):.2g} s across the array.",
+            f"Shifting the skyline by the projected crest pixel RMS gives absolute contact-time changes of {duration_range(lunar)} across the array.",
         )
     optical = [
         v for s in stations for p in s.get("fresnel_s", []) for v in p if v is not None
@@ -117,7 +129,7 @@ def aperture_notes(stations):
     if optical:
         yield ModelNote(
             "Optical transition",
-            f"At regular crossings one Fresnel length normal to the edge takes {min(optical):.2g}–{max(optical):.2g} s across the array.",
+            f"At regular crossings one Fresnel length normal to the edge takes {duration_range(optical)} across the array.",
         )
 
 
@@ -127,8 +139,8 @@ def astrometry_notes(campaign, event, circumstances):
         text = star + "."
         if cut := campaign.get("stellar_cut"):
             text += (
-                f" Catalogue 1σ reaches {max(cut['sigma_m']):.2g} m across the cut "
-                f"and {1000 * cut['max_along_seconds']:.2g} ms along it. These shifts are correlated across stations."
+                f" The stellar catalogue contributes up to {max(cut['sigma_m']):.2g} m (1σ) "
+                "to ray height at matched limb angle over this scan. The catalogue errors are shared across stations."
             )
         elif errors := catalogue.get("position_errors_mas") or catalogue.get(
             "astrometry_errors"
@@ -172,7 +184,7 @@ def astrometry_notes(campaign, event, circumstances):
         elif "pole_offset_mas" in circumstances:
             text += f" Applied polar-motion tilt {circumstances['pole_offset_mas']:.3g} mas."
         yield ModelNote(
-            "Observer", text, (("IERS data", "https://datacenter.iers.org/"),)
+            "Earth orientation", text, (("IERS data", "https://datacenter.iers.org/"),)
         )
     if "de440s.bsp" in event.get(
         "astronomy_sha256", campaign.get("inputs", {}).get("kernels", [])
@@ -248,12 +260,12 @@ def light_path_notes(campaign, event, circumstances):
             station = campaign.get("active_station")
             where = f"station {station}" if station else "the mean-limit origin"
             if instant := campaign.get("closest_approach"):
-                where += f" ({instant})"
+                where += f" ({display_utc(instant)})"
             terms = (
-                ("space_motion", "Propagated star − catalogue epoch"),
+                ("space_motion", "Star direction at event epoch − at catalogue epoch"),
                 ("parallax", "Topocentric − barycentric star direction"),
                 ("solar_bending", "Sun-deflected ray − undeflected ray"),
-                ("atmosphere", "Atmosphere − vacuum"),
+                ("atmosphere", "Ray through atmosphere − vacuum ray"),
                 (
                     "lunar_centre",
                     "Ray relative to passage centre − ray relative to reception centre",
@@ -262,7 +274,7 @@ def light_path_notes(campaign, event, circumstances):
             yield ModelNote(
                 "Ray displacement",
                 f"Signed changes in the Moon-centred plane at closest approach for {where}, "
-                "holding the aperture and reception UTC fixed. Clockwise is viewed with "
+                "holding the aperture and reception UTC fixed. Outward is away from the lunar centre. Clockwise is viewed with "
                 "celestial north up and east left. The last row changes the reference centre.",
                 displacements=tuple(
                     (label, *(format_displacement(v) for v in shifts[key]))
@@ -326,7 +338,9 @@ def terrain_notes(campaign, site, circumstances):
             )
     timing = []
     if dt := campaign.get("station_step_seconds"):
-        timing.append(f"Linear crossings on a {dt:g} s grid.")
+        timing.append(
+            f"Contact times are interpolated between clearance samples spaced {dt:g} s apart."
+        )
         if comparison := (site or {}).get("sampling_comparison"):
             coarse, fine = int(comparison["coarse_intervals"]), len(site["dark"])
             count = f"{fine} → {coarse}" if coarse != fine else f"{fine} at both steps"
@@ -392,7 +406,9 @@ def profile_caption(campaign):
             f"Zero follows {ray}. Terrain above a station’s ray hides the star."
         )
         if campaign.get("station_limb_tracks"):
-            notes.append("Contact ticks place each station on the limb by lunar angle.")
+            notes.append(
+                "Contact ticks use each station’s lunar axis angle. The number beside each timeline station is its predicted contact count."
+            )
     if any("dark" in site for site in campaign["stations"]):
         notes.append(
             "Timeline bars show when each station’s own skyline hides the star."
@@ -411,7 +427,7 @@ def profile_caption(campaign):
 def observing_summary(campaign, table_sites, epoch):
     fraction = epoch.microsecond / 1e6
     field_station = campaign.get("active_station")
-    note = f"Station reception time zero {epoch.replace(tzinfo=None).isoformat(sep=' ')} UTC"
+    note = f"Reception time origin {display_utc(epoch)}"
     if frame := campaign.get("offset_reference"):
         note += f" · WGS84 origin (lat, lon) {frame['latitude']:.5f}°, {frame['longitude']:.5f}°, height {frame['height']:g} m · Cross-track azimuth {frame['azimuth_deg']:.1f}°"
     elif transect := campaign.get("transect"):
@@ -436,7 +452,7 @@ def observing_summary(campaign, table_sites, epoch):
         if "sun_altitude_deg" in c:
             note += f" · Sun altitude {c['sun_altitude_deg']:+.0f}°"
         if cusp := c.get("solar_cusp_angle"):
-            note += f" · Solar cusp angle {cusp['degrees']:.1f}° {cusp['cusp']}"
+            note += f" · Cusp angle {cusp['degrees']:.1f}° from the {cusp['cusp']} cusp"
         if (gap := c.get("bright_limb_gap_arcsec")) is not None:
             separation = f"{gap:.0f} arcsec" if gap < 60 else f"{gap / 60:.1f} arcmin"
             note += f" · Smooth limb to sunlit surface {separation}"

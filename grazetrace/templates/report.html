@@ -7,7 +7,7 @@
     <figcaption>
       {% if limb_key %}<p>{{ limb_key }}</p>{% endif %}
       {{ caption }}
-      {% if count_reference is not none %}The guides on the count ruler use each ray’s height at {{ "%.3f"|format(count_reference[0]) }}°.{% endif %}
+      {% if count_reference is not none %}The count ruler gives crossings of a horizontal cut through the selected skyline. Its station guides use ray heights at axis angle {{ "%.3f"|format(count_reference[0]) }}°.{% endif %}
     </figcaption>
   </figure>
 </section>

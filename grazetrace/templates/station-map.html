@@ -28,10 +28,10 @@
     <form id="station-edit" class="controls screen-only" aria-labelledby="station-heading">
       <label>Latitude (°) <input name="latitude" type="number" step="any" min="-90" max="90" required></label>
       <label>Longitude (° east) <input name="longitude" type="number" step="any" min="-180" max="180" required></label>
-      <label>Aperture height (m, WGS84) <input name="height" type="number" step="any" required></label>
+      <label>Aperture height above WGS84 ellipsoid (m) <input name="height" type="number" step="any" required></label>
       <button type="submit" hidden>Apply</button>
       <button type="reset" hidden>Cancel</button>
-      <button type="button" id="lookup-height">Use terrain + offset</button>
+      <button type="button" id="lookup-height">Use terrain + {{ "%g"|format(instrument_offset_m) }} m</button>
       <button type="button" id="field-sheet"></button>
     </form>
   {% endif %}

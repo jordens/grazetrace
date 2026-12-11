@@ -1,6 +1,7 @@
 """Render the web workbench and its self-contained station sheets."""
 
 import base64
+from datetime import UTC, datetime, timedelta
 from functools import cache
 from pathlib import Path
 
@@ -17,6 +18,17 @@ templates = Environment(
     lstrip_blocks=True,
 )
 templates.policies["json.dumps_kwargs"] = {"allow_nan": False, "separators": (",", ":")}
+
+
+def display_utc(value, *, clock_only=False):
+    """UTC for a human-readable time ruler or report, rounded to milliseconds."""
+    stamp = datetime.fromisoformat(value) if isinstance(value, str) else value
+    stamp = stamp.astimezone(UTC) + timedelta(microseconds=500)
+    pattern = "%H:%M:%S" if clock_only else "%Y-%m-%d %H:%M:%S"
+    text = stamp.strftime(pattern)
+    if ms := stamp.microsecond // 1000:
+        text += f".{ms:03d}"
+    return text + " UTC"
 
 
 @cache

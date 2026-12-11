@@ -135,7 +135,7 @@ async function submitPlan(next, { selection = false, query = "" } = {}) {
     );
     if (response.status === 422 && placed) {
       const input = window.prompt(
-        "Terrain height unavailable. Enter the aperture height in metres above WGS84 for station " +
+        "Terrain height unavailable. Enter the aperture height in metres above the WGS84 ellipsoid for station " +
           name +
           ".",
       );

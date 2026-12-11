@@ -1,22 +1,18 @@
-"""Format predicted contacts and their uncertainties for the station report."""
+"""Format predicted contacts and following intervals for the station report."""
 
-import math
+from math import floor
 
 import numpy as np
 
 from .campaign import contact_indices
-from .templating import render_page
+from .templating import display_utc, render_page
 
 
-def timing_with_uncertainty(value, sigma):
-    """Conditional stellar standard uncertainty, in seconds like the value."""
-    if sigma is None:
-        return f"{value:.2f}"
-    places = 3
-    if sigma > 0:
-        exponent = math.floor(math.log10(sigma))
-        places = max(0, int(sigma < 3 * 10.0**exponent) - exponent)
-    return f"{value:.{places}f}({round(sigma * 10**places)})"
+def interval_duration(seconds, clipped):
+    """Round measured intervals to milliseconds and round lower bounds down."""
+    if clipped:
+        return f"≥ {floor(seconds * 1000) / 1000:.3f}"
+    return f"{seconds:.3f}"
 
 
 class StationContacts:
@@ -28,7 +24,6 @@ class StationContacts:
         self.clipped_start, self.clipped_end = site.get("clipped", (False, False))
         self.track = track
         missing = [(None, None)] * len(site["dark"])
-        self.modes = site.get("stellar_contact_modes_s", missing)
         self.errors = site.get("terrain_contact_errors", missing)
 
     def angle(self, field, index, instant):
@@ -43,14 +38,10 @@ class StationContacts:
         return f"{round(value, 3) % 360:.3f}" if np.isfinite(value) else "—"
 
     def contact_row(self, index):
-        pair, side = divmod(index, 2)
-        mode = self.modes[pair][side]
         return {
             "index": index,
-            "kind": "R" if side else "D",
-            "time": timing_with_uncertainty(
-                self.times[index], np.linalg.norm(mode) if mode is not None else None
-            ),
+            "kind": "R" if index % 2 else "D",
+            "time": f"{self.times[index]:.3f}",
             "angle": self.angle("contact_angle_deg", index, self.times[index]),
         }
 
@@ -60,18 +51,6 @@ class StationContacts:
         next_pair, next_side = divmod(index + 1, 2)
         duration = self.times[index + 1] - self.times[index]
         truncated = self.clipped_end and index + 2 == len(self.times)
-        if truncated:
-            duration_text = f"≥ {duration:.2f}"
-        else:
-            start_mode = self.modes[pair][side]
-            end_mode = self.modes[next_pair][next_side]
-            # Both endpoints respond to the same catalogue perturbation.
-            sigma = (
-                np.linalg.norm(np.subtract(end_mode, start_mode))
-                if start_mode is not None and end_mode is not None
-                else None
-            )
-            duration_text = timing_with_uncertainty(duration, sigma)
 
         feature = "clearance" if side else "penetration"
         values = self.site.get(feature + "_m", [])
@@ -91,7 +70,7 @@ class StationContacts:
                 error = self.errors[p][k]
                 sensitive |= bool(error and error["shift_s"] in ("turn", "window"))
         return {
-            "duration": duration_text,
+            "duration": interval_duration(duration, truncated),
             "peak": peak,
             "angle": self.angle(
                 feature + "_angle_deg",
@@ -118,7 +97,7 @@ class StationContacts:
         opening = ""
         if self.clipped_start:
             opening = "dark at window start" if rows else "Dark throughout this window"
-            opening += f" · duration ≥ {self.times[1] - self.times[0]:.2f} s"
+            opening += f" · duration {interval_duration(self.times[1] - self.times[0], True)} s"
             if peaks := self.site.get("penetration_m"):
                 opening += f" · penetration ≥ {peaks[0]:.1f} m"
                 times = self.site.get("penetration_time", [])
@@ -135,20 +114,6 @@ class StationContacts:
             "rows": rows,
             "empty": opening or "No occultation in this window",
         }
-
-
-def table_notes(predicted, *, extrema):
-    notes = []
-    notes.append("D = disappearance, R = reappearance.")
-    if extrema:
-        notes.append(
-            "Extreme is the largest sampled radial separation between ray and skyline during the interval. Positive in darkness, negative in clear sky."
-        )
-    if any("stellar_contact_modes_s" in site for site in predicted):
-        notes.append(
-            "Parentheses give the stellar catalogue 1σ in the last displayed digits. Duration uses the shared catalogue error at both ends."
-        )
-    return notes
 
 
 def contact_table(
@@ -173,7 +138,11 @@ def contact_table(
     extrema = any(
         "penetration_m" in site or "clearance_m" in site for site in predicted
     )
-    notes = table_notes(predicted, extrema=extrema)
+    notes = ["D = disappearance, R = reappearance."]
+    if extrema:
+        notes.append(
+            "Extreme is the largest sampled radial separation between ray and skyline during the interval. Positive in darkness, negative in clear sky."
+        )
     if any(
         row["interval"] and row["interval"]["sensitive"]
         for group in groups
@@ -195,7 +164,7 @@ def contact_table(
         groups=groups,
         labels=labels or {},
         active_station=active_station,
-        epoch=epoch,
+        epoch=display_utc(epoch) if epoch else None,
         notes=notes,
         angles=angles,
         extrema=extrema,

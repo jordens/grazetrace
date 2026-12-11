@@ -17,7 +17,7 @@ def comparison_axes(profiles):
         return (
             angles,
             [np.zeros_like(a) for a in angles],
-            "Axis angle east of lunar north (°)",
+            "Axis angle east of projected lunar north (°)",
             "Height above reference sphere (m)",
         )
     earliest = min(

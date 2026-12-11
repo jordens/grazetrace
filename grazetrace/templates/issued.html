@@ -14,7 +14,7 @@
       <div class="table-scroll">
         <table>
           <caption>Issued station positions</caption>
-          <thead><tr><th>Station</th><th>Latitude (°)</th><th>Longitude (° east)</th><th>Aperture height (m, WGS84)</th><th>Height source</th></tr></thead>
+          <thead><tr><th>Station</th><th>Latitude (°)</th><th>Longitude (° east)</th><th>Aperture height above WGS84 ellipsoid (m)</th><th>Height source</th></tr></thead>
           <tbody id="coordinates">
             {% for site in sites %}
               <tr data-station="{{ site.name }}">
