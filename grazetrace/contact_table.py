@@ -1,5 +1,7 @@
 """Format predicted contacts and their uncertainties for the station report."""
 
+import math
+
 import numpy as np
 
 from .campaign import contact_indices, station_radial_rates
@@ -8,7 +10,13 @@ from .templating import render_page
 
 def timing_with_uncertainty(value, sigma):
     """Conditional stellar standard uncertainty, in seconds like the value."""
-    return f"{value:.2f}" if sigma is None else f"{value:.3f} ± {sigma:.2g}"
+    if sigma is None:
+        return f"{value:.2f}"
+    places = 3
+    if sigma > 0:
+        exponent = math.floor(math.log10(sigma))
+        places = max(0, int(sigma < 3 * 10.0**exponent) - exponent)
+    return f"{value:.{places}f}({round(sigma * 10**places)})"
 
 
 class StationContacts:
@@ -122,7 +130,7 @@ def table_notes(predicted, terrain_terms, *, extrema, slopes, optical):
         )
     if any("stellar_contact_modes_s" in site for site in predicted):
         notes.append(
-            "± gives the propagated stellar catalogue 1σ at regular crossings. Duration uses the shared catalogue error at both ends."
+            "Parentheses give the stellar catalogue 1σ in the last displayed digits. Duration uses the shared catalogue error at both ends."
         )
     if terrain_terms:
         notes.append(

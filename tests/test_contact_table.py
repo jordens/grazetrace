@@ -6,7 +6,8 @@ from grazetrace.contact_table import contact_table, timing_with_uncertainty
 
 class ContactTable(unittest.TestCase):
     def test_small_catalogue_uncertainty_is_visible_in_seconds(self):
-        self.assertEqual(timing_with_uncertainty(1, 0.0004), "1.000 ± 0.0004")
+        self.assertEqual(timing_with_uncertainty(1, 0.0004), "1.0000(4)")
+        self.assertEqual(timing_with_uncertainty(12.334, 0.005), "12.334(5)")
 
     def test_duration_preserves_common_stellar_shift_and_contact_turn(self):
         site = {
@@ -22,8 +23,8 @@ class ContactTable(unittest.TestCase):
         self.assertEqual(
             [[td.text for td in row.findall("td")] for row in rows],
             [
-                ["D", "1.000 ± 0.001", "1.000 ± 0", "+100.0", "+8.7", "0.0004"],
-                ["R", "2.000 ± 0.001", None, "-25.0", None, "turn"],
+                ["D", "1.0000(10)", "1.000(0)", "+100.0", "+8.7", "0.0004"],
+                ["R", "2.0000(10)", None, "-25.0", None, "turn"],
             ],
         )
 
