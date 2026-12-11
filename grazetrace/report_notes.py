@@ -11,8 +11,17 @@ from astropy import units as u
 from astropy.coordinates import Angle
 
 from .campaign import contact_indices
-from .geometry import RAY_MODEL, REFERENCE_KM, fresnel_length
+from .geometry import (
+    ATMOSPHERE_RADIUS_M,
+    RAY_MODEL,
+    REFERENCE_KM,
+    SCALE_HEIGHT_M,
+    SEA_LEVEL_COLUMN_M,
+    SEA_LEVEL_HPA,
+    fresnel_length,
+)
 from .ground import GLO90_NOTICE, elevation_accuracy
+from .identity import SOURCE
 from .station_tracks import contact_edge_difference_m
 from .templating import display_utc
 
@@ -23,6 +32,7 @@ class ModelNote:
     text: str
     links: tuple[tuple[str, str], ...] = ()
     displacements: tuple[tuple[str, str, str], ...] = ()
+    details: tuple[str, str] | None = None
 
 
 def elevation_credits(stations):
@@ -254,7 +264,30 @@ def light_path_notes(campaign, event, circumstances):
                 text += " Near the horizon the first-order atmosphere is poorly constrained."
         elif campaign["ray_model"] == "solar-monopole-midpoint":
             text += " This prediction used a vacuum ray."
-        yield ModelNote("Light path", text)
+        if (
+            campaign["ray_model"] == RAY_MODEL
+            and "air_offset_radial_m" in circumstances
+        ):
+            yield ModelNote(
+                "Light path",
+                text,
+                links=(
+                    (
+                        "Ray equations",
+                        f"{SOURCE}/blob/HEAD/docs/graze_geometry.md#pressure-and-correlated-timing-shifts",
+                    ),
+                ),
+                details=(
+                    "Atmospheric displacement model",
+                    (
+                        "The displacement toward projected geodetic zenith is the first moment of ray curvature along the vacuum path. "
+                        f"The model uses a spherical Earth of radius {ATMOSPHERE_RADIUS_M / 1000:,.0f} km and exponential refractivity with scale height {SCALE_HEIGHT_M / 1000:g} km. "
+                        f"The vertically integrated refractivity above the aperture is {SEA_LEVEL_COLUMN_M:g} m times the ratio of aperture pressure to {SEA_LEVEL_HPA:g} hPa."
+                    ),
+                ),
+            )
+        else:
+            yield ModelNote("Light path", text)
         if shifts:
             station = campaign.get("active_station")
             where = f"station {station}" if station else "the mean-limit origin"

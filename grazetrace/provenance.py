@@ -13,6 +13,7 @@ import rasterio
 import spiceypy as spice
 
 from .fetch import FILES
+from .geometry import LUNAR_FRAME
 from .identity import generator, revision
 
 
@@ -51,7 +52,7 @@ def replay_fingerprint(event, stations, epoch, model):
     return hashlib.sha256(encoded.encode()).hexdigest()
 
 
-def prediction_provenance(terrain, astronomy, *, used_height_errors):
+def prediction_provenance(terrain, astronomy, *, stellar_epoch_utc, used_height_errors):
     hashes = {**astronomy, **terrain.checksums}
     sources = {}
     for url, checksum in FILES.items():
@@ -63,6 +64,8 @@ def prediction_provenance(terrain, astronomy, *, used_height_errors):
         "computed_utc": datetime.now(UTC).isoformat(timespec="seconds"),
         "software": prediction_software(),
         "reference_files": sources,
+        "stellar_propagation_epoch_utc": stellar_epoch_utc,
+        "lunar_frame": LUNAR_FRAME,
     }
     if terrain.parent_url:
         result["lunar_dem_parent"] = terrain.parent_url

@@ -9,9 +9,14 @@ from astropy.time import Time
 from scipy.optimize import minimize_scalar
 
 REFERENCE_KM = 1737.4
+LUNAR_FRAME = "MOON_ME_DE440_ME421"
 # Conventional range for comparing projected heights in angular units.
 PROFILE_REFERENCE_DISTANCE_KM = 384_400.0
 RAY_MODEL = "solar-midpoint-standard-air-v1"
+ATMOSPHERE_RADIUS_M = 6_371_000.0
+SCALE_HEIGHT_M = 8400.0
+SEA_LEVEL_COLUMN_M = 2.3
+SEA_LEVEL_HPA = 1013.25
 _HEIGHT_NODES, _HEIGHT_WEIGHTS = np.polynomial.laguerre.laggauss(12)
 
 
@@ -21,7 +26,7 @@ def fresnel_length(light_time_s):
 
 
 def standard_pressure(height_m):
-    return 1013.25 * np.exp(-height_m / 8400)
+    return SEA_LEVEL_HPA * np.exp(-height_m / SCALE_HEIGHT_M)
 
 
 def pressure_ratio(event):
@@ -58,14 +63,17 @@ def atmospheric_offset(site, times, station, ray, pressure_scale=1.0):
     raised = EarthLocation.from_geodetic(site.lon, site.lat, site.height + 1 * u.km)
     up = unit((raised.get_gcrs_posvel(times)[0] - station).xyz.to_value(u.km).T)
     mu = np.clip(np.sum(up * ray, axis=-1), -1, 1)
-    radius, scale = 6371000.0, 8400.0
+    radius, scale = ATMOSPHERE_RADIUS_M, SCALE_HEIGHT_M
     height = scale * _HEIGHT_NODES
     vertical = radius * np.maximum(mu, 0)[..., None]
     cross = height * (2 * radius + height)
     root = np.sqrt(vertical**2 + cross)
     length = cross / (root + vertical)
     column = (
-        2.3 * pressure_scale * standard_pressure(site.height.to_value(u.m)) / 1013.25
+        SEA_LEVEL_COLUMN_M
+        * pressure_scale
+        * standard_pressure(site.height.to_value(u.m))
+        / SEA_LEVEL_HPA
     )
     factor = column / scale * radius * ((length / root) @ _HEIGHT_WEIGHTS)
     return (np.where(mu > 0, factor, 0) / 1000)[..., None] * (up - mu[..., None] * ray)
@@ -248,7 +256,7 @@ def observing_circumstances(site, instant, star, catalogue, pressure_scale=1.0):
         site, instant.reshape(1), star, pressure_scale=pressure_scale
     )
     normal = unit(projected[0])
-    rotation = spice.pxform("J2000", "MOON_ME_DE440_ME421", et[0])
+    rotation = spice.pxform("J2000", LUNAR_FRAME, et[0])
     radial = rotation @ normal
     sun, _ = spice.spkpos("SUN", et[0], "J2000", "LT", "MOON")
     # Solar altitude on the reference sphere, including solar parallax at the limb.
@@ -263,7 +271,7 @@ def observing_circumstances(site, instant, star, catalogue, pressure_scale=1.0):
     observer = vacuum - ray[0] * np.sqrt(distance**2 - vacuum @ vacuum)
     moon, _ = spice.spkpos("MOON", et[0], "J2000", "NONE", "SSB")
     moon_now, _ = spice.spkpos("MOON", reception, "J2000", "NONE", "SSB")
-    rotation_now = spice.pxform("J2000", "MOON_ME_DE440_ME421", reception)
+    rotation_now = spice.pxform("J2000", LUNAR_FRAME, reception)
     geometric = stellar_ray(star, moon + observer)
     barycentric = stellar_ray(star, np.zeros(3))
     ra, dec = np.radians([catalogue["ra_deg"], catalogue["dec_deg"]])

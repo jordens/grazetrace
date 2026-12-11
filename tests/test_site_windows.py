@@ -408,6 +408,11 @@ class StationWindows(unittest.TestCase):
                 compact["prediction"]["stations"],
             )
             saved = issued_project(editor)
+            provenance = saved["prediction"]["provenance"]
+            self.assertEqual(
+                provenance["stellar_propagation_epoch_utc"], saved["epoch"]
+            )
+            self.assertEqual(provenance["lunar_frame"], "MOON_ME_DE440_ME421")
             selected = dict(saved, active_station=saved["stations"][-1]["name"])
             with patch(
                 "grazetrace.station_prediction.ContactScan.measurements",

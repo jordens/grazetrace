@@ -311,6 +311,15 @@ Scouting and station predictions use a standard exponential pressure profile, $P
 
 The nominal shadow uses the incoming ray's atmospheric displacement at each aperture and epoch. The first-order spherical model integrates the first moment of curvature along the vacuum ray for exponential refractivity with an 8.4 km scale height and a sea-level integrated refractivity of 2.3 m. The displacement points toward the projected local zenith. At Berlin D the standard column moves the ray 9.2 m at closest approach, including 5.0 m radially inward. A pressure perturbation scales this displacement to first order at fixed profile shape. The reported telescope pointing uses airless coordinates.
 
+To reproduce the displacement above the horizon, take unit vectors $u$ toward geodetic zenith and $s$ toward the star along the vacuum ray. Write $\mu=u\cdot s>0$ and measure distance $l$ from the aperture along that ray. The model uses $R=6\,371\,000$ m, $H=8400$ m and $r(l)=\sqrt{R^2+2R\mu l+l^2}$. The refractivity column is $C=(2.3\,\mathrm{m})P_{\rm site}/P_0$ with $P_0=1013.25$ hPa. Add the following transverse displacement to the vacuum ray intercept.
+
+$$
+\Delta\boldsymbol{x}=(u-\mu s)\frac{CR}{H^2}
+\int_0^\infty \frac{l}{r(l)}\exp\!\left[-\frac{r(l)-R}{H}\right]\,dl .
+$$
+
+Grazetrace integrates in the variable $(r-R)/H$ with 12-point Gauss–Laguerre quadrature. It applies zero displacement for $\mu\leq 0$.
+
 For dry hydrostatic air, optical refractivity at fixed wavelength is approximately proportional to mass density, \(n-1=K_\lambda\rho\). With \(dP=-\rho g\,dh\), the refractivity column above the aperture is \(K_\lambda P_{\rm site}/g\) to leading order. Absolute station pressure measures this column directly. Surface temperature mainly redistributes the same mass in height. Curvature makes the distribution matter at low elevation. [Labriji et al., pressure, temperature and wavelength dependence](https://arxiv.org/html/2203.03459)
 
 The catalogue position, space motion and their covariance belong to the star. Their projection at lunar range belongs to the event. Treat regional pressure departures over a short graze as a common column perturbation when studying sensitivity. Each station projects that column using its own elevation, zenith and ray direction. Terrain elevation errors are shared where stations sample the same lunar terrain. The resulting timing shifts depend on each crossing's normal and speed. Likewise, wavelength and lunar distance set a common approximate Fresnel length, while each contact has its own crossing time. Near tangency, vary the shared inputs and recompute the contact sequence.

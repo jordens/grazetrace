@@ -358,6 +358,7 @@ class StationArray:
             else prediction_provenance(
                 self.terrain,
                 self.event.get("astronomy_sha256", {}),
+                stellar_epoch_utc=self.event["epoch"],
                 used_height_errors=self.error_hash and not self.error_warning,
             ),
             "terrain_error_sha256": self.expected_error_hash,
