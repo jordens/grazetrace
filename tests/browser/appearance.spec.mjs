@@ -92,6 +92,14 @@ test("the station sheet links contacts offline and prints in light", async ({
     );
   }
   await page.locator(".contact-time").first().click();
+  const extent = page.getByRole("button", { name: "Full scan" });
+  for (const pressed of ["true", "false"]) {
+    await extent.click();
+    await expect(extent).toHaveAttribute("aria-pressed", pressed);
+    await expect(
+      page.locator('#prediction [id^="inspect-limb-"].selected'),
+    ).toBeVisible();
+  }
   await expect(page.locator("#lunar-terrain .selected")).toBeVisible();
   await expect(
     page.locator('#prediction [id^="inspect-limb-"].selected'),

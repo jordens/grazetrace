@@ -8,7 +8,7 @@ from pathlib import Path
 from .comparison import comparison_figure
 from .fetch import default_data_directory
 from .identity import generator
-from .profile import profile_figure
+from .profile import focus_contacts, profile_figure
 from .report import render_report
 from .roads import station_roads
 
@@ -47,6 +47,8 @@ def main():
         figure = comparison_figure(campaign["observed_profiles"])
     elif args.output.suffix.lower() in {".svg", ".pdf"}:
         figure = profile_figure(campaign, timeline=not args.transect, standalone=True)
+        if not args.transect:
+            focus_contacts(campaign, {ax.get_label(): ax for ax in figure.axes})
     else:
         roads = args.roads
         error = ""

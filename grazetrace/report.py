@@ -1,5 +1,7 @@
 """Render a prediction as a live station report or self-contained field sheet."""
 
+import base64
+import gzip
 import io
 from datetime import UTC, datetime
 from pathlib import Path
@@ -17,7 +19,7 @@ from .figures import station_labels, stations_outermost_first
 from .geometry import fresnel_length, location, unit
 from .identity import format_build, generator
 from .landmarks import station_landmarks
-from .profile import limb_key, profile_figure
+from .profile import focus_contacts, limb_key, profile_figure
 from .report_notes import (
     elevation_credits,
     model_sources,
@@ -210,7 +212,16 @@ def prediction_view(campaign, *, editable=False):
     if inputs.get("event", {}).get("terrain", inputs.get("dem")) == "ldem_16.lbl":
         prediction_title += " · coarse terrain preview"
     navigation.append(("prediction", prediction_title))
-    timeline = inline_svg(plot)
+    full_scan = inline_svg(plot)
+    focus_height = None
+    if focus_contacts(campaign, panels):
+        timeline = inline_svg(plot)
+        focus_height = list(panels["limb"].get_ylim())
+        full_scan = base64.b64encode(
+            gzip.compress(full_scan.encode(), compresslevel=3, mtime=0)
+        ).decode()
+    else:
+        timeline, full_scan = full_scan, None
     epoch = datetime.fromisoformat(campaign["epoch"]).astimezone(UTC)
     sites = stations_outermost_first(campaign)
     predicted = [site for site in sites if "dark" in site]
@@ -250,6 +261,8 @@ def prediction_view(campaign, *, editable=False):
         station=active_station_name,
         title=prediction_title,
         timeline=timeline,
+        full_scan=full_scan,
+        focus_height=focus_height,
         limb_key=limb_key(panels["limb"]) if "limb" in panels else "",
         caption=profile_caption(campaign),
         contacts=contacts,

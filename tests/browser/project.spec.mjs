@@ -226,6 +226,7 @@ test("a saved scouting choice reopens and produces a reusable station project", 
   await expect(longitude).toHaveValue(initialLongitude);
   await longitude.fill(editedLongitude);
   await aperture.fill("84.4");
+  await expect(stations.first().locator("td").last()).toContainText("84.4");
   await page.route(
     new URL(page.url()).pathname,
     (route) => route.fulfill({ status: 502, body: "Terrain unavailable" }),
@@ -350,7 +351,9 @@ test("a saved scouting choice reopens and produces a reusable station project", 
   } finally {
     release();
   }
-  await expect(page.locator("#placement-hint")).toContainText("Move failed");
+  await expect(page.locator("#edit-status")).toContainText("Apply to retry");
+  expect(await transform()).toBe(dropped);
+  await form.getByRole("button", { name: "Cancel" }).click();
   expect(await transform()).toBe(original);
   await expect(lonA).toHaveText(originalLongitude);
   await expect(selectedContacts).toHaveAttribute("data-station", "B");

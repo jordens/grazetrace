@@ -1,7 +1,7 @@
 <section id="prediction">
   <h2>{{ title }}</h2>
   <figure>
-    <div id="station-limb" class="chart" role="img" aria-label="Lunar limb profiles and station visibility timelines">
+    <div id="station-limb" class="chart" {% if focus_height %}data-focus-height="{{ focus_height | tojson }}"{% endif %} role="img" aria-label="Lunar limb profiles and station visibility timelines">
       {{ timeline | safe }}
     </div>
     <figcaption>
@@ -10,6 +10,10 @@
       {% if count_reference is not none %}The count guides use the bold angle on the top axis, the shared angle nearest {{ station }}’s closest approach.{% endif %}
     </figcaption>
   </figure>
+  {% if full_scan %}
+    <template id="alternate-extent">{{ full_scan }}</template>
+    <button class="screen-only" type="button" id="chart-extent" aria-pressed="false">Full scan</button>
+  {% endif %}
   {% if click_to_place %}
     <div class="screen-only">
       <button type="button" id="plot-move">Move station {{ station }} using plot…</button>
