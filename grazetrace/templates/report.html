@@ -10,10 +10,6 @@
       {% if count_reference is not none %}The count guides use the bold angle on the top axis, the shared angle nearest {{ station }}’s closest approach.{% endif %}
     </figcaption>
   </figure>
-  {% if full_scan %}
-    <template id="alternate-extent">{{ full_scan }}</template>
-    <button class="screen-only" type="button" id="chart-extent" aria-pressed="false">Full scan</button>
-  {% endif %}
 </section>
 {{ contacts | safe }}
 {% if terrain_map or deferred_map %}

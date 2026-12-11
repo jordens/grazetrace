@@ -64,8 +64,7 @@ figure {
   text-decoration: underline dotted;
   text-underline-offset: 0.2em;
 }
-.contact-time[aria-pressed="true"],
-#chart-extent[aria-pressed="true"] {
+.contact-time[aria-pressed="true"] {
   color: light-dark(#812455, #f6a4d3);
   font-weight: bold;
 }
