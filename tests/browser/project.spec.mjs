@@ -243,6 +243,9 @@ test("a saved scouting choice reopens and produces a reusable station project", 
     timeout: 45_000,
   });
   await saveAndOpen();
+  await page
+    .getByRole("button", { name: "Recalculate and edit stations" })
+    .click();
   await expect(longitude).toHaveValue(editedLongitude, { timeout: 45_000 });
   await expect(aperture).toHaveValue("84.4");
   await expect(
@@ -273,6 +276,12 @@ test("a saved scouting choice reopens and produces a reusable station project", 
     inputs.map((input) => input.value),
   );
   await saveAndOpen();
+  await expect(
+    page.getByRole("heading", { name: "Issued prediction" }),
+  ).toBeVisible();
+  await page
+    .getByRole("button", { name: "Recalculate and edit stations" })
+    .click();
   await expect(stations).toHaveCount(1, { timeout: 45_000 });
   expect(
     await coordinates.evaluateAll((inputs) =>
@@ -432,7 +441,11 @@ test("station revisits reuse the report until the array changes", async ({
   let terrainRequests = 0;
   const endpoint = new URL("/plan", page.url()).href;
   page.on("request", (request) => {
-    if (request.method() === "POST" && request.url() === endpoint) posts++;
+    if (
+      request.method() === "POST" &&
+      [endpoint, endpoint + "?station"].includes(request.url())
+    )
+      posts++;
     if (
       request.url() === endpoint + "?terrain-map" &&
       request.postDataJSON().active_station === "B"
@@ -475,6 +488,31 @@ test("station revisits reuse the report until the array changes", async ({
     page.getByRole("button", { name: "Download field sheet for station B" }),
   ).toBeVisible();
   await expect(page.locator("#coordinates input")).toHaveCount(0);
+});
+
+test("an issued station selection preserves the archived download", async ({
+  page,
+}) => {
+  const bytes = await readFile("events/berlin.project.json");
+  const project = JSON.parse(bytes);
+  await page.goto("/");
+  await page
+    .getByLabel("Open a project or published prediction")
+    .setInputFiles({
+      name: "issued.project.json",
+      mimeType: "application/json",
+      buffer: bytes,
+    });
+  const last = page.locator("#coordinates input").last();
+  await last.check();
+  await expect(
+    page.locator('#contacts tbody[aria-current="true"]'),
+  ).toHaveAttribute("data-station", await last.inputValue());
+  const download = page.waitForEvent("download");
+  await page.getByRole("button", { name: "Download issued project" }).click();
+  expect(
+    JSON.parse(await readFile(await (await download).path(), "utf8")),
+  ).toEqual(project);
 });
 
 test("a prepared prediction can update its astronomy and keep its array and campaign pressure", async ({
@@ -560,6 +598,9 @@ test("a prepared prediction can update its astronomy and keep its array and camp
     0,
   );
   await page.goto(savedPath);
+  await page
+    .getByRole("button", { name: "Recalculate and edit stations" })
+    .click();
   const aperture = page.getByLabel(/Aperture height/);
   await expect(aperture).toBeVisible();
   expect(Number(await aperture.inputValue())).toBe(project.stations[0].height);

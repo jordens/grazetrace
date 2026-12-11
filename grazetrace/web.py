@@ -22,9 +22,11 @@ from flask import (
     url_for,
 )
 
-from .campaign import editable_project, load_campaign
+from .campaign import editable_project, issued_project, load_campaign
 from .catalogue import dr4_counterparts, gaia_star
+from .contact_table import contact_table
 from .fetch import KERNELS, AstronomyChanged, DownloadError
+from .figures import station_labels, stations_outermost_first
 from .ground import HeightUnavailable, instrument_offset
 from .identity import generator
 from .occult import annual_paths, read_path
@@ -50,7 +52,7 @@ PROJECT_ERRORS = (
 @dataclass
 class LoadedEvent:
     event: dict
-    prediction: dict | None
+    document: dict
     binding: dict | None
     editor_html: str | None = None
 
@@ -79,7 +81,7 @@ class Workbench:
                 binding = desktop.source(path.resolve())
             self.events[path.stem] = LoadedEvent(
                 event,
-                document if "inputs" in document and "stations" in document else None,
+                document,
                 binding,
             )
             self.exports[path.name] = path
@@ -108,11 +110,7 @@ class Workbench:
             groups.setdefault(json.dumps(identity, sort_keys=True), []).append(name)
 
         for names in groups.values():
-            plans = [
-                name
-                for name in names
-                if self.events[name].prediction or "stations" in self.events[name].event
-            ]
+            plans = [name for name in names if "stations" in self.events[name].event]
             origin = next((name for name in names if name not in plans), names[0])
             event = self.events[origin].event
             yield {
@@ -361,17 +359,11 @@ def loaded_event(name):
                 + ("?scout" if "scout" in request.args else ""),
                 303,
             )
-    if "scout" in request.args or (
-        loaded.prediction is None and "stations" not in loaded.event
-    ):
+    if "scout" in request.args or "stations" not in loaded.event:
         return scout(loaded.event)
     if loaded.editor_html is None:
-        with project_input():
-            g.event = loaded.event
-            campaign = bench.session.predict(
-                loaded.prediction, g.event, defer_terrain_map=True
-            )
-        loaded.editor_html = render_editor(campaign)
+        document = loaded.event if bench.show_example else loaded.document
+        loaded.editor_html = open_event(document)
     return loaded.editor_html
 
 
@@ -398,6 +390,26 @@ def open_event(document, campaign=None):
     if "scout" in request.args or "stations" not in event:
         return scout(event)
     with project_input():
+        project = issued_project(document) if "inputs" in document else document
+        if "prediction" in project:
+            result = project["prediction"]
+            labels = station_labels(event["stations"])
+            sites = stations_outermost_first(
+                {
+                    "stations": [
+                        site | result["stations"][site["name"]]
+                        for site in project["stations"]
+                    ]
+                }
+            )
+            return page(
+                "issued.html",
+                project=project,
+                sites=sites,
+                labels=labels,
+                contacts=contact_table(sites, labels=labels),
+                active=event.get("active_station") or sites[0]["name"],
+            )
         updated = workbench().session.predict(campaign, event, defer_terrain_map=True)
     return render_editor(updated)
 
@@ -505,8 +517,6 @@ def plan():
             event = editable_project(json.loads(request.form["plan"]))
             old = event["star"]
             star = gaia_star(request.form["designation"])
-            if old.get("identifiers"):
-                star["identifiers"] = old["identifiers"]
             if event["title"] == old.get("source"):
                 event["title"] = star["source"]
             event["star"] = star
@@ -550,7 +560,7 @@ def edit_loaded_event(name):
     loaded = workbench().events.get(name.removesuffix(".html"))
     if loaded is None:
         abort(404)
-    return edit(loaded.prediction)
+    return edit(loaded.document if "inputs" in loaded.document else None)
 
 
 def edit(campaign=None):
@@ -560,6 +570,18 @@ def edit(campaign=None):
         if not isinstance(event, dict):
             abort(400, description="Expected a Grazetrace event or station project.")
         with project_input():
+            if "station" in request.args or (
+                "field" in request.args and "prediction" in event
+            ):
+                session = bench.session
+                view = session.station_view(event)
+                if "field" in request.args:
+                    view.update(session.station_terrain_map(event))
+                    return export_sheet(view, session.data_directory)
+                return Response(
+                    json.dumps(prediction_view(view, editable=True), allow_nan=False),
+                    mimetype="application/json",
+                )
             event = editable_project(event)
         return update_stations(event, campaign)
     form = request.form
@@ -570,6 +592,9 @@ def edit(campaign=None):
             if not isinstance(g.binding, dict):
                 abort(400, description="Expected a desktop project binding.")
         event = json.loads(form["plan"])
+        if "recalculate" in form:
+            event = dict(editable_project(event), active_station=form["station"])
+            g.edited = True
         if "adopt_astronomy" in form:
             event = dict(
                 editable_project(event),

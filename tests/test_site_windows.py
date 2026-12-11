@@ -397,6 +397,17 @@ class StationWindows(unittest.TestCase):
                 issued_project(editor)["prediction"]["stations"],
                 compact["prediction"]["stations"],
             )
+            saved = issued_project(editor)
+            selected = dict(saved, active_station=saved["stations"][-1]["name"])
+            with patch(
+                "grazetrace.station_prediction.ContactScan.measurements",
+                side_effect=AssertionError,
+            ):
+                detail_view = session.station_view(selected)
+            self.assertEqual(
+                detail_view["provenance"], saved["prediction"]["provenance"]
+            )
+            self.assertEqual(detail_view["issued_project"], selected)
             detail = session.station_terrain_map(editable_project(editor))
             self.assertEqual(
                 detail["lunar_contact_positions"], views[0]["lunar_contact_positions"]

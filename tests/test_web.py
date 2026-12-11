@@ -30,6 +30,57 @@ class StationMap(unittest.TestCase):
 
 
 class DesktopRequests(unittest.TestCase):
+    def test_issued_contacts_open_without_a_solver(self):
+        path = ROOT / "events/berlin.project.json"
+        project = json.loads(path.read_bytes())
+        with TemporaryDirectory() as directory:
+            client = create_app(
+                SimpleNamespace(data_directory=Path(directory)),
+                [path],
+                None,
+                None,
+                ROOT,
+            ).test_client()
+            for response in (
+                client.get("/berlin.project"),
+                client.post(
+                    "/plan?import",
+                    data={"file": (BytesIO(path.read_bytes()), path.name)},
+                    base_url=LOCAL,
+                    headers={"Origin": LOCAL},
+                ),
+            ):
+                self.assertEqual(response.status_code, 200)
+                html = response.get_data(as_text=True)
+                self.assertIn("Issued station positions", html)
+                self.assertIn(project["prediction"]["epoch"], html)
+                self.assertEqual(
+                    html.count("<tbody data-station="), len(project["stations"])
+                )
+
+    def test_prepared_contacts_without_provenance_open_as_issued(self):
+        path = ROOT / "events/berlin.project.json"
+        project = json.loads(path.read_bytes())
+        prediction = project.pop("prediction")
+        document = {
+            "inputs": {"event": project},
+            "epoch": prediction["epoch"],
+            "stations": [
+                s | prediction["stations"][s["name"]] for s in project["stations"]
+            ],
+        }
+        client = create_app(
+            SimpleNamespace(data_directory=ROOT), [], None, None, ROOT
+        ).test_client()
+        response = client.post(
+            "/plan?import",
+            data={"file": (BytesIO(json.dumps(document).encode()), "prepared.json")},
+            base_url=LOCAL,
+            headers={"Origin": LOCAL},
+        )
+        self.assertEqual(response.status_code, 200)
+        self.assertIn("Issued station positions", response.get_data(as_text=True))
+
     def test_only_the_supplied_file_is_served_for_download(self):
         with TemporaryDirectory() as directory:
             path = Path(directory) / "sample.json"
@@ -97,9 +148,7 @@ class DesktopRequests(unittest.TestCase):
         self.assertEqual(result.status_code, 200)
         lookup.assert_called_once_with("Gaia DR4 43")
         revised = opened.call_args.args[0]
-        self.assertEqual(
-            revised["star"], {"source": "Gaia DR4 43", "identifiers": ["Target"]}
-        )
+        self.assertEqual(revised["star"], {"source": "Gaia DR4 43"})
         self.assertEqual(revised["stations"], project["stations"])
         self.assertEqual(revised["active_station"], "B")
         self.assertEqual(revised["observations"], project["observations"])
