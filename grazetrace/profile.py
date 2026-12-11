@@ -261,7 +261,7 @@ def draw_limb(ridge, counts, campaign, time, *, standalone):
             frameon=False,
             fontsize="small",
         )
-    ridge.spines[["top", "right"]].set_visible(False)
+    ridge.spines["right"].set_visible(False)
 
 
 def limb_horizontal_axis(ridge, campaign):
