@@ -192,7 +192,7 @@ def draw_limb(ridge, counts, campaign, time, *, standalone):
             times[col],
             levels[row],
             c=pixels[row, col],
-            s=(1.5 * SKYLINE_WIDTH) ** 2,
+            s=(4 * SKYLINE_WIDTH) ** 2,
             linewidths=0,
             cmap=cmap,
             vmin=low_colour,
