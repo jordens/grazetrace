@@ -7,3 +7,5 @@ node_modules/
 build/
 /test-results/
 *_field-sheet.html
+/events/20??-??-??-*/
+/*.project.json
