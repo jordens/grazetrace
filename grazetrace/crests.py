@@ -7,7 +7,7 @@ import numpy as np
 import spiceypy as spice
 from scipy.signal import find_peaks
 
-from .geometry import unit
+from .geometry import LUNAR_FRAME, unit
 from .lighting import front_surface_angles, sunlight
 from .shadow import depth_meridians
 
@@ -88,9 +88,7 @@ def projected_crests(terrain, time, projected, ray, epochs, relief, prominence=N
                 for h, z in interior_crests(cut, base, tangent, floor, prominence)
             )
     dt = time[1] - time[0]
-    sun, _ = spice.spkpos(
-        "SUN", epochs[face_columns], "MOON_ME_DE440_ME421", "LT", "MOON"
-    )
+    sun, _ = spice.spkpos("SUN", epochs[face_columns], LUNAR_FRAME, "LT", "MOON")
     cols, rows = np.nonzero(np.isfinite(surface_angles))
     for start in range(0, len(rows), 256):
         j, k = cols[start : start + 256], rows[start : start + 256]

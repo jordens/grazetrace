@@ -5,14 +5,12 @@ from itertools import pairwise
 import numpy as np
 import spiceypy as spice
 
-from .geometry import unit
+from .geometry import LUNAR_FRAME, unit
 
 
 def depth_meridians(projected, ray, lunar_epochs):
     """Radial and starward unit vectors of each ray in lunar DEM coordinates."""
-    rotation = np.array(
-        [spice.pxform("J2000", "MOON_ME_DE440_ME421", t) for t in lunar_epochs]
-    )
+    rotation = np.array([spice.pxform("J2000", LUNAR_FRAME, t) for t in lunar_epochs])
     radial = np.einsum("ijk,ik->ij", rotation, unit(projected))
     directions = np.einsum("ijk,ik->ij", rotation, ray)
     return radial, directions

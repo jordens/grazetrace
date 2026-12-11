@@ -51,9 +51,15 @@
             {% endfor %}</tbody>
           </table>
         {% endif %}
+        {% if note.details %}
+          <details>
+            <summary>{{ note.details[0] }}</summary>
+            {{ note.details[1] }}
+        {% endif %}
         {% for label, url in note.links %}
           <a href="{{ url }}">{{ label }}</a>{% if not loop.last %} · {% endif %}
         {% endfor %}
+        {% if note.details %}</details>{% endif %}
       </dd>
     {% endfor %}
   </dl>
