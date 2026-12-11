@@ -69,6 +69,11 @@ class StationHeight(unittest.TestCase):
                 "height_source": "reference",
             }
             estimate = estimate_station_height(site, [], directory, 1.5)
+            placed = instrument_height(
+                {"latitude": -1.5, "longitude": -2.5}, [], 0, 1.5, directory
+            )
+            self.assertEqual(placed["height"], estimate["height"])
+            self.assertEqual(placed["height_source"], estimate["height_source"])
             self.assertEqual(estimate["height"], 103.5)
             self.assertEqual(estimate["mapped_surface"]["height"], 102)
             surveyed = dict(site, height=99, height_source="manual")

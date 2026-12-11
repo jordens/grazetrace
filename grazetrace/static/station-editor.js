@@ -161,11 +161,30 @@ async function submitPlan(
   for (const button of report.querySelectorAll(".contact-time"))
     button.disabled = true;
   try {
-    const response = await fetch(location.pathname + query, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(next),
-    });
+    const send = () =>
+      fetch(location.pathname + query, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(next),
+      });
+    let response = await send();
+    const placed = next.stations?.find(
+      (site) => site.name === name && site.height == null,
+    );
+    if (response.status === 422 && placed) {
+      const input = window.prompt(
+        "Terrain height unavailable. Enter the aperture height in metres above WGS84 for station " +
+          name +
+          ".",
+      );
+      if (input?.trim() && Number.isFinite(Number(input))) {
+        Object.assign(placed, {
+          height: Number(input),
+          height_source: "manual",
+        });
+        response = await send();
+      }
+    }
     if (!response.ok) throw new Error(await response.text());
     const result = await response.json();
     // Reports cover the whole array. Even selecting a station can extend the terrain crop.
@@ -188,6 +207,7 @@ async function submitPlan(
   }
 }
 function displayView(result, fitArray) {
+  const fullScan = report.querySelector('#chart-extent[aria-pressed="true"]');
   currentView = result;
   views.delete(result.active);
   views.set(result.active, result);
@@ -197,6 +217,7 @@ function displayView(result, fitArray) {
   note.textContent = result.note;
   navigation.innerHTML = result.navigation;
   report.innerHTML = result.figure;
+  if (fullScan) report.querySelector("#chart-extent")?.click();
   showPrediction(result, fitArray);
   observeTerrain();
 }
@@ -315,13 +336,21 @@ async function moveStation(site, latitude, longitude, height = site.height) {
   const moved = next.stations.find((s) => s.name === site.name);
   Object.assign(moved, editedAperture(moved, latitude, longitude, height));
   showStationPosition(moved, positionChanged);
+  if (
+    positionChanged &&
+    height === site.height &&
+    site.height_source !== "manual"
+  ) {
+    delete moved.height;
+    delete moved.height_source;
+  }
   const result = await submitPlan({ ...next, active_station: site.name });
   if (!result && !pendingMove) {
     displayStation(site);
     document.getElementById("station-heading").textContent =
       "Station " + site.name;
     highlightStation(site.name);
-    for (const input of fields) input.value = moved[input.name];
+    for (const input of fields) input.value = moved[input.name] ?? height;
     const error = editStatus.textContent;
     draftChanged();
     editStatus.textContent = error + " Apply to retry or cancel the edit.";
