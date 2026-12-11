@@ -108,7 +108,23 @@ def clipped_parts(rows, bounds):
             yield np.array(part)
 
 
-def trace(grid, vectors, bounds, axes):
+def sunlight_gap(cusp, lit, distance):
+    """Apparent gap in arcminutes to the smooth Moon's sunlit surface."""
+    # The visible quarter of the terminator nearest the graze projects to an
+    # ellipse. Approximate it by chords; 1-degree steps sag <0.001 arcmin.
+    angle = np.radians(cusp)[:, None]
+    theta = np.radians(np.arange(91))
+    x = (1 - lit[:, None] / 50) * np.sin(theta)
+    y = np.cos(theta)
+    dx, dy = np.diff(x), np.diff(y)
+    rx, ry = -np.sin(angle) - x[:, :-1], np.cos(angle) - y[:-1]
+    f = np.clip((rx * dx + ry * dy) / (dx**2 + dy**2), 0, 1)
+    gap = np.min(np.hypot(rx - f * dx, ry - f * dy), axis=1)
+    radius = 60 * np.degrees(np.arcsin(REFERENCE_KM / distance))
+    return np.where(cusp > 0, radius * gap, 0)
+
+
+def trace(grid, vectors, bounds, axes, lunar_depth):
     """Contour both stationary cylinder generators in time and axial depth.
 
     At fixed terrestrial position x, zero radial velocity requires the radial
@@ -166,6 +182,9 @@ def trace(grid, vectors, bounds, axes):
                     sun_alt,
                     cusp_angle,
                     lit,
+                    sunlight_gap(
+                        cusp_angle, lit, np.interp(t, grid, lunar_depth) - z[:, 0]
+                    ),
                 )
             )
             for part in clipped_parts(rows, bounds):
@@ -223,7 +242,13 @@ def search(stars, start, end, bbox):
             & (s @ reference > -reach - 650)
         ):
             continue
-        for limit, part in trace(grid[sl], vectors, (*bbox, 0, duration), axes):
+        for limit, part in trace(
+            grid[sl],
+            vectors,
+            (*bbox, 0, duration),
+            axes,
+            np.sum(moon[sl] * direction, axis=1),
+        ):
             part[:, 2] = np.interp(part[:, 2], grid[sl], unix[sl]).round(1)
             paths.append({"star": star, "limit": limit, "rows": part.round(4).tolist()})
     return sorted(paths, key=lambda p: p["rows"][0][2])
@@ -262,6 +287,7 @@ def map_rows(rows):
             np.linalg.norm(residual[:, :2] * scale, axis=1) / 2,
             np.max(abs(residual[:, 2:6]) / [5, 0.25, 0.25, 0.25], axis=1),
         )
+        score = np.maximum(score, abs(residual[:, 7]) / 0.05)
         northing = (
             mercator[i + 1 : j] - mercator[i] - fraction * (mercator[j] - mercator[i])
         )
@@ -274,7 +300,7 @@ def map_rows(rows):
     return data[sorted(keep)].round(3).tolist()
 
 
-MAP_ROW_SCALE = np.array([1000, 1000, 10, 1000, 1000, 1000, 1000])
+MAP_ROW_SCALE = np.array([1000, 1000, 10, 1000, 1000, 1000, 1000, 100])
 
 
 def encode_map_rows(rows):

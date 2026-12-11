@@ -1,7 +1,8 @@
 /* global L, streetLayer, segmentInterval, nearestFraction */
 
 // Track rows: latitude, continuous longitude, Unix UTC, star and Sun altitudes,
-// signed cusp angle (degrees, positive dark) and illuminated disc percentage.
+// signed cusp angle (degrees, positive dark), illuminated percentage and
+// apparent gap to sunlight (arcminutes).
 const field = (id) => document.getElementById(id);
 const survey = JSON.parse(field("survey").textContent);
 const paths = JSON.parse(field("paths").textContent).map(
@@ -103,7 +104,7 @@ function choose(entry, row) {
     return;
   }
   const { star, limit } = entry;
-  const [lat, lon, t, alt, sun, limb, lit] = row;
+  const [lat, lon, t, alt, sun, limb, lit, gap] = row;
   entry.tr.classList.add("active");
   entry.lines.setStyle({ color: "#b24709" }).bringToFront();
   const coords = L.latLng(lat, lon);
@@ -128,6 +129,7 @@ function choose(entry, row) {
       "° from cusp), " +
       Math.round(lit) +
       "% lit",
+    ...(limb > 0 ? [gap.toFixed(1) + "′ from sunlight"] : []),
     ...flags,
   ].join(" · ");
   const event = {
@@ -196,24 +198,22 @@ function rebuild() {
   const from = month.value ? d.getTime() / 1000 : -Infinity;
   const to = month.value ? d.setUTCMonth(d.getUTCMonth() + 1) / 1000 : Infinity;
   const bounds = map.getBounds();
-  const minimum = Math.max(0, numericCut("cusp", 0));
-  const side = field("limb").value;
-  const dark = [minimum, Infinity],
-    bright = [-Infinity, -minimum];
-  let limbs = minimum > 0 ? [dark, bright] : [[-Infinity, Infinity]];
-  if (side === "dark") limbs = [dark];
-  if (side === "bright") limbs = [bright];
-  const ranges = limbs.map((limb) => [
+  const glare = field("limb").value;
+  const limb =
+    glare === "bright" ? [-Infinity, 0] : [glare ? 0 : -Infinity, Infinity];
+  const ranges = [
     [bounds.getSouth(), bounds.getNorth()],
     [bounds.getWest(), bounds.getEast()],
     [from, to],
     [numericCut("star-alt", 0), Infinity],
     [-Infinity, numericCut("sun", 90)],
     limb,
-  ]);
+    [-Infinity, Infinity],
+    [Number(glare) || 0, Infinity],
+  ];
   for (const path of paths) {
     const star = survey.stars[path.star];
-    const parts = ranges.flatMap((range) => segments(path.rows, range));
+    const parts = segments(path.rows, ranges);
     if (!parts.length) continue;
     const pick = nearest(parts, map.getCenter());
     const tr = document.createElement("tr"),
@@ -249,10 +249,8 @@ function rebuild() {
     entries.push(entry);
     if (
       path === previous &&
-      ranges.some((range) =>
-        range.every(
-          ([lo, hi], i) => previousRow[i] >= lo && previousRow[i] <= hi,
-        ),
+      ranges.every(
+        ([lo, hi], i) => previousRow[i] >= lo && previousRow[i] <= hi,
       )
     )
       choose(entry, previousRow);
@@ -260,7 +258,7 @@ function rebuild() {
   body.replaceChildren(fragment);
   magnitude();
 }
-for (const id of ["month", "limb", "cusp", "sun", "star-alt"])
+for (const id of ["month", "limb", "sun", "star-alt"])
   field(id).oninput = rebuild;
 field("mag").oninput = magnitude;
 map.on("moveend resize", rebuild);

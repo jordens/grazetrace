@@ -17,7 +17,7 @@ from grazetrace.survey import MAP_ROW_SCALE, encode_map_rows
 star = {"identifiers":["XZ 1"], "source":"XZ80Q 1", "magnitude":4}
 survey = {"title":"Test calendar", "start":"2027-01-01", "end":"2027-03-01", "bbox":[0,0,2,2],
           "faintest":6.5, "eop_end":"2027-12-01", "catalogue_sha256":"test", "row_scale":MAP_ROW_SCALE.tolist(), "stars":{"1":star}}
-track = {"star":"1", "limit":"N", "deltas":encode_map_rows([[0,0,1798800000,5,8,-20,50],[1,1,1798800060,30,-15,30,50]])}
+track = {"star":"1", "limit":"N", "deltas":encode_map_rows([[0,0,1798800000,5,8,-20,50,0],[1,1,1798800060,30,-15,30,50,3]])}
 Path(sys.argv[1]).write_text(render_page("survey.html", standalone=True, survey=survey, paths=[track]), encoding="utf-8")
 `,
     file,
@@ -67,15 +67,12 @@ Path(sys.argv[1]).write_text(render_page("survey.html", standalone=True, survey=
   await sun.fill("0");
   await sun.press("Tab");
   await expect(count).toContainText("1 track in view");
-  await page.getByLabel("Limb", { exact: true }).selectOption("bright");
+  const glare = page.getByLabel("Lunar glare");
+  await glare.selectOption("bright");
   await expect(count).toContainText("0 tracks in view");
-  await page.getByLabel("Limb", { exact: true }).selectOption("dark");
-  const cusp = page.getByLabel("Min. distance from cusp");
-  await cusp.fill("15");
-  await cusp.press("Tab");
+  await glare.selectOption("3");
   await expect(count).toContainText("0 tracks in view");
-  await cusp.fill("2");
-  await cusp.press("Tab");
+  await glare.selectOption("1");
   await expect(count).toContainText("1 track in view");
   const altitude = page.getByLabel("Min. star altitude");
   await altitude.fill("25");

@@ -29,8 +29,7 @@
   <div class="controls">
     <label>UTC month <select id="month"><option value="">All months</option></select></label>
     <label>Faintest magnitude <input id="mag" type="number" step="0.1" max="{{ survey.faintest }}" value="{{ survey.faintest }}"></label>
-    <span><label for="limb">Limb</label> <select id="limb"><option value="">Either</option><option value="dark">Dark (+)</option><option value="bright">Bright (−)</option></select></span>
-    <label>Min. distance from cusp (°) <input id="cusp" type="number" min="0" max="90" value="0" step="any"></label>
+    <label>Lunar glare <select id="limb"><option value="">Either limb</option><option value="bright">Bright limb</option><option value="dark" selected>Dark limb</option><option value="1">Dark, ≥1′ from sunlight</option><option value="3">Dark, ≥3′ from sunlight</option></select></label>
     <label>Max. Sun altitude (°) <input id="sun" type="number" min="-90" max="90" value="-6" step="any"></label>
     <label>Min. star altitude (°) <input id="star-alt" type="number" min="0" max="90" value="10" step="any"></label>
   </div>
@@ -44,7 +43,7 @@
   </div>
   <div class="legend"><span><i></i> Dark limb at night</span><span><i class="bright"></i> Bright limb at night</span><span><i class="day"></i> Daylight</span></div>
   <details><summary>Coverage and observing cuts</summary>
-    <p>{{ survey.start.removesuffix('T00:00:00.000') }} to {{ survey.end.removesuffix('T00:00:00.000') }} UTC (end exclusive). XZ80Q through magnitude {{ survey.faintest }}, including catalogue estimates. N and S mark the northern and southern mean-limb limits at WGS84 height zero. Cusp angle is measured along the mean limb from the nearer cusp, positive on the dark side. Clear the star altitude field to include stars down to the horizon, or the Sun altitude field to include daylight. The illuminated percentage gives the lunar phase. During a lunar eclipse, consult the eclipse circumstances for visibility.</p>
+    <p>{{ survey.start.removesuffix('T00:00:00.000') }} to {{ survey.end.removesuffix('T00:00:00.000') }} UTC (end exclusive). XZ80Q through magnitude {{ survey.faintest }}, including catalogue estimates. N and S mark the northern and southern mean-limb limits at WGS84 height zero. Separation from sunlight is the apparent gap to the nearest sunlit surface of the smooth Moon. Cusp angle is measured along the mean limb from the nearer cusp, positive on the dark side. Clear the star altitude field to include stars down to the horizon, or the Sun altitude field to include daylight. The illuminated percentage gives the lunar phase. During a lunar eclipse, consult the eclipse circumstances for visibility.</p>
     <p>Open the selected event JSON in Grazetrace to scout the stretch. Street tiles require internet. Earth orientation uses bundled IERS data through {{ survey.eop_end }}. <a href="https://cdsarc.cds.unistra.fr/viz-bin/cat/I/291">XZ80Q catalogue</a> · <a href="https://occultations.org/publications/rasc/2026/nam26grz.htm">IOTA map conventions</a></p>
   </details>
 </main>
