@@ -482,6 +482,7 @@ class StationWindows(unittest.TestCase):
                 )
                 self.assertLess(abs(angles.mean() - angle.mean()), 180)
             self.assertTrue(0.49 < view["height_arcsec_per_km"] < 0.59)
+            self.assertEqual(view["profile_reference_distance_km"], 384400)
             # Riedel's independently published phase and dark southern graze.
             self.assertEqual(round(100 * c["disc_illuminated_fraction"]), 57)
             low, high = c["skyline_sun_range_deg"]

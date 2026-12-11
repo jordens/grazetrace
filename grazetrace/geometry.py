@@ -9,6 +9,8 @@ from astropy.time import Time
 from scipy.optimize import minimize_scalar
 
 REFERENCE_KM = 1737.4
+# Conventional range for comparing projected heights in angular units.
+PROFILE_REFERENCE_DISTANCE_KM = 384_400.0
 RAY_MODEL = "solar-midpoint-standard-air-v1"
 _HEIGHT_NODES, _HEIGHT_WEIGHTS = np.polynomial.laguerre.laggauss(12)
 

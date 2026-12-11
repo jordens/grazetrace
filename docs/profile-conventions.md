@@ -13,6 +13,8 @@ For **observation minus prediction**, use the best reconstruction of the physica
 
 ### Conversions
 
+Grazetrace keeps field profiles in physical height above the stellar ray. Its interchange convention at 384,400 km gives one reproducible angular unit across events. For a telescope-view angle, project each terrain point using its signed depth and the station range at its UTC before selecting the apparent skyline. [Metric and perspective profiles](graze_geometry.md#angular-coordinates-on-the-station-profile)
+
 | From → to | Operation and scope |
 |---|---|
 | MSL telescope height → ellipsoidal aperture | For orthometric height use **h = H + N** with the geoid undulation for that vertical datum. For German DHHN2016 normal height use **h = Hᴺ + ζ** with the matching quasigeoid. Add ground-to-axis height only if the input describes ground. Record the vertical datum used for the conversion. |
