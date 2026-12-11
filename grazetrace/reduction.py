@@ -1,0 +1,207 @@
+"""Compare recorded contacts with the apertures and UTCs in an issued project."""
+
+import argparse
+import csv
+import json
+from itertools import groupby
+from pathlib import Path
+
+import numpy as np
+import spiceypy as spice
+from astropy import units as u
+from astropy.time import Time
+from astropy.utils import iers
+
+from .campaign import editable_project, sampling_settings
+from .comparison import comparison_figure, observed_profiles
+from .fetch import KERNELS, astronomy_inputs, default_data_directory, verify_astronomy
+from .geometry import pressure_ratio, propagated_star
+from .identity import generator
+from .terrain import load_terrain
+
+
+def iota_contacts(lines, target):
+    """D/R rows of an IOTA 2008 lunar report, selected by its catalogue designator."""
+    for line in lines:
+        if not line[:4].isdigit() or "".join(line[18:25].split()) != target:
+            continue
+        if line[26:27] not in ("D", "R"):
+            continue
+        year, month, day, hour, minute = (
+            int(line[i:j]) for i, j in ((0, 4), (4, 6), (6, 8), (8, 10), (10, 12))
+        )
+        utc = f"{year:04}-{month:02}-{day:02}T{hour:02}:{minute:02}:{float(line[12:18]):06.3f}Z"
+        yield {
+            "station": line[59],
+            "observer": line[60],
+            "observed_utc": utc,
+            "reported_kind": line[26],
+            "time_accuracy_s": line[37:42].strip(),
+        }
+
+
+def match_contacts(times, kinds, predicted, phases, gate):
+    """Most ordered same-kind matches within the gate, then least total absolute O−C."""
+    m, n = len(times), len(predicted)
+    back = np.zeros((m + 1, n + 1), dtype=np.int8)
+    previous = [(0, 0.0)] * (n + 1)
+    for i, t in enumerate(times, 1):
+        row = [(0, 0.0)]
+        for j, p in enumerate(predicted, 1):
+            options = [(previous[j], 1), (row[-1], 2)]
+            if kinds[i - 1] == phases[j - 1] and abs(t - p) <= gate:
+                count, score = previous[j - 1]
+                options.append(((count + 1, score - abs(t - p)), 3))
+            score, back[i, j] = max(options)
+            row.append(score)
+        previous = row
+    result = {}
+    while m and n:
+        direction = back[m, n]
+        if direction == 3:
+            result[m - 1] = n - 1
+        m -= int(direction != 2)
+        n -= int(direction != 1)
+    return result
+
+
+def reduce_contacts(project, rows, directory, gate):
+    event = editable_project(project)
+    issued = project["prediction"]
+    epoch = Time(issued["epoch"])
+    epoch.precision = 6
+    stations = {s["name"]: s for s in event["stations"]}
+    observations, groups = [], []
+
+    def key(row):
+        return row["station"], row.get("observer", "")
+
+    for (name, observer), group in groupby(sorted(rows, key=key), key=key):
+        records = sorted(group, key=lambda row: Time(row["observed_utc"]))
+        obs = (Time([r["observed_utc"] for r in records]) - epoch).to_value(u.s)
+        site = issued["stations"][name]
+        if any(t < site["window"][0] or t > site["window"][1] for t in obs):
+            raise ValueError(
+                f"{name}: observation outside the issued station window. Check the target, date and project."
+            )
+        times = np.ravel(site["dark"])
+        phases = np.tile(["D", "R"], len(site["dark"]))
+        clipped = site.get("clipped", [False, False])
+        endpoints = slice(int(clipped[0]), len(times) - int(clipped[1]))
+        times, phases = times[endpoints], phases[endpoints]
+        kinds = [r.get("adopted_kind") or r["reported_kind"] for r in records]
+        if any(k not in ("D", "R") for k in kinds):
+            raise ValueError("Specify D or R for each adopted contact.")
+        pairs = match_contacts(obs, kinds, times, phases, gate)
+        differences = [
+            float(t - times[pairs[i]]) if i in pairs else None
+            for i, t in enumerate(obs)
+        ]
+        for i, r in enumerate(records):
+            r["adopted_kind"] = kinds[i]
+            r["calculated_utc"] = (
+                (epoch + times[pairs[i]] * u.s).utc.isot + "Z" if i in pairs else ""
+            )
+            r["observed_minus_calculated_s"] = differences[i]
+        record = {
+            "observer": f"{name} · {observer}"
+            if observer and observer != name
+            else name,
+            "observed_s": obs.tolist(),
+            "kinds": kinds,
+            "observed_minus_calculated_s": differences,
+            "time_accuracy_s": [float(r.get("time_accuracy_s") or 0) for r in records],
+        }
+        observations.append(dict(stations[name], epoch=epoch.isot, records=[record]))
+        groups.append(records)
+    if not groups:
+        raise ValueError("No D/R observations for this target.")
+    verify_astronomy(event, astronomy_inputs(directory))
+    terrain = load_terrain(directory / event["terrain"])
+    terrain.verify(event["terrain_sha256"])
+    with (
+        iers.conf.set_temp("auto_download", False),
+        spice.KernelPool([str(directory / k) for k in KERNELS]),
+    ):
+        profiles = observed_profiles(
+            observations,
+            propagated_star(event["star"], Time(event["epoch"])),
+            terrain,
+            sampling_settings(event)["station_step"],
+            pressure_ratio(event),
+        )
+    for records, profile in zip(groups, profiles, strict=True):
+        (report,) = profile["records"]
+        clearance = np.subtract(profile["ray_m"], profile["edge_m"])
+        for i, (row, index) in enumerate(zip(records, report["indices"], strict=True)):
+            row["ray_minus_skyline_m"] = clearance[index]
+            if row.get("time_accuracy_s") and "clearance_range_m" in report:
+                row["clearance_low_m"], row["clearance_high_m"] = report[
+                    "clearance_range_m"
+                ][i]
+            else:
+                row.pop("clearance_low_m", None)
+                row.pop("clearance_high_m", None)
+    return profiles, [r for group in groups for r in group]
+
+
+def main(argv=None):
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("project", type=Path)
+    parser.add_argument(
+        "observations", type=Path, help="contact CSV or IOTA 2008 text report"
+    )
+    parser.add_argument(
+        "--iota-target", help="IOTA catalogue code and number, e.g. S79521"
+    )
+    parser.add_argument(
+        "--output", type=Path, required=True, help="base name for the CSV and SVG"
+    )
+    parser.add_argument(
+        "--gate",
+        type=float,
+        default=1.0,
+        help="maximum pairing distance in seconds (default 1)",
+    )
+    parser.add_argument("--data", type=Path, default=default_data_directory())
+    args = parser.parse_args(argv)
+    table, plot = (args.output.with_suffix(s) for s in (".csv", ".svg"))
+    if args.observations.resolve() in (table.resolve(), plot.resolve()):
+        parser.error("Choose an output name distinct from the observation input.")
+    if not np.isfinite(args.gate) or args.gate <= 0:
+        parser.error("Specify a positive finite matching distance in seconds.")
+    try:
+        with args.observations.open(encoding="utf-8-sig", newline="") as stream:
+            rows = list(
+                iota_contacts(stream, args.iota_target)
+                if args.iota_target
+                else csv.DictReader(stream)
+            )
+        project = json.loads(args.project.read_text(encoding="utf-8"))
+        profiles, rows = reduce_contacts(project, rows, args.data, args.gate)
+    except (OSError, KeyError, ValueError, IndexError) as error:
+        parser.error(str(error))
+    figure = comparison_figure(profiles)
+    credit = generator()
+    figure.suptitle(project.get("title", "Lunar graze"))
+    figure.savefig(plot, metadata={"Creator": credit})
+    fields = (
+        "station",
+        "observer",
+        "observed_utc",
+        "reported_kind",
+        "adopted_kind",
+        "time_accuracy_s",
+        "calculated_utc",
+        "observed_minus_calculated_s",
+        "ray_minus_skyline_m",
+        "clearance_low_m",
+        "clearance_high_m",
+    )
+    with table.open("w", encoding="utf-8", newline="") as stream:
+        writer = csv.DictWriter(stream, fields, extrasaction="ignore")
+        writer.writeheader()
+        writer.writerows(rows)
+    print(
+        f"{sum(bool(r['calculated_utc']) for r in rows)}/{len(rows)} recorded contacts matched within {args.gate:g} s."
+    )

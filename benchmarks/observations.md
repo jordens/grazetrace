@@ -2,6 +2,14 @@
 
 ## Replay a fixed-site comparison
 
+For an expedition with an issued station project and an IOTA 2008 lunar report, select the catalogue identifier as printed in the report. The station link codes must identify the corresponding project apertures. This command uses their saved positions, heights and predicted contact UTCs.
+
+```sh
+grazetrace reduce expedition.project.json observations.dat --iota-target S79521 --output reduction
+```
+
+The CSV preserves the reported kind and UTC for every contact. To review a classification, edit the adopted kind in a copy and run `grazetrace reduce expedition.project.json reviewed.csv --output reviewed-reduction`. Each observer’s matching maximizes ordered same-kind pairs within `--gate` seconds, then minimizes their total absolute time difference. The SVG shows ray minus skyline at every observation and observed minus calculated time for matched contacts. The optional CSV column `time_accuracy_s` supplies the reported timing tolerance in seconds.
+
 From the checkout, prepare the terrain and replay both Paint Rock instruments. Set `GRAZETRACE_DATA` to use a specific cache for both commands. [Benchmark results](README.md) · [Test](../tests/test_observed_contacts.py)
 
 ```sh
@@ -16,6 +24,8 @@ mkdir -p build
 python -m grazetrace.predict benchmarks/paint-rock-2024.json build/paint-rock.json
 python -m grazetrace.planner build/paint-rock.json build/paint-rock.svg --comparison
 ```
+
+An observation record may give `time_accuracy_s` as a symmetric tolerance on its recorded UTCs. The residual bars span the sampled ray-minus-skyline values inside each tolerance interval. When a single station covers every plotted limb angle, its ray and clock provide the common axes. Otherwise each skyline is shown relative to its own station ray at reception UTC.
 
 ## Japanese arrays
 

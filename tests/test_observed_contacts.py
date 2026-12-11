@@ -11,7 +11,7 @@ from astropy import units as u
 from astropy.time import Time
 from astropy.utils import iers
 
-from grazetrace.comparison import observed_profiles
+from grazetrace.comparison import comparison_axes, comparison_figure, observed_profiles
 from grazetrace.fetch import KERNELS, default_data_directory
 from grazetrace.geometry import (
     atmospheric_offset,
@@ -20,11 +20,20 @@ from grazetrace.geometry import (
     shadow_track,
 )
 from grazetrace.preparation import scan_terrain, window_meridians
+from grazetrace.reduction import match_contacts
 from grazetrace.shadow import clearance, dark_intervals
 from grazetrace.station_prediction import station_contacts
 from grazetrace.terrain import load_terrain
 
 DATA = default_data_directory()
+
+
+class ContactMatching(unittest.TestCase):
+    def test_missing_contact_does_not_shift_the_remaining_pairings(self):
+        self.assertEqual(
+            match_contacts([0, 0.7, 3.1], ["D", "D", "R"], [0.6, 3], ["D", "R"], 1),
+            {1: 0, 2: 1},
+        )
 
 
 def recorded_terrain(event, sites, epoch, half):
@@ -106,7 +115,14 @@ class PaintRock(unittest.TestCase):
                     # Feeding the model's own contact times through the observation
                     # reduction should put the measured points back on the edge.
                     replay = dict(
-                        site, records=[{"observer": "model", "dark": intervals}]
+                        site,
+                        records=[
+                            {
+                                "observer": "model",
+                                "dark": intervals,
+                                "time_accuracy_s": 0.1,
+                            }
+                        ],
                     )
                     (profile,) = observed_profiles(
                         [replay], np.asarray(star), terrain, 20
@@ -117,6 +133,11 @@ class PaintRock(unittest.TestCase):
                         - np.array(profile["edge_m"])[report["indices"]]
                     )
                     np.testing.assert_allclose(residual, 0, atol=1)
+                    lo, hi = np.array(report["clearance_range_m"]).T
+                    self.assertTrue(np.all((lo <= residual) & (residual <= hi)))
+                    _, (base,), _, _ = comparison_axes([profile])
+                    np.testing.assert_allclose(base, profile["ray_m"])
+                    self.assertEqual(len(comparison_figure([profile]).axes), 2)
 
 
 @has_kernels

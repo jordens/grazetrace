@@ -35,12 +35,17 @@ class DesktopRequestHandler(WSGIRequestHandler):
 
 def main(argv=None):
     argv = sys.argv[1:] if argv is None else argv
+    if argv[:1] == ["reduce"]:
+        from .reduction import main as reduce
+
+        return reduce(argv[1:])
     if argv[:1] == ["search"]:
         from .survey import main as search
 
         return search(argv[1:])
     parser = argparse.ArgumentParser(
-        description=__doc__, epilog="Regional calendar: grazetrace search --help"
+        description=__doc__,
+        epilog="See also grazetrace search --help and grazetrace reduce --help.",
     )
     parser.add_argument("--version", action="version", version=build_label())
     parser.add_argument(
