@@ -269,7 +269,22 @@ def observing_circumstances(site, instant, star, catalogue, pressure_scale=1.0):
         [np.cos(dec) * np.cos(ra), np.cos(dec) * np.sin(ra), np.sin(dec)]
     )
     range_m = distance * 1000
+    # Intersect every comparison chord with the same plane through the Moon.
+    # Rows are the adopted outward and clockwise axes, viewed from the station.
+    s = ray[0]
+    axes = np.array([normal, np.cross(s, normal)])
+    directions = np.array([catalogue_ray, barycentric, geometric, s])
+    intercepts = (-1000 * (observer @ s)) * (directions @ axes.T)
+    intercepts /= (directions @ s)[:, None]
+    motion, parallax, solar = np.diff(intercepts, axis=0)
     return {
+        "ray_shifts_m": {
+            "space_motion": motion.tolist(),
+            "parallax": parallax.tolist(),
+            "solar_bending": solar.tolist(),
+            "atmosphere": (1000 * (axes @ air)).tolist(),
+            "lunar_centre": (1000 * (axes @ (moon_now - moon))).tolist(),
+        },
         "light_time_s": reception - et[0],
         "air_offset_radial_m": 1000 * (air @ normal),
         "air_offset_tangential_m": 1000 * (air @ np.cross(ray[0], normal)),

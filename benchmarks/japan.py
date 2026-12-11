@@ -174,7 +174,7 @@ def replay(target, args):
         interior = abs(predicted) < half
         predicted, kinds = predicted[interior], kinds[interior]
         obs = (times - centre).sec
-        offsets = predicted[None, :] - obs[:, None]
+        offsets = obs[:, None] - predicted[None, :]
         distance = np.where(
             kinds == np.array([r["Phen"] for r in contacts])[:, None],
             abs(offsets),
@@ -202,7 +202,7 @@ def replay(target, args):
             paired = (distance[i, j] <= 1) & (distance.argmin(axis=0)[j] == i)
             nearest[paired] = j[paired]
         matched = good & (nearest >= 0)
-        residual = predicted[nearest[matched]] - obs[matched]
+        residual = obs[matched] - predicted[nearest[matched]]
         errors.extend(residual)
         single = np.array([not r["Double"] for r in contacts])
         unlabeled_count += np.count_nonzero(good & single)

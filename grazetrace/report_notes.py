@@ -110,7 +110,7 @@ def aperture_notes(stations):
                 results.append(f"{name} no matched crossings")
         yield ModelNote(
             "Aperture sensitivity",
-            f"{source} {key} trial ±{metres:g} m. Largest matched timing shifts by station: {', '.join(results)}.".strip(),
+            f"{source} {key} trial ±{metres:g} m. Largest absolute matched contact-time change by station: {', '.join(results)}.".strip(),
         )
     lunar = [
         v["shift_s"]
@@ -122,7 +122,7 @@ def aperture_notes(stations):
     if lunar:
         yield ModelNote(
             "Lunar height sensitivity",
-            f"Shifting the skyline by the projected crest pixel RMS gives matched timing displacements of {min(lunar):.2g}–{max(lunar):.2g} s across the array.",
+            f"Shifting the skyline by the projected crest pixel RMS gives absolute contact-time changes of {min(lunar):.2g}–{max(lunar):.2g} s across the array.",
         )
     optical = [
         v for s in stations for p in s.get("fresnel_s", []) for v in p if v is not None
@@ -150,7 +150,7 @@ def astrometry_notes(campaign, event, circumstances):
                 f" At catalogue epoch {catalogue['epoch_year']:g}, position uncertainties "
                 f"(RA*, Dec) are {errors[0]:.2g} and {errors[1]:.2g} mas."
             )
-        if "space_motion_m" in circumstances:
+        if "space_motion_m" in circumstances and "ray_shifts_m" not in circumstances:
             text += f" At lunar range the adopted space motion shifts the ray {circumstances['space_motion_m']:.2g} m since the catalogue epoch."
             if catalogue.get("parallax_mas") or not catalogue:
                 text += (
@@ -196,7 +196,9 @@ def astrometry_notes(campaign, event, circumstances):
             if "light_time_s" in circumstances
             else "."
         )
-        if "light_time_translation_km" in circumstances:
+        if "ray_shifts_m" in circumstances:
+            text += f" Rotation over that interval moves the limb location {circumstances['light_time_rotation_m']:.2g} m on the lunar surface."
+        elif "light_time_translation_km" in circumstances:
             text += (
                 f" Over that time the barycentric centre moves {circumstances['light_time_translation_km']:.2g} km across "
                 f"the ray and rotation moves the limb location {circumstances['light_time_rotation_m']:.2g} m on the surface."
@@ -219,11 +221,32 @@ def light_path_notes(campaign, event, circumstances):
         RAY_MODEL,
     ):
         text = "First-order solar bending at the Earth–Moon chord midpoint"
-        text += (
-            f" shifts the stellar ray {circumstances['solar_bending_m']:.2g} m away from the projected Sun at lunar distance."
-            if "solar_bending_m" in circumstances
-            else "."
-        )
+        shifts = circumstances.get("ray_shifts_m")
+        if shifts:
+            station = campaign.get("active_station")
+            where = f"station {station}" if station else "the mean-limit origin"
+            text += f". At closest approach for {where}, ray-intercept shifts in the lunar plane are (outward, clockwise) in metres, at fixed aperture and reception UTC, north up and east left. "
+            terms = (
+                ("space_motion", "Stellar motion since catalogue epoch"),
+                ("parallax", "Topocentric minus barycentric direction"),
+                ("solar_bending", "Solar-bent minus straight chord"),
+                ("atmosphere", "Air minus vacuum"),
+                (
+                    "lunar_centre",
+                    "Ray relative to passage centre minus ray relative to reception centre",
+                ),
+            )
+            text += (
+                ". ".join(
+                    f"{label} ({shifts[key][0]:+.3g}, {shifts[key][1]:+.3g})"
+                    for key, label in terms
+                )
+                + "."
+            )
+        elif "solar_bending_m" in circumstances:
+            text += f" moves the ray intercept at the Moon {circumstances['solar_bending_m']:.2g} m away from the projected Sun relative to a straight chord through the aperture."
+        else:
+            text += "."
         altitude = circumstances.get("altitude_deg")
         if "air_offset_radial_m" in circumstances:
             radial, tangent = (
@@ -235,13 +258,16 @@ def light_path_notes(campaign, event, circumstances):
             model = "pressure-scaled atmosphere" if reading else "standard atmosphere"
             if "model_pressure_hpa" in circumstances:
                 model += f" ({circumstances['model_pressure_hpa']:.0f} hPa at aperture height)"
-            text += (
-                f" At closest approach the {model} displaces the ray at the Moon "
-                f"by {amplitude:.1f} m relative to vacuum for this aperture "
-                f"({abs(radial):.1f} m {'outward' if radial >= 0 else 'inward'}, "
-                f"{abs(tangent):.1f} m {'clockwise' if tangent >= 0 else 'counterclockwise'} "
-                "about the lunar centre, celestial north up and east left)."
-            )
+            if shifts:
+                text += f" Adopted {model}."
+            else:
+                text += (
+                    f" At closest approach the {model} displaces the ray at the Moon "
+                    f"by {amplitude:.1f} m relative to vacuum for this aperture "
+                    f"({abs(radial):.1f} m {'outward' if radial >= 0 else 'inward'}, "
+                    f"{abs(tangent):.1f} m {'clockwise' if tangent >= 0 else 'counterclockwise'} "
+                    "about the lunar centre, celestial north up and east left)."
+                )
             if reading:
                 text += (
                     f" Measured {reading['hpa']:g} hPa at {reading['latitude']:.5f}°, "
@@ -315,7 +341,7 @@ def terrain_notes(campaign, site, circumstances):
             )
             if "max_contact_shift_s" in comparison:
                 timing.append(
-                    f"Maximum shift of contacts paired in time order {comparison['max_contact_shift_s']:.3f} s."
+                    f"Maximum absolute time difference of contacts paired in time order {comparison['max_contact_shift_s']:.3f} s."
                 )
     if "light_time_s" in circumstances:
         fresnel = fresnel_length(circumstances["light_time_s"])
