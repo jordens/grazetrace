@@ -16,6 +16,7 @@
              required>
     </label>
     <datalist id="known"></datalist>
+    <small>Calendar downloads include the target. For other stars, copy the Gaia designation for the observed component from <a id="target-lookup" href="https://simbad.cds.unistra.fr/simbad/sim-fid" target="_blank" rel="noopener">SIMBAD identifiers</a>.</small>
     <label>
       Approximate graze time (UTC)
       <input id="epoch" type="datetime-local" step="1" required>
@@ -31,10 +32,13 @@
           Longitude (° east)
           <input id="lon" type="number" min="-180" max="180" step="any" required>
         </label>
-        <label>
-          Ellipsoidal height (m)
-          <input id="height" type="number" step="any" value="0" required>
-        </label>
+        <details>
+          <summary>Scouting height</summary>
+          <label>
+            Height above WGS84 ellipsoid (m)
+            <input id="height" type="number" step="any" value="0" required>
+          </label>
+        </details>
       </div>
     </fieldset>
     <input type="hidden" name="plan">

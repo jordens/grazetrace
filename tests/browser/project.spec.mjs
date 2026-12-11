@@ -176,7 +176,8 @@ test("a saved scouting choice reopens and produces a reusable station project", 
   await page.getByLabel("Approximate graze time").fill("2026-12-30T02:15");
   await page.getByLabel("Latitude").fill("52.32");
   await page.getByLabel("Longitude").fill("13.16");
-  await page.getByLabel("Ellipsoidal height").fill("80");
+  await page.getByText("Scouting height", { exact: true }).click();
+  await page.getByLabel("Height above WGS84 ellipsoid").fill("80");
   // Enter the scouting choices before the map script arrives, as on a slow connection.
   await page.route(
     "**/static/scout.js",

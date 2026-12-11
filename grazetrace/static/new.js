@@ -1,4 +1,4 @@
-/* global lookupGaia, saveProject, trackProject, projectChanged */
+/* global lookupGaia, targetLookup, saveProject, trackProject, projectChanged */
 
 const stars = JSON.parse(document.querySelector("#stars").textContent);
 const resolved = new Map(Object.entries(stars));
@@ -12,6 +12,7 @@ trackProject(
   inputs.map((input) => input.defaultValue),
 );
 form.oninput = projectChanged;
+field("target").oninput = () => targetLookup(field("target").value.trim());
 form.onsubmit = async (e) => {
   e.preventDefault();
   const save = e.submitter?.value === "save";

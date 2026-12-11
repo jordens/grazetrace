@@ -1,4 +1,4 @@
-/* global L, streetLayer, candidateStretch, lookupGaia */
+/* global targetLookup, L, streetLayer, candidateStretch, lookupGaia */
 
 const {
   rows,
@@ -34,6 +34,7 @@ function selectKnown(identifiers) {
 if (!paths) {
   selectKnown([target]);
   document.querySelector("#target").textContent = target;
+  targetLookup(target);
   const points = [];
   for (const [lat, lon, utc] of rows) {
     const previous = points.at(-1)?.lng ?? lon;
@@ -115,6 +116,10 @@ if (!paths) {
     target = path.target;
     position = stretch.position;
     field("target").textContent = target;
+    targetLookup(
+      path.identifiers.find((id) => id.startsWith("SAO ")) ??
+        target.split(" · ")[0],
+    );
     field("companion").textContent = path.companion_note ?? "";
     draw(stretch.parts, selection, { color: "#963c16", weight: 3 });
     L.circleMarker(position.slice(0, 2), { radius: 5, color: "#963c16" }).addTo(

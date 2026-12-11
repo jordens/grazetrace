@@ -55,10 +55,10 @@
       Or load its Grazetrace event JSON
       <input type="file" id="solution" accept=".json">
     </label>
-    <label id="gaia-choice" hidden>
+    <div id="gaia-choice" hidden><label>
       Gaia designation
       <input id="gaia" placeholder="Gaia DR4 or DR3 followed by source ID">
-    </label>
+    </label> <a id="target-lookup" target="_blank" rel="noopener">Find identifiers in SIMBAD</a></div>
     <input type="hidden" name="plan"><input type="hidden" name="edited" value="1"><button>Scout this stretch</button>
     <output class="progress" aria-live="polite"></output>
   </form>
