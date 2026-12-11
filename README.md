@@ -62,7 +62,7 @@ Under **Prediction details**, choose **Compare stellar solution…** to recalcul
 Otherwise open a file:
 
 - **Grazetrace JSON** opens the scout or, if stations are present, the station planner. An issued project opens its saved station positions and contacts. Choose **Recalculate and edit stations** to start a new calculation with those apertures.
-- **Published text (.txt)** opens the Occult path or RASC annual event browser. Choose a stretch and confirm the stellar solution. Published multiple-star notes help identify which component to use. [Example annual table](https://occultations.org/publications/rasc/2026/nam26grz.htm) · [Single-event Spica path](https://occultations.org/publications/rasc/2024/20241127SpicaSlimit.txt) · [Spica catalogue solution](benchmarks/spica-2024.json)
+- **Published text (.txt)** opens the Occult path or RASC annual event browser. Choose a stretch and confirm the stellar component. For an Occult path, enter the aperture height above the WGS84 ellipsoid. Grazetrace recalculates the local limit at that height, so applying the published height correction again would count it twice. [Example annual table](https://occultations.org/publications/rasc/2026/nam26grz.htm) · [Single-event Spica path](https://occultations.org/publications/rasc/2024/20241127SpicaSlimit.txt) · [Spica catalogue solution](benchmarks/spica-2024.json)
 
 ### Preparing lunar terrain offline
 

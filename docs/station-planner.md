@@ -26,4 +26,4 @@ The table gives interpolated crossings of the sampled clearance. A flash shorter
 | Inspect the approach | Export KML to Google Earth. Each pin gives the ellipsoidal aperture height and stellar elevation. Its 200 m bearing points along the sightline. [KML altitude modes](https://developers.google.com/kml/documentation/altitudemode) |
 | Check a faint companion | The Aladin link opens a 15′ DSS2 field at the catalogue position. For a high-proper-motion target, check the plate epoch. [CDS finding charts](https://aladin.cds.unistra.fr/AladinLite/v2-doc/tutorials/interactive-finding-chart/) |
 
-[Reading a published limit](observer-practice.md) · [Reopening an issued prediction](data-acquisition.md#tracing-an-issued-prediction)
+[Comparing published profiles](profile-conventions.md) · [Reopening an issued prediction](data-acquisition.md#tracing-an-issued-prediction)

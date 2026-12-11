@@ -6,23 +6,7 @@ Open an event JSON in Scout, select a stretch of the limit and calculate its sta
 
 ## 16 Tauri over southern Brandenburg, 2026-12-21
 
-[Open the event definition](zc536-2026.json). XZ 4813 (ZC 536, 16 Tauri) has visual magnitude 5.45. [XZ80Q catalogue](https://cdsarc.cds.unistra.fr/viz-bin/cat/I/291)
-
-The southern mean-limb limit passes 51.6715° N, 13.4350° E at 22:50:22 UTC, about 91 km from Archenhold-Sternwarte. The five suggested sites span 1.28 km roughly 3–4 km north of that limit. The star is at altitude 54°, azimuth 231°. For the initial array, start recording before 22:48 UTC and continue through 22:53 UTC. Moving a site updates its timeline in the planner.
-
-| Station | Latitude °N | Longitude °E | Predicted contacts |
-|---|---:|---:|---:|
-| A | 51.69822 | 13.43640 | 6 |
-| B | 51.70109 | 13.43655 | 6 |
-| C | 51.70397 | 13.43670 | 4 |
-| D | 51.70684 | 13.43685 | 4 |
-| E | 51.70971 | 13.43700 | 6 |
-
-The forecast uses DGM1 bare-earth heights and the GCG2016 quasigeoid. Check access and the southwestern sightline before fixing the instrument positions. [Brandenburg DGM](https://geobasis-bb.de/lgb/de/geodaten/3d-produkte/gelaendemodell/)
-
-The Sun is 62° below the terrestrial horizon. The lunar disc is 93% illuminated, and the smooth limb at the graze position angle lies only about 2″ from the visible sunlit surface. A historical photoelectric occultation of 16 Tauri admitted a double-source fit. The predicted contacts follow one Gaia catalogue direction, so a recorded transition could have more than one step. [Historical occultation analysis](https://doi.org/10.1017/S1539299600000794)
-
-Station B has a predicted 0.160 s reappearance. Halving the time step from 50 to 25 ms preserved all 26 contacts and moved each by at most 2.2 ms.
+At this graze the Moon is 93% illuminated. The smooth limb at the graze angle lies about 2″ from the visible sunlit surface. Station B in the example array has a predicted 0.160 s reappearance. Halving the time step from 50 to 25 ms preserved all 26 geometric contacts across five stations and moved each by at most 2.2 ms. Glare remains relevant even when the predicted times are stable. [16 Tauri event](zc536-2026.json)
 
 ## ZC 3380 near Rheinsberg, 2027-01-12
 
