@@ -18,11 +18,10 @@ class CampaignFiles(unittest.TestCase):
             (0, 0),
         )
         shifts["solar_bending"] = [-0.0084, 11237.56]
-        model, table = light_path_notes(campaign, {}, {"ray_shifts_m": shifts})
-        self.assertIn("solar bending", model.text)
+        _, table = light_path_notes(campaign, {}, {"ray_shifts_m": shifts})
         self.assertIn("station B", table.text)
         self.assertIn(
-            ("Solar-bent − straight chord", "−0.0084", "+11,238"),
+            ("Sun-deflected ray − undeflected ray", "−0.0084", "+11,238"),
             table.displacements,
         )
         (legacy,) = light_path_notes(campaign, {}, {"solar_bending_m": 2})

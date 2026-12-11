@@ -207,12 +207,10 @@ def light_path_notes(campaign, event, circumstances):
         "solar-monopole-midpoint",
         RAY_MODEL,
     ):
-        text = "First-order solar bending at the Earth–Moon chord midpoint"
+        text = "The model evaluates first-order gravitational deflection of starlight by the Sun at the midpoint of the Earth–Moon chord."
         shifts = circumstances.get("ray_shifts_m")
         if not shifts and "solar_bending_m" in circumstances:
-            text += f" moves the ray intercept at the Moon {circumstances['solar_bending_m']:.2g} m away from the projected Sun relative to a straight chord through the aperture."
-        else:
-            text += "."
+            text += f" This shifts the ray intercept at the Moon {circumstances['solar_bending_m']:.2g} m away from the projected Sun relative to the undeflected ray through the aperture."
         altitude = circumstances.get("altitude_deg")
         if "air_offset_radial_m" in circumstances:
             radial, tangent = (
@@ -254,7 +252,7 @@ def light_path_notes(campaign, event, circumstances):
             terms = (
                 ("space_motion", "Propagated star − catalogue epoch"),
                 ("parallax", "Topocentric − barycentric star direction"),
-                ("solar_bending", "Solar-bent − straight chord"),
+                ("solar_bending", "Sun-deflected ray − undeflected ray"),
                 ("atmosphere", "Atmosphere − vacuum"),
                 (
                     "lunar_centre",
