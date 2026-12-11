@@ -23,6 +23,7 @@ from .ground import (
 )
 from .predict import event_corridor, forecast, predict, station_terrain_map
 from .preparation import extend_terrain, resolve_terrain, track_preview
+from .provenance import replay_fingerprint
 from .station_prediction import station_epoch, station_solution
 from .stations import propose_array
 from .survey import search
@@ -208,6 +209,9 @@ class PlanningSession:
                 "timeline_epoch": updated["epoch"],
             }
             updated["inputs"] = {"event": inputs}
+            updated["provenance"]["replay_sha256"] = replay_fingerprint(
+                inputs, updated["stations"], updated["epoch"], updated["ray_model"]
+            )
             if project_only:
                 return issued_project(updated)
             updated["corridor"] = self._corridor(

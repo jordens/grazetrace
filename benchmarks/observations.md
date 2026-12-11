@@ -4,6 +4,8 @@
 
 For an expedition with an issued station project and an IOTA 2008 lunar report, select the catalogue identifier as printed in the report. The station link codes must identify the corresponding project apertures. This command uses their saved positions, heights and predicted contact UTCs.
 
+Reduction checks the issued input fingerprint. If a project predates that check, preserve the original and issue a new prediction to a separate file for the comparison.
+
 ```sh
 grazetrace reduce expedition.project.json observations.dat --iota-target S79521 --output reduction
 ```
