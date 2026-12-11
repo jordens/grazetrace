@@ -10,7 +10,7 @@ from astropy import units as u
 from astropy.coordinates import Angle
 
 from .geometry import REFERENCE_KM, fresnel_length
-from .ground import GLO90_NOTICE
+from .ground import GLO90_NOTICE, elevation_accuracy
 from .station_tracks import contact_edge_difference_m
 
 
@@ -33,6 +33,7 @@ def elevation_credits(stations):
         ):
             if not source or source in ("manual", "reference"):
                 continue
+            accuracy = elevation_accuracy(source)
             if (
                 source == "Copernicus GLO-90"
                 or source.startswith("Copernicus GLO-90 surface estimate (")
@@ -51,7 +52,7 @@ def elevation_credits(stations):
                     )
                 elif label and label != source:
                     source = f"{label} · {source}"
-            credits.add(source)
+            credits.add(f"{source} {accuracy[1]}" if accuracy else source)
     return sorted(credits)
 
 
@@ -76,14 +77,26 @@ def model_sources(campaign, predicted):
 
 def astrometry_notes(campaign, event, circumstances):
     if star := campaign.get("star"):
+        catalogue = event.get("star", {})
         text = star + "."
-        if "space_motion_m" in circumstances:
+        if cut := campaign.get("stellar_cut"):
             text += (
-                f" At lunar range, space motion since the catalogue epoch shifts the ray "
-                f"{circumstances['space_motion_m']:,.1f} m and stellar parallax shifts it {circumstances['parallax_m']:.2g} m."
+                f" Catalogue 1σ reaches {max(cut['sigma_m']):.2g} m across the cut "
+                f"and {1000 * cut['max_along_seconds']:.2g} ms along it. These shifts are correlated across stations."
             )
-        else:
-            text += " Space motion and stellar parallax included."
+        elif errors := catalogue.get("position_errors_mas") or catalogue.get(
+            "astrometry_errors"
+        ):
+            text += (
+                f" At catalogue epoch {catalogue['epoch_year']:g}, position uncertainties "
+                f"(RA*, Dec) are {errors[0]:.2g} and {errors[1]:.2g} mas."
+            )
+        if "space_motion_m" in circumstances:
+            text += f" At lunar range the adopted space motion shifts the ray {circumstances['space_motion_m']:.2g} m since the catalogue epoch."
+            if catalogue.get("parallax_mas") or not catalogue:
+                text += (
+                    f" Stellar parallax shifts it {circumstances['parallax_m']:.2g} m."
+                )
         origin = event.get("star", {}).get("provenance", {})
         links = ()
         if str(origin.get("url", "")).startswith(("https://", "http://")):
@@ -102,7 +115,16 @@ def astrometry_notes(campaign, event, circumstances):
             f"IERS ({orientation})."
         )
         if "ut1_error_ms" in circumstances:
-            text += f" Daily UT1 forecast uncertainty {circumstances['ut1_error_ms']:.2g} ms ({circumstances['ut1_site_error_m']:.2g} m east–west at this latitude)."
+            text += f" Daily UT1 uncertainty {circumstances['ut1_error_ms']:.2g} ms ({circumstances['ut1_site_error_m']:.2g} m east–west at this latitude)."
+        elif "ut1_minus_utc_ms" in circumstances:
+            text += f" UT1−UTC {circumstances['ut1_minus_utc_ms']:+.3g} ms shifts the aperture {circumstances['ut1_applied_east_m']:+.3g} m east relative to using UTC for rotation."
+        if errors := circumstances.get("pole_errors_mas"):
+            text += f" Daily polar-motion uncertainties (x, y) are {errors[0]:.2g} and {errors[1]:.2g} mas"
+            if shifts := circumstances.get("pole_site_errors_m"):
+                text += f" ({shifts[0]:.2g} and {shifts[1]:.2g} m at the aperture, separately)"
+            text += "."
+        elif "pole_offset_mas" in circumstances:
+            text += f" Applied polar-motion tilt {circumstances['pole_offset_mas']:.3g} mas."
         yield ModelNote(
             "Observer", text, (("IERS data", "https://datacenter.iers.org/"),)
         )
@@ -190,6 +212,9 @@ def terrain_notes(campaign, site, circumstances):
         ]
         if heights:
             terrain += f" Native pixel-height RMS at contact crests is {min(heights):.2g}–{max(heights):.2g} m."
+        elif "skyline_above_sphere_m" in circumstances:
+            low, high = circumstances["skyline_above_sphere_m"]
+            terrain += f" The sampled skyline lies {low:+.0f} to {high:+.0f} m relative to the reference sphere."
         if terrain.startswith("Global"):
             terrain_links = (
                 ("PDS grid", "https://pds-geosciences.wustl.edu/missions/lro/lola.htm"),
@@ -278,11 +303,6 @@ def profile_caption(campaign):
         )
         if campaign.get("station_limb_tracks"):
             notes.append("Contact ticks align by lunar axis angle.")
-        if cut := campaign.get("stellar_cut"):
-            notes.append(
-                f"Stellar catalogue uncertainty (1σ) reaches {max(cut['sigma_m']):.2g} m across the cut "
-                f"and {1000 * cut['max_along_seconds']:.2g} ms along it. These shifts are correlated across stations."
-            )
     if campaign.get("station_limb_tracks"):
         notes.append(
             "Lunar rotation between passages makes the shared skyline approximate for other stations."

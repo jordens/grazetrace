@@ -48,6 +48,8 @@ trackProject(() => {
       site.latitude,
       site.longitude,
       site.height,
+      site.height_test_m,
+      site.position_test_m,
       elevation_sources?.[site.height_source] ?? site.height_source,
     ]),
   ];
@@ -307,16 +309,29 @@ function removeActiveStation() {
   submitPlan(next);
 }
 
-async function moveStation(site, latitude, longitude, height = site.height) {
+async function moveStation(
+  site,
+  latitude,
+  longitude,
+  height = site.height,
+  tests = {},
+) {
   const positionChanged =
     latitude !== site.latitude || longitude !== site.longitude;
-  if (!positionChanged && height === site.height) return;
+  if (
+    !positionChanged &&
+    height === site.height &&
+    !Object.entries(tests).some(([k, v]) => v !== site[k])
+  )
+    return;
   const next = plan();
   const moved = next.stations.find((s) => s.name === site.name);
+  Object.assign(moved, tests);
   if (positionChanged) {
     Object.assign(moved, { latitude, longitude });
-    moved.height_source =
-      next.elevation_sources?.[moved.height_source] ?? moved.height_source;
+    const sample = moved.mapped_surface;
+    if (sample && [sample.dataset, sample.source].includes(moved.height_source))
+      moved.height_source = "manual";
     delete moved.mapped_surface;
     showStationPosition(moved, true);
   }
@@ -340,21 +355,30 @@ let selectedSite;
 function displayStation(site) {
   selectedSite = site;
   for (const input of fields) {
-    const value =
-      input.name === "height"
-        ? String(site.height)
-        : site[input.name].toFixed(5);
+    const value = ["latitude", "longitude"].includes(input.name)
+      ? site[input.name].toFixed(5)
+      : String(site[input.name] ?? "");
     input.defaultValue = input.value = value;
+    input.setCustomValidity("");
   }
   fieldSheet.textContent = "Download field sheet for station " + site.name;
 }
 function draftValue(input) {
+  if (!input.required && input.value === "") return undefined;
   // An untouched coordinate keeps its full precision behind the rounded display.
-  return input.valueAsNumber === Number(input.defaultValue)
+  return input.defaultValue !== "" &&
+    input.valueAsNumber === Number(input.defaultValue)
     ? selectedSite[input.name]
     : input.valueAsNumber;
 }
 function draftChanged() {
+  for (const input of fields.filter((field) => !field.required)) {
+    input.setCustomValidity(
+      input.valueAsNumber <= 0
+        ? "Enter a positive distance or leave this blank."
+        : "",
+    );
+  }
   pendingMove = fields.some(
     (input) => draftValue(input) !== selectedSite[input.name],
   );
@@ -380,6 +404,11 @@ form.onsubmit = (event) => {
     draftValue(latitude),
     draftValue(longitude),
     draftValue(height),
+    Object.fromEntries(
+      fields
+        .filter((input) => !input.required)
+        .map((input) => [input.name, draftValue(input)]),
+    ),
   );
 };
 lookup.onclick = () =>

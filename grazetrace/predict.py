@@ -44,6 +44,7 @@ from .sightline import sightline
 from .station_prediction import (
     ContactScan,
     closest_ray_height,
+    site_sensitivity,
     station_contacts,  # noqa: F401 - existing batch-script import
     station_epoch,
 )
@@ -55,7 +56,65 @@ def earth_orientation(epoch):
     _, status = epoch.get_delta_ut1_utc(return_status=True)
     if status < 0:
         raise ValueError("event is outside Earth-orientation table coverage")
-    return "forecast" if status == iers.FROM_IERS_A_PREDICTION else "tabulated"
+    return {
+        iers.FROM_IERS_B: "final",
+        iers.FROM_IERS_A: "rapid",
+        iers.FROM_IERS_A_PREDICTION: "forecast",
+    }[int(status)]
+
+
+def daily_orientation_error(table, day, field, unit):
+    """Error of the adopted daily value, using the matching final or rapid series."""
+    i = np.searchsorted(table["MJD"].value, day)
+    if i == len(table) or table["MJD"][i].value != day:
+        return None
+    row = table[i]
+    error = "e_" + field
+    if error not in table.colnames:
+        flag = "UT1Flag" if field == "UT1_UTC" else "PolPMFlag"
+        if flag not in table.colnames:
+            return None
+        if row[flag] == "B":
+            final = iers.IERS_B.open()
+            j = np.searchsorted(final["MJD"].value, day)
+            if (
+                j == len(final)
+                or final["MJD"][j].value != day
+                or final[field][j] != row[field]
+            ):
+                return None
+            row = final[j]
+        else:
+            error += "_A"
+    if error in row.colnames:
+        value = row[error].to_value(unit)
+        if np.isfinite(value) and value > 0:
+            return float(value)
+    return None
+
+
+def orientation_scales(centre, site):
+    table = iers.earth_orientation_table.get()
+    day = int(np.floor(centre.utc.mjd))
+    speed = 7.292115e-5 * np.hypot(site.x, site.y).to_value(u.m)
+    dut = centre.delta_ut1_utc
+    result = {"ut1_minus_utc_ms": 1000 * dut, "ut1_applied_east_m": speed * dut}
+    if (error := daily_orientation_error(table, day, "UT1_UTC", u.s)) is not None:
+        result.update(ut1_error_ms=1000 * error, ut1_site_error_m=speed * error)
+    xp, yp = table.pm_xy(centre)
+    result["pole_offset_mas"] = np.hypot(xp, yp).to_value(u.mas)
+    errors = [
+        daily_orientation_error(table, day, field, u.mas) for field in ("PM_x", "PM_y")
+    ]
+    if None not in errors:
+        result["pole_errors_mas"] = errors
+        # Polar x rotates about terrestrial y, and polar y about terrestrial x.
+        levers = [np.hypot(site.x, site.z), np.hypot(site.y, site.z)]
+        result["pole_site_errors_m"] = [
+            lever.to_value(u.m) * value * u.mas.to(u.rad)
+            for lever, value in zip(levers, errors, strict=True)
+        ]
+    return result
 
 
 def station_record(name, site, offset):
@@ -216,7 +275,7 @@ def forecast(
     timeline_epoch = event.get("timeline_epoch")
     pressure_scale = pressure_ratio(event)
     epoch = Time(event["epoch"])
-    orientation = earth_orientation(epoch)
+    earth_orientation(epoch)  # Reject an out-of-range search before solving the limit.
     error_hash = None
     error_warning = None
     try:
@@ -252,21 +311,7 @@ def forecast(
     circumstances = observing_circumstances(
         site, centre, star, event["star"], pressure_scale=pressure_scale
     )
-    if orientation == "forecast":
-        table = iers.earth_orientation_table.get()
-        if "e_UT1_UTC_A" in table.colnames:
-            i = (
-                np.searchsorted(
-                    table["MJD"].to_value(u.day), centre.utc.mjd, side="right"
-                )
-                - 1
-            )
-            ut1_error = table["e_UT1_UTC_A"][i].to_value(u.s)
-            if np.isfinite(ut1_error):
-                circumstances["ut1_error_ms"] = 1000 * ut1_error
-                circumstances["ut1_site_error_m"] = (
-                    7.292115e-5 * np.hypot(site.x, site.y).to_value(u.m) * ut1_error
-                )
+    circumstances.update(orientation_scales(centre, site))
     anchor = Time(timeline_epoch) if timeline_epoch else nearest_utc_minute(origin_time)
     anchor.precision = 6
     lon = origin.lon.rad
@@ -290,6 +335,12 @@ def forecast(
     profile_seconds, relief, depth, profile = placement_profile(
         scan, seconds, (projected, ray, lunar_epochs), scale, reference, centre
     )
+    sphere_height = REFERENCE_KM - np.linalg.norm(projected, axis=1)
+    terrain_height = relief - 1000 * np.interp(profile_seconds, seconds, sphere_height)
+    circumstances["skyline_above_sphere_m"] = [
+        terrain_height.min(),
+        terrain_height.max(),
+    ]
     stations = []
     stride = scan.subdivisions if reference is not None else 1
     cut = campaign_axes(origin, origin_time, star)
@@ -371,6 +422,8 @@ def forecast(
         )
         record = station_aperture(station, ground, default_source)
         record.update(measurements)
+        if sensitivity := site_sensitivity(scan, passage, record):
+            record["site_sensitivity"] = sensitivity
         record["closest_ray_height_km"] = closest_ray_height(
             passage.coords, tuple(star), event["epoch"], pressure_scale
         )
@@ -410,12 +463,12 @@ def forecast(
         "epoch": anchor.utc.isot + "Z",
         "closest_approach": centre.utc.isot + "Z",
         "relief": relief.tolist(),
-        "sphere_height_km": (REFERENCE_KM - np.linalg.norm(projected, axis=1)).tolist(),
+        "sphere_height_km": sphere_height.tolist(),
         "limb_depth_km": (depth / 1000).tolist(),
         **cut,
         "active_station": reference.get("name") if reference else None,
         "circumstances": circumstances,
-        "earth_orientation": orientation,
+        "earth_orientation": earth_orientation(centre),
         "star": event["star"]["source"],
         "stations": stations,
         "placement": placement,

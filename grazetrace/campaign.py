@@ -52,6 +52,8 @@ def editable_project(document):
         "longitude",
         "height",
         "height_source",
+        "height_test_m",
+        "position_test_m",
         "mapped_surface",
     )
     project = dict(event, timeline_epoch=document["epoch"])
@@ -108,6 +110,7 @@ def issued_project(campaign):
         "stellar_contact_modes_s",
         "terrain_contact_errors",
         "terrain_error_warning",
+        "site_sensitivity",
         "sampling_sensitive",
         "sampling_comparison",
     )

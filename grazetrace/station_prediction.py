@@ -2,6 +2,7 @@
 
 from dataclasses import dataclass
 from functools import lru_cache
+from itertools import pairwise
 from typing import NamedTuple
 
 import numpy as np
@@ -11,7 +12,7 @@ from astropy.time import Time
 from rasterio.errors import RasterioIOError
 
 from .astrometry import contact_modes
-from .corridor import closest_approach
+from .corridor import closest_approach, ground_point
 from .geometry import (
     REFERENCE_KM,
     fresnel_length,
@@ -19,6 +20,7 @@ from .geometry import (
     shadow_track,
     visible_pointing,
 )
+from .ground import elevation_accuracy
 from .shadow import (
     clearance,
     contact_radial_rates,
@@ -250,6 +252,78 @@ def terrain_contact_errors(scan, passage):
             )
             estimates[pair][edge] = {"height_m": float(h), "shift_s": scale}
     return estimates
+
+
+def site_sensitivity(scan, passage, station):
+    """Recalculate the same UTC window at the specified aperture displacements."""
+    lon, lat, height = passage.coords
+    tests = {}
+    source = station.get("height_source")
+    sample = station.get("mapped_surface") or {}
+    accuracy = elevation_accuracy(source) if source == sample.get("source") else None
+    dh = station.get("height_test_m", accuracy[0] if accuracy else None)
+    if dh:
+        tests["height"] = dh, [(lon, lat, height + sign * dh) for sign in (-1, 1)]
+    if radius := station.get("position_test_m"):
+        longitude, latitude = np.radians([lon, lat])
+        east = np.array([-np.sin(longitude), np.cos(longitude), 0])
+        north = np.array(
+            [
+                -np.cos(longitude) * np.sin(latitude),
+                -np.sin(longitude) * np.sin(latitude),
+                np.cos(latitude),
+            ]
+        )
+        points = []
+        for axis in (east, north):
+            for sign in (-1, 1):
+                point = ground_point(passage.site, axis, sign * radius)
+                points.append((point.lon.deg, point.lat.deg, height))
+        tests["horizontal"] = radius, points
+    result = {}
+    for key, (metres, coords) in tests.items():
+        try:
+            shifted = [
+                scan.timeline(point, passage.centre.utc.isot) for point in coords
+            ]
+        except (OutsideLunarWindow, RasterioIOError):
+            result[key] = {"metres": metres, "unavailable": True}
+            continue
+        result[key] = {"metres": metres, **compare_crossings(passage.timeline, shifted)}
+    return result
+
+
+def compare_crossings(nominal, shifted):
+    """Match D/R on the same excursion between adjacent nominal clearance extrema."""
+    t = nominal.seconds
+    roots = np.ravel(nominal.dark)
+    interior = np.flatnonzero((roots > t[0]) & (roots < t[-1]))
+    separators = [t[0]]
+    for i, j in pairwise(interior):
+        lo, hi = np.searchsorted(t, roots[[i, j]], side="left")
+        values = nominal.clearance_m[lo:hi]
+        extreme = np.argmax if i % 2 else np.argmin
+        separators.append(
+            t[lo + extreme(values)] if len(values) else (roots[i] + roots[j]) / 2
+        )
+    separators.append(t[-1])
+    shifts = [[None, None] for _ in nominal.dark]
+    counts = []
+    for trial in shifted:
+        other = np.ravel(trial.dark)
+        ids = np.flatnonzero((other > t[0]) & (other < t[-1]))
+        counts.append(len(ids))
+        for n, i in enumerate(interior):
+            lo, hi = separators[n : n + 2]
+            found = ids[(other[ids] > lo) & (other[ids] < hi)]
+            pair, edge = divmod(int(i), 2)
+            if len(found) != 1 or found[0] % 2 != edge:
+                shifts[pair][edge] = "changed"
+            elif shifts[pair][edge] != "changed":
+                shifts[pair][edge] = max(
+                    shifts[pair][edge] or 0, abs(other[found[0]] - roots[i])
+                )
+    return {"shift_s": shifts, "counts": counts}
 
 
 def fresnel_times(scan, passage, rates):

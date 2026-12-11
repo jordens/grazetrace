@@ -23,9 +23,16 @@ from grazetrace.geometry import (
     shadow_track,
     unit,
 )
-from grazetrace.predict import nearest_utc_minute, predict
+from grazetrace.predict import (
+    earth_orientation,
+    nearest_utc_minute,
+    orientation_scales,
+    predict,
+)
 from grazetrace.profile import profile_figure
+from grazetrace.report_notes import astrometry_notes
 from grazetrace.session import PlanningSession
+from grazetrace.station_prediction import StationTimeline, compare_crossings
 from grazetrace.station_tracks import (
     contact_edge_difference_m,
     count_guide_reference,
@@ -44,6 +51,51 @@ def timeline_panels(event):
 
 
 class CampaignClock(unittest.TestCase):
+    def test_observer_note_uses_adopted_iers_series_or_applied_rotation(self):
+        site = location({"latitude": 52.4, "longitude": 13.5, "height": 87})
+        with iers.conf.set_temp("auto_download", False):
+            table = iers.earth_orientation_table.get()
+            final = iers.IERS_B.open()
+            for flag in ("B", "I", "P"):
+                indices = np.flatnonzero(table["UT1Flag"] == flag)
+                if not len(indices):
+                    continue
+                i = indices[len(indices) // 2]
+                day = table["MJD"][i]
+                epoch = Time(day.value + 0.25, format="mjd")
+                measured = orientation_scales(epoch, site)
+                published = (
+                    final["e_UT1_UTC"][np.searchsorted(final["MJD"], day)]
+                    if flag == "B"
+                    else table["e_UT1_UTC_A"][i]
+                )
+                self.assertAlmostEqual(
+                    measured["ut1_error_ms"], published.to_value(u.ms)
+                )
+                campaign = {"earth_orientation": earth_orientation(epoch)}
+                (note,) = astrometry_notes(campaign, {}, measured)
+                self.assertIn("east–west", note.text)
+                self.assertIn("polar-motion uncertainties", note.text)
+                del measured["ut1_error_ms"], measured["pole_errors_mas"]
+                (note,) = astrometry_notes(campaign, {}, measured)
+                self.assertIn("UT1−UTC", note.text)
+                self.assertIn("polar-motion tilt", note.text)
+
+    def test_displaced_crossings_can_appear_or_vanish_in_the_window(self):
+        time = np.arange(7)
+        clear = StationTimeline(np.ones(7), [], False, None, time, {})
+        dark = clear._replace(
+            dark=[[0, 1.5], [3.5, 5.5]], clearance_m=np.array([-2, -1, 1, 2, -2, -1, 1])
+        )
+        displaced = dark._replace(dark=[[0, 1.75]])
+        self.assertEqual(
+            compare_crossings(clear, [dark]), {"shift_s": [], "counts": [3]}
+        )
+        self.assertEqual(
+            compare_crossings(dark, [displaced]),
+            {"shift_s": [[None, 0.25], ["changed", "changed"]], "counts": [1]},
+        )
+
     def test_timeline_reads_outermost_first_even_when_ground_offsets_disagree(self):
         event = {
             "epoch": "2027-01-01T00:00:00Z",

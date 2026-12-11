@@ -35,6 +35,11 @@
       <label>Latitude (°) <input name="latitude" type="number" step="any" min="-90" max="90" required></label>
       <label>Longitude (° east) <input name="longitude" type="number" step="any" min="-180" max="180" required></label>
       <label>Aperture height (m, WGS84) <input name="height" type="number" step="any" required></label>
+      <details>
+        <summary>Test site uncertainty</summary>
+        <label>Height displacement (±m) <input name="height_test_m" type="number" step="any" placeholder="Use terrain specification"></label>
+        <label>Horizontal displacement (m in each cardinal direction) <input name="position_test_m" type="number" step="any"></label>
+      </details>
       <button type="submit" hidden>Apply</button>
       <button type="reset" hidden>Cancel</button>
       <button type="button" id="lookup-height">Use terrain + offset</button>

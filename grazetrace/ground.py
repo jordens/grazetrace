@@ -18,6 +18,17 @@ GLO90_NOTICE = (
 )
 
 
+def elevation_accuracy(source):
+    """Vertical displacement (m) and its published meaning for a known source."""
+    if source == "Copernicus GLO-90" or (source or "").startswith(
+        "Copernicus GLO-90 surface estimate ("
+    ):
+        return 4.0, "Absolute surface-height accuracy <4 m (90% linear error)."
+    if (source or "").startswith("GeoBasis-DE / LGB DGM1"):
+        return 0.3, "LGB specifies ground-height accuracy of ±0.3 m."
+    return None
+
+
 def deployment_rasters(rasters, plan, kind):
     """Prefer the deployment's named survey; otherwise use local coverage."""
     name = plan.get("scouting", {}).get(kind)
@@ -53,6 +64,9 @@ def height_rasters(directory, kind):
 def station_aperture(site, rasters, default_source):
     """Instrument position and its height above mapped ground, where available."""
     record = {key: site[key] for key in ("name", "latitude", "longitude", "height")}
+    for key in ("height_test_m", "position_test_m"):
+        if key in site:
+            record[key] = site[key]
     source = site.get("height_source", default_source)
     sample = site.get("mapped_surface") or ground_sample(site, rasters)
     if sample:
@@ -150,6 +164,15 @@ def validate_instrument(site):
             raise ValueError(f"{key} outside geographic range")
     if not isfinite(site["height"]):
         raise ValueError("enter a finite ellipsoidal instrument height")
+    for key in ("height_test_m", "position_test_m"):
+        if key in site and (
+            type(site[key]) not in (int, float)
+            or not isfinite(site[key])
+            or site[key] <= 0
+        ):
+            raise ValueError(
+                "Station test displacements must be positive finite metres."
+            )
 
 
 def resolve_stations(event, sites, ground):

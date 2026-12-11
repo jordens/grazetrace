@@ -141,8 +141,8 @@ class DesktopRequests(unittest.TestCase):
         ).test_client()
         catalogue = (
             b"source_id,astrometry_origin,winning_source_id_astro,unreliable_astrometry,"
-            b"ref_epoch,ra,dec,pmra,pmdec,parallax,radial_velocity,ra_error\n"
-            b"42,all_source_astrometry,42,,2016,90,20,,,,,\n"
+            b"ref_epoch,ra,dec,pmra,pmdec,parallax,radial_velocity,ra_error,dec_error\n"
+            b"42,all_source_astrometry,42,,2016,90,20,,,,,0.2,0.3\n"
         )
         with patch("grazetrace.catalogue.urlopen", return_value=BytesIO(catalogue)):
             result = client.post(
@@ -156,6 +156,7 @@ class DesktopRequests(unittest.TestCase):
         self.assertIsNone(star["parallax_mas"])
         self.assertIn("pm_ra_cosdec_mas_yr", star["provenance"]["assumed"])
         self.assertNotIn("astrometry_errors", star)
+        self.assertEqual(star["position_errors_mas"], [0.2, 0.3])
 
     def test_gaia_orbit_requires_component_solution(self):
         client = create_app(

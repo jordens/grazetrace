@@ -142,6 +142,8 @@ def gaia_star(identifier):
     if all(row.get(key) for key in (*errors, *correlations)):
         star["astrometry_errors"] = [float(row[key]) for key in errors]
         star["astrometry_correlations"] = [float(row[key]) for key in correlations]
+    elif row.get("ra_error") and row.get("dec_error"):
+        star["position_errors_mas"] = [float(row["ra_error"]), float(row["dec_error"])]
     if sao:
         star["identifiers"] = [name]
         provenance["crossmatch_url"] = crossmatch_url
