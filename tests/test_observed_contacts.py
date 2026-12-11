@@ -2,8 +2,11 @@
 
 import csv
 import json
+import sys
 import unittest
 from pathlib import Path
+from tempfile import TemporaryDirectory
+from unittest.mock import patch
 
 import numpy as np
 import spiceypy as spice
@@ -11,6 +14,7 @@ from astropy import units as u
 from astropy.time import Time
 from astropy.utils import iers
 
+from grazetrace.batch import main as issue
 from grazetrace.comparison import comparison_axes, comparison_figure, observed_profiles
 from grazetrace.fetch import KERNELS, default_data_directory
 from grazetrace.geometry import (
@@ -20,7 +24,8 @@ from grazetrace.geometry import (
     shadow_track,
 )
 from grazetrace.preparation import scan_terrain, window_meridians
-from grazetrace.reduction import match_contacts
+from grazetrace.reduction import main as reduce_cli
+from grazetrace.reduction import match_contacts, reduce_contacts
 from grazetrace.shadow import clearance, dark_intervals
 from grazetrace.station_prediction import station_contacts
 from grazetrace.terrain import load_terrain
@@ -95,6 +100,85 @@ class SouthLeigh(unittest.TestCase):
 
 @has_kernels
 class PaintRock(unittest.TestCase):
+    def test_issue_reopen_and_reduce_one_aperture(self):
+        event = json.loads(Path("benchmarks/paint-rock-2024.json").read_text())
+        site = event["stations"][0]
+        event["stations"] = [site]
+        with (
+            iers.conf.set_temp("auto_download", False),
+            spice.KernelPool([str(DATA / k) for k in KERNELS]),
+        ):
+            terrain = recorded_terrain(event, [site], event["epoch"], 150)
+            event["terrain"] = next(iter(terrain.checksums))
+        with TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            source, saved = root / "event.json", root / "issued.json"
+            source.write_text(json.dumps(event))
+            with patch.object(
+                sys,
+                "argv",
+                [
+                    "predict",
+                    str(source),
+                    str(saved),
+                    "--data",
+                    str(DATA),
+                    "--project-only",
+                    "--station-step",
+                    "0.025",
+                ],
+            ):
+                issue()
+            project = json.loads(saved.read_text())
+            prediction = project["prediction"]
+            station = prediction["stations"][site["name"]]
+            start, end = station["dark"][1]
+            epoch = Time(prediction["epoch"])
+            epoch.precision = 6
+            observed = root / "recording.csv"
+            with observed.open("w", newline="") as stream:
+                writer = csv.writer(stream)
+                writer.writerow(
+                    [
+                        "station",
+                        "observed_utc",
+                        "reported_kind",
+                        "adopted_kind",
+                        "time_accuracy_s",
+                    ]
+                )
+                for t, raw, adopted in [
+                    (start, "D", "D"),
+                    ((start + end) / 2, "R", "R"),
+                    (end, "D", "R"),
+                ]:
+                    writer.writerow(
+                        [site["name"], (epoch + t * u.s).isot + "Z", raw, adopted, 0.1]
+                    )
+            reduce_cli(
+                [
+                    str(saved),
+                    str(observed),
+                    "--data",
+                    str(DATA),
+                    "--output",
+                    str(root / "result"),
+                ]
+            )
+            with (root / "result.csv").open() as stream:
+                first, unmatched, last = csv.DictReader(stream)
+            self.assertTrue((root / "result.svg").is_file())
+            self.assertEqual((last["reported_kind"], last["adopted_kind"]), ("D", "R"))
+            self.assertEqual(unmatched["calculated_utc"], "")
+            self.assertTrue(np.isfinite(float(unmatched["ray_minus_skyline_m"])))
+            for row in (first, last):
+                self.assertLess(abs(float(row["observed_minus_calculated_s"])), 1e-6)
+                self.assertLess(abs(float(row["ray_minus_skyline_m"])), 1)
+            for model in ("solar-monopole-midpoint", "unknown", None):
+                prediction["ray_model"] = model
+                with self.assertRaisesRegex(ValueError, "issued ray model"):
+                    reduce_contacts(project, [], DATA, 1)
+
     def test_contacts_at_both_instruments(self):
         event = json.loads(Path("benchmarks/paint-rock-2024.json").read_text())
         epoch = event["epoch"]

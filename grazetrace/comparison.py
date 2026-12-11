@@ -8,7 +8,7 @@ from matplotlib.markers import TICKDOWN, TICKUP
 
 from .figures import CUT_WIDTH, SKYLINE_WIDTH, report_figure
 from .geometry import REFERENCE_KM, location, shadow_track
-from .shadow import axis_angle, depth_meridians
+from .shadow import axis_angle, depth_meridians, skyline_radii
 
 
 def observed_profiles(observations, star, terrain, step, pressure_scale=1.0):
@@ -45,12 +45,7 @@ def observed_profiles(observations, star, terrain, step, pressure_scale=1.0):
         if profiles:
             angle += 360 * round((profiles[0]["angle_deg"][0] - angle[0]) / 360)
         ray_height = (np.linalg.norm(projected, axis=1) - REFERENCE_KM) * 1000
-        edge = np.empty_like(seconds)
-        for start in range(0, len(seconds), 16):
-            batch = slice(start, start + 16)
-            edge[batch] = (
-                terrain.radii(radial[batch], direction[batch]) - 1000 * REFERENCE_KM
-            )
+        edge = skyline_radii(terrain, radial, direction) - 1000 * REFERENCE_KM
         reports = []
         for record in records:
             contacts = np.ravel(record.get("observed_s", record.get("dark")))

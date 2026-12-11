@@ -15,7 +15,7 @@ from astropy.utils import iers
 from .campaign import editable_project, sampling_settings
 from .comparison import comparison_figure, observed_profiles
 from .fetch import KERNELS, astronomy_inputs, default_data_directory, verify_astronomy
-from .geometry import pressure_ratio, propagated_star
+from .geometry import RAY_MODEL, pressure_ratio, propagated_star
 from .identity import generator
 from .terrain import load_terrain
 
@@ -68,6 +68,15 @@ def match_contacts(times, kinds, predicted, phases, gate):
 def reduce_contacts(project, rows, directory, gate):
     event = editable_project(project)
     issued = project["prediction"]
+    model = issued.get("ray_model")
+    if model != RAY_MODEL:
+        raise ValueError(
+            f"Cannot replay issued ray model {model!r}. Recalculate and save a new prediction to use the current model."
+        )
+    if not event.get("astronomy_sha256") or not event.get("terrain_sha256"):
+        raise ValueError(
+            "The issued project lacks reference file hashes. Recalculate and save a new prediction."
+        )
     epoch = Time(issued["epoch"])
     epoch.precision = 6
     stations = {s["name"]: s for s in event["stations"]}

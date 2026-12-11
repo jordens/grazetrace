@@ -20,6 +20,7 @@ from .corridor import (
 from .crests import crest_raster
 from .fetch import digest
 from .geometry import (
+    RAY_MODEL,
     REFERENCE_KM,
     ground_transect,
     location,
@@ -453,7 +454,7 @@ def forecast(
     return {
         "title": event["title"],
         "source": f"{terrain.description}.",
-        "ray_model": "solar-midpoint-standard-air-v1",
+        "ray_model": RAY_MODEL,
         "provenance": prediction_provenance(
             terrain,
             event.get("astronomy_sha256", {}),

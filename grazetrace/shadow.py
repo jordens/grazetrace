@@ -24,21 +24,27 @@ def axis_angle(radial, starward):
     return np.unwrap(np.arctan2(np.sum(radial * east, axis=1), radial[:, 2]))
 
 
-def clearance(terrain, projected, ray, lunar_epochs, *, sides=False, depth_m=None):
-    """Signed metres outside the silhouette; depth_m receives the winning terrain depths."""
-    radial, directions = depth_meridians(projected, ray, lunar_epochs)
-    result = 1000 * np.linalg.norm(projected, axis=1)
-    if sides:
-        result = np.repeat(result[:, None], 2, axis=1)
+def skyline_radii(terrain, radial, directions, *, sides=False, depth_m=None):
+    """Projected skyline radii in metres, with optional attaining depths."""
+    result = np.empty((len(radial), 2) if sides else len(radial))
     for start in range(0, len(result), 64):
         batch = slice(start, start + 64)
-        result[batch] -= terrain.radii(
+        result[batch] = terrain.radii(
             radial[batch],
             directions[batch],
             sides=sides,
             depth_m=None if depth_m is None else depth_m[batch],
         )
     return result
+
+
+def clearance(terrain, projected, ray, lunar_epochs, *, sides=False, depth_m=None):
+    """Signed metres outside the silhouette; depth_m receives the winning terrain depths."""
+    radial, directions = depth_meridians(projected, ray, lunar_epochs)
+    radius = 1000 * np.linalg.norm(projected, axis=1)
+    return (radius[:, None] if sides else radius) - skyline_radii(
+        terrain, radial, directions, sides=sides, depth_m=depth_m
+    )
 
 
 def dark_intervals(time, distance):
