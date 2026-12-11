@@ -151,6 +151,14 @@ tbody {
   margin: 0;
   overflow-wrap: anywhere;
 }
+@media screen and (max-width: 40rem) {
+  #inputs dl {
+    display: block;
+  }
+  #inputs dt {
+    margin-top: 0.75rem;
+  }
+}
 #map {
   height: clamp(380px, 62vh, 760px);
   background: #e5e9df;

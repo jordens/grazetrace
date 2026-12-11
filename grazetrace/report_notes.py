@@ -19,6 +19,7 @@ class ModelNote:
     label: str
     text: str
     links: tuple[tuple[str, str], ...] = ()
+    displacements: tuple[tuple[str, str, str], ...] = ()
 
 
 def elevation_credits(stations):
@@ -108,6 +109,8 @@ def aperture_notes(stations):
                 results.append(f"{name} outside terrain coverage")
             else:
                 results.append(f"{name} no matched crossings")
+            if any("changed" in pair for pair in trial.get("shift_s", [])):
+                results[-1] += " (some crossings lost their match)"
         yield ModelNote(
             "Aperture sensitivity",
             f"{source} {key} trial ±{metres:g} m. Largest absolute matched contact-time change by station: {', '.join(results)}.".strip(),
@@ -222,28 +225,7 @@ def light_path_notes(campaign, event, circumstances):
     ):
         text = "First-order solar bending at the Earth–Moon chord midpoint"
         shifts = circumstances.get("ray_shifts_m")
-        if shifts:
-            station = campaign.get("active_station")
-            where = f"station {station}" if station else "the mean-limit origin"
-            text += f". At closest approach for {where}, ray-intercept shifts in the lunar plane are (outward, clockwise) in metres, at fixed aperture and reception UTC, north up and east left. "
-            terms = (
-                ("space_motion", "Stellar motion since catalogue epoch"),
-                ("parallax", "Topocentric minus barycentric direction"),
-                ("solar_bending", "Solar-bent minus straight chord"),
-                ("atmosphere", "Air minus vacuum"),
-                (
-                    "lunar_centre",
-                    "Ray relative to passage centre minus ray relative to reception centre",
-                ),
-            )
-            text += (
-                ". ".join(
-                    f"{label} ({shifts[key][0]:+.3g}, {shifts[key][1]:+.3g})"
-                    for key, label in terms
-                )
-                + "."
-            )
-        elif "solar_bending_m" in circumstances:
+        if not shifts and "solar_bending_m" in circumstances:
             text += f" moves the ray intercept at the Moon {circumstances['solar_bending_m']:.2g} m away from the projected Sun relative to a straight chord through the aperture."
         else:
             text += "."
@@ -280,6 +262,37 @@ def light_path_notes(campaign, event, circumstances):
         elif campaign["ray_model"] == "solar-monopole-midpoint":
             text += " This prediction used a vacuum ray."
         yield ModelNote("Light path", text)
+        if shifts:
+            station = campaign.get("active_station")
+            where = f"station {station}" if station else "the mean-limit origin"
+            if instant := campaign.get("closest_approach"):
+                where += f" ({instant})"
+            terms = (
+                ("space_motion", "Propagated star − catalogue epoch"),
+                ("parallax", "Topocentric − barycentric star direction"),
+                ("solar_bending", "Solar-bent − straight chord"),
+                ("atmosphere", "Atmosphere − vacuum"),
+                (
+                    "lunar_centre",
+                    "Ray relative to passage centre − ray relative to reception centre",
+                ),
+            )
+            yield ModelNote(
+                "Ray displacement",
+                f"Signed changes in the Moon-centred plane at closest approach for {where}, "
+                "holding the aperture and reception UTC fixed. Clockwise is viewed with "
+                "celestial north up and east left. The last row changes the reference centre.",
+                displacements=tuple(
+                    (label, *(format_displacement(v) for v in shifts[key]))
+                    for key, label in terms
+                ),
+            )
+
+
+def format_displacement(value):
+    """Signed metres, with ordinary notation for kilometre-scale shifts."""
+    digits = 0 if value == 0 else max(0, 1 - math.floor(math.log10(abs(value))))
+    return f"{value:+,.{digits}f}".replace("-", "−")
 
 
 def terrain_notes(campaign, site, circumstances):
@@ -341,7 +354,7 @@ def terrain_notes(campaign, site, circumstances):
             )
             if "max_contact_shift_s" in comparison:
                 timing.append(
-                    f"Maximum absolute time difference of contacts paired in time order {comparison['max_contact_shift_s']:.3f} s."
+                    f"Maximum absolute time difference of contacts paired in time order {1000 * comparison['max_contact_shift_s']:.2g} ms."
                 )
     if "light_time_s" in circumstances:
         fresnel = fresnel_length(circumstances["light_time_s"])
