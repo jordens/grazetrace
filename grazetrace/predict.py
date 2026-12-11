@@ -314,24 +314,31 @@ class StationArray:
             pressure_scale=self.pressure_scale,
         )
 
-    def measure(self, station, reference, ground, surfaces):
+    def measure(self, station, reference, ground, surfaces, issued=None):
         default_source = (
             "manual" if reference or self.event.get("stations") else "reference"
         )
         aperture = station_aperture(station, ground, default_source)
         passage = self.scan.at_station(aperture, self.event["epoch"], self.anchor)
-        modes = self.stellar_modes(passage.site, passage.centre)
-        measurements = self.scan.measurements(
-            passage,
-            self.error_grid,
-            modes,
-            height_errors=self.error_hash,
-            error_warning=self.error_warning,
+        selected = reference is None or reference["name"] == station["name"]
+        modes = (
+            self.stellar_modes(passage.site, passage.centre)
+            if selected or issued is None
+            else None
         )
-        record = aperture | measurements
-        position = passage.site.itrs.cartesian.xyz.to_value(u.m)
-        record["offset"] = float((position - self.origin_xyz) @ self.normal)
-        if reference is None or reference["name"] == station["name"]:
+        if issued is None:
+            record = aperture | self.scan.measurements(
+                passage,
+                self.error_grid,
+                modes,
+                height_errors=self.error_hash,
+                error_warning=self.error_warning,
+            )
+            position = passage.site.itrs.cartesian.xyz.to_value(u.m)
+            record["offset"] = float((position - self.origin_xyz) @ self.normal)
+        else:
+            record = aperture | issued["stations"][station["name"]]
+        if selected:
             record["sightline"] = sightline(
                 passage.coords,
                 passage.centre.utc.isot,
@@ -341,10 +348,12 @@ class StationArray:
             )
         return record, passage, modes
 
-    def product(self, stations, reference):
+    def product(self, stations, reference, issued=None):
         return {
             "ray_model": RAY_MODEL,
-            "provenance": prediction_provenance(
+            "provenance": issued["provenance"]
+            if issued is not None
+            else prediction_provenance(
                 self.terrain,
                 self.event.get("astronomy_sha256", {}),
                 used_height_errors=self.error_hash and not self.error_warning,
@@ -356,9 +365,8 @@ class StationArray:
         }
 
 
-def forecast(
-    event,
-    terrain,
+def array_profile(
+    array,
     *,
     grid=None,
     reference=None,
@@ -366,12 +374,13 @@ def forecast(
     ground=(),
     surfaces=(),
     draw_crests=True,
+    issued=None,
 ):
     """Predict an array using the prepared event's sampling and campaign clock."""
+    event, terrain = array.event, array.terrain
     sampling = event["sampling"]
     step = sampling["step"]
     half_window = sampling["half_window"]
-    array = StationArray(event, terrain)
     star, pressure_scale = array.star, array.pressure_scale
     origin, origin_time, normal = array.origin, array.origin_time, array.normal
     seed = location(event.get("array_reference", event["reference"]))
@@ -486,7 +495,9 @@ def forecast(
         ),
     )
     for station in sites:
-        record, passage, modes = array.measure(station, reference, ground, surfaces)
+        record, passage, modes = array.measure(
+            station, reference, ground, surfaces, issued
+        )
         stations.append(record)
         if station is clock_station:
             clock_reference = passage
@@ -527,7 +538,7 @@ def forecast(
     return {
         "title": event["title"],
         "source": f"{terrain.description}.",
-        **array.product(stations, reference),
+        **array.product(stations, reference, issued),
         "closest_approach": centre.utc.isot + "Z",
         "relief": relief.tolist(),
         "sphere_height_km": sphere_height.tolist(),
@@ -560,6 +571,10 @@ def forecast(
             )
         ).tolist(),
     }
+
+
+def forecast(event, terrain, **settings):
+    return array_profile(StationArray(event, terrain), **settings)
 
 
 def predict(event, terrain, **settings):

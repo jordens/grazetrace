@@ -1,8 +1,8 @@
 {% extends "base.html" %}
-{% block title %}Update stellar solution{% endblock %}
+{% block title %}Compare stellar solutions{% endblock %}
 {% block content %}
   <main>
-    <h1>Update stellar solution</h1>
+    <h1>Compare stellar solutions</h1>
     <p>{{ event.title }} · Current solution: {{ event.star.source | default("project astrometry") }}</p>
     <form action="/plan?stellar" method="post">
       <input type="hidden" name="plan" value="{{ event | tojson | forceescape }}">

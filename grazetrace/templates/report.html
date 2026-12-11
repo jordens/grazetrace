@@ -37,6 +37,7 @@
 {% endif %}
 <section id="inputs">
   <h2>Prediction details</h2>
+  {% if editable %}{% include "update-star.html" %}{% endif %}
   <dl>
     {% for note in sources %}
       <dt>{{ note.label }}</dt>

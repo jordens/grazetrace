@@ -35,7 +35,6 @@
     <button type="button" id="save-project" disabled{% if payload.event.stations is defined %} hidden{% endif %}>{{ save_label }}</button>
     <output aria-live="polite"></output>
   </form>
-  {% include "update-star.html" %}
   <output class="progress" aria-live="polite"></output>
   <script id="data" type="application/json">{{ payload | tojson }}</script>
 {% endblock %}

@@ -164,13 +164,11 @@ async function submitPlan(
     }
     if (!response.ok) throw new Error(await response.text());
     const result = await response.json();
-    // Reports cover the whole array. Even selecting a station can extend the terrain crop.
-    const changed = !selection || result.event.terrain !== next.terrain;
-    if (changed) views.clear();
+    if (!selection) views.clear();
     pendingMove = false;
     window.removeEventListener("beforeunload", warnAboutDraft);
     displayView(result, fitArray);
-    if (changed) projectChanged();
+    if (!selection) projectChanged();
     editStatus.textContent = "";
     return result;
   } catch (error) {
@@ -220,7 +218,7 @@ async function downloadFieldSheet(site) {
     const response = await fetch(location.pathname + "?field", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ ...plan(), active_station: site.name }),
+      body: JSON.stringify({ ...currentView.event, active_station: site.name }),
     });
     if (!response.ok) throw new Error(await response.text());
     download(await response.blob(), "field-sheet.html", site);
@@ -235,12 +233,10 @@ async function downloadFieldSheet(site) {
 }
 
 function bindPlacementControls() {
-  for (const id of ["rescout", "update-star"]) {
-    const form = document.getElementById(id);
-    form.onsubmit = () => {
-      form.elements.plan.value = JSON.stringify(plan());
-    };
-  }
+  document.addEventListener("submit", (event) => {
+    if (event.target.matches("#rescout, #update-star"))
+      event.target.elements.plan.value = JSON.stringify(plan());
+  });
   const count = size.querySelector("input");
   place.onclick = () => {
     count.value = plan().stations.length;
@@ -422,7 +418,10 @@ bindPlacementControls();
 observeTerrain();
 startStationView({
   select: (site) =>
-    submitPlan({ ...plan(), active_station: site.name }, { selection: true }),
+    submitPlan(
+      { ...currentView.event, active_station: site.name },
+      { selection: true, query: "?station" },
+    ),
   move: (site, point) => moveStation(site, point.lat, point.lng),
   placeOnMap,
   displayStation,

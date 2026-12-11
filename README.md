@@ -44,7 +44,7 @@ The planner opens in your browser. **Explore stations** calculates the Berlin ex
 
 1. **Scout.** Select a stretch of the graze limit and choose **Calculate station array**. **Global · quick preview** is faster and can miss brief reappearances.
 2. **Place instruments.** Select a station on the map or in the position table. Edit its coordinates and aperture height together, then choose **Apply**. You can also drag its pin. Along-track guides help find accessible sites. **Add station on map** adds one alternative. **Replace array on map…** generates a new layout at the clicked location.
-3. **Check the site.** Moving a station keeps its aperture height above the WGS84 ellipsoid. Enter a measured height or choose **Use terrain + offset** to set it to the mapped surface plus the project's instrument offset. The mapped surface can include trees or roofs. Check the stellar sightline at the site. [Station heights](docs/data-acquisition.md#station-coordinates-and-heights-in-external-views)
+3. **Check the site.** Moving a station preserves a manually entered aperture height. For an estimated height the planner looks up the surface at the new position and applies the instrument offset. Enter a measured height or choose **Use terrain + offset** to set it to the mapped surface plus the project's instrument offset. The mapped surface can include trees or roofs. Check the stellar sightline at the site. [Station heights](docs/data-acquisition.md#station-coordinates-and-heights-in-external-views)
 4. **Save and distribute.** On desktop, **Save project** beside the title writes one editable file and remembers the selected station. Choose **Open event or project…** to resume from that file on your next launch. **Download field sheet for station B** in B’s station controls exports that observer’s offline sheet.
 
 New arrays are lettered from the highest stellar ray at closest approach (A) to the lowest. Moving an instrument keeps its name. The tables and timeline follow the current ray-height order.
@@ -55,11 +55,11 @@ The desktop file chooser saves work on `event.json` beside it as `event.project.
 
 Choose **New project** and enter the target and approximate time in UTC (`YYYY-MM-DD HH:MM`). Enter an SAO designation such as `SAO 79521` to look up its Gaia DR3 identifier in SIMBAD, select a loaded target, or enter a full Gaia DR3 or DR4 designation. Bare numeric IDs select Gaia DR3. Leave the position blank to find a graze worldwide within one hour of that time, or enter coordinates to scout a particular stretch.
 
-Choose **Update stellar solution…** while scouting to recalculate the track near the selected stretch, or from the station plan to recalculate contacts at the same apertures. Select the observed component and **Recalculate as a new project**. The original stays open for comparison.
+Under **Prediction details**, choose **Compare stellar solution…** to recalculate the same apertures for another component. The original stays open for comparison.
 
 Otherwise open a file:
 
-- **Grazetrace JSON** opens the scout or, if stations are present, the station planner. A saved prediction reopens at its issued station positions.
+- **Grazetrace JSON** opens the scout or, if stations are present, the station planner. An issued project opens its saved station positions and contacts. Choose **Recalculate and edit stations** to start a new calculation with those apertures.
 - **Published text (.txt)** opens the Occult path or RASC annual event browser. Choose a stretch and confirm the stellar solution. Published multiple-star notes help identify which component to use. [Example annual table](https://occultations.org/publications/rasc/2026/nam26grz.htm) · [Single-event Spica path](https://occultations.org/publications/rasc/2024/20241127SpicaSlimit.txt) · [Spica catalogue solution](benchmarks/spica-2024.json)
 
 ### Preparing lunar terrain offline

@@ -231,7 +231,8 @@ def prediction_view(campaign, *, editable=False):
         "title": campaign["title"],
         "stations": sites,
         "labels": station_labels(campaign["stations"]),
-        "event": issued_project(campaign) if inputs.get("event") else None,
+        "event": campaign.get("issued_project")
+        or (issued_project(campaign) if inputs.get("event") else None),
         "active": campaign.get("active_station"),
         "transect": campaign.get("transect"),
         "corridor": campaign.get("corridor"),

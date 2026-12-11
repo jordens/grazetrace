@@ -184,13 +184,6 @@ saveButton.onclick = async (e) => {
     }
   }
 };
-document.querySelector("#update-star").onsubmit = (e) => {
-  if (!form.reportValidity()) {
-    e.preventDefault();
-    return;
-  }
-  e.currentTarget.elements.plan.value = JSON.stringify(project());
-};
 form.onsubmit = () => {
   form.elements.plan.value = JSON.stringify(project());
   button.disabled = true;

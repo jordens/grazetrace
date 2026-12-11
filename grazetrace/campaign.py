@@ -86,7 +86,11 @@ def station_radial_rates(station):
 def issued_project(campaign):
     """Portable inputs and the last computed station sequences, without figure data."""
     project = editable_project(campaign)
-    if "inputs" not in campaign or "provenance" not in campaign:
+    if (
+        "inputs" not in campaign
+        or not campaign.get("stations")
+        or not all("dark" in site for site in campaign["stations"])
+    ):
         return project
     credits = {}
     for site in project["stations"]:
@@ -126,8 +130,9 @@ def issued_project(campaign):
         station_results[station["name"]] = result
     project["prediction"] = {
         "epoch": campaign["epoch"],
-        "ray_model": campaign["ray_model"],
-        "provenance": campaign["provenance"],
+        **{
+            key: campaign[key] for key in ("ray_model", "provenance") if key in campaign
+        },
         "stations": station_results,
     }
     return project

@@ -11,8 +11,9 @@ from astropy import units as u
 from astropy.time import Time
 from astropy.utils import iers
 
-from .campaign import issued_project, sampling_settings
+from .campaign import editable_project, issued_project, sampling_settings
 from .fetch import KERNELS, astronomy_inputs, verify_astronomy
+from .geometry import RAY_MODEL
 from .ground import (
     deployment_rasters,
     estimate_station_height,
@@ -23,13 +24,14 @@ from .ground import (
 )
 from .predict import (
     StationArray,
+    array_profile,
     event_corridor,
     forecast,
     predict,
     station_terrain_map,
 )
 from .preparation import extend_terrain, resolve_terrain, track_preview
-from .provenance import replay_fingerprint
+from .provenance import prediction_software, replay_fingerprint
 from .station_prediction import station_epoch, station_solution
 from .stations import propose_array
 from .survey import search
@@ -133,6 +135,47 @@ class PlanningSession:
                 height_rasters(self.data_directory, kind)
             )
         return deployment_rasters(self._surveys[kind], event, kind)
+
+    def station_view(self, project):
+        """Draw a selected site's geometry with the live project's issued contact sequences."""
+        event = editable_project(project)
+        issued = project["prediction"]
+        anchor = event["timeline_epoch"]
+        provenance = issued["provenance"]
+        if (
+            issued["ray_model"] != RAY_MODEL
+            or issued["epoch"] != anchor
+            or provenance["software"] != prediction_software()
+            or provenance["replay_sha256"]
+            != replay_fingerprint(event, event["stations"], anchor, issued["ray_model"])
+        ):
+            raise ValueError(
+                "Recalculate the project to draw station details with these inputs."
+            )
+        verify_astronomy(event, self.astronomy)
+        with spice.KernelPool(self._kernels):
+            terrain = self._lunar_terrain(event["terrain"], event["terrain_sha256"])
+            array = StationArray(event, terrain)
+            sites = event["stations"]
+            reference = next(
+                (s for s in sites if s["name"] == event["active_station"]), None
+            )
+            if reference is None:
+                raise ValueError("Choose a station in the issued array.")
+            view = array_profile(
+                array,
+                reference=reference,
+                sites=sites,
+                ground=self._survey(event, "ground"),
+                surfaces=self._survey(event, "surface"),
+                issued=issued,
+            )
+            view["inputs"] = {"event": event}
+            view["issued_project"] = project
+            view["corridor"] = self._corridor(
+                None, event, issued["ray_model"], terrain, event["sampling"]
+            )
+        return view
 
     def station_terrain_map(self, event):
         verify_astronomy(event, self.astronomy)
