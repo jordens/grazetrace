@@ -11,18 +11,23 @@
     <p>Contact times in seconds from {{ result.epoch }}{% if source.get("computed_utc") %} · Calculated {{ source.computed_utc }}{% endif %}</p>
     <form method="post" action="/plan" id="issued-array">
       <input type="hidden" name="plan" value="{{ project | tojson | forceescape }}">
-      <table>
-        <caption>Issued station positions</caption>
-        <thead><tr><th>Station</th><th>Latitude (°)</th><th>Longitude (° east)</th><th>Aperture height (m, WGS84)</th><th>Height source</th></tr></thead>
-        <tbody id="coordinates">
-          {% for site in sites %}
-            <tr data-station="{{ site.name }}">
-              <td><label><input type="radio" name="station" value="{{ site.name }}"{% if site.name == active %} checked{% endif %}> {{ labels[site.name] }}{% if labels[site.name] != site.name %} · {{ site.name }}{% endif %}</label></td>
-              <td>{{ site.latitude }}</td><td>{{ site.longitude }}</td><td>{{ site.height }}</td><td>{{ site.height_source | default("—") }}</td>
-            </tr>
-          {% endfor %}
-        </tbody>
-      </table>
+      <div class="table-scroll">
+        <table>
+          <caption>Issued station positions</caption>
+          <thead><tr><th>Station</th><th>Latitude (°)</th><th>Longitude (° east)</th><th>Aperture height (m, WGS84)</th><th>Height source</th></tr></thead>
+          <tbody id="coordinates">
+            {% for site in sites %}
+              <tr data-station="{{ site.name }}">
+                <td><label><input type="radio" name="station" value="{{ site.name }}"{% if site.name == active %} checked{% endif %}> {{ labels[site.name] }}{% if labels[site.name] != site.name %} · {{ site.name }}{% endif %}</label></td>
+                <td>{{ "%.5f" | format(site.latitude) }}</td>
+                <td>{{ "%.5f" | format(site.longitude) }}</td>
+                <td>{{ "%.1f" | format(site.height) }}</td>
+                <td>{{ site.height_source | default("—") }}</td>
+              </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
       <button name="recalculate" value="1">Recalculate and edit stations</button>
       <button type="button" id="download-issued">Download issued project</button>
     </form>
