@@ -10,7 +10,6 @@ from astropy.time import Time
 from astropy.utils import iers
 
 from .astrometry import cut_errors, stellar_cut
-from .comparison import observed_profiles
 from .corridor import (
     closest_approach,
     ground_point,
@@ -18,7 +17,7 @@ from .corridor import (
     planning_corridor,
     transect_geometry,
 )
-from .crests import crest_raster
+from .crests import projected_crests
 from .fetch import digest
 from .geometry import (
     RAY_MODEL,
@@ -35,8 +34,8 @@ from .geometry import (
 )
 from .ground import station_aperture
 from .lighting import skyline_illumination
-from .lunar_map import lunar_map, project_limb
 from .map_scan import ground_scan, scan_clock
+from .observations import observed_profiles
 from .provenance import prediction_provenance
 from .shadow import (
     axis_angle,
@@ -172,6 +171,8 @@ def campaign_axes(origin, origin_time, star):
 
 def station_terrain_map(event, terrain):
     """Illustrate the issued aperture on its campaign clock, independent of other sites."""
+    from .lunar_map import lunar_map, project_limb
+
     station = next(
         (s for s in event["stations"] if s["name"] == event["active_station"]), None
     )
@@ -258,6 +259,103 @@ class SynopticTracks:
         }
 
 
+class StationArray:
+    """Shared campaign frame, uncertainty inputs and aperture measurements."""
+
+    def __init__(self, event, terrain):
+        self.event = event
+        self.terrain = terrain
+        pressure_scale = pressure_ratio(event)
+        epoch = Time(event["epoch"])
+        earth_orientation(
+            epoch
+        )  # Reject an out-of-range search before solving the limit.
+        error_hash = None
+        error_warning = None
+        try:
+            if terrain.error_path is not None and terrain.error_path.is_file():
+                error_hash = digest(terrain.error_path)
+        except OSError as exc:
+            error_warning = str(exc)
+        expected_error_hash = event.get("terrain_error_sha256", error_hash)
+        if expected_error_hash != error_hash:
+            error_warning = "The lunar height-error grid differs from the saved plan."
+        star = propagated_star(event["star"], epoch)
+        seed = location(event.get("array_reference", event["reference"]))
+        # Standard air fixes the campaign axes across edits to measured pressure.
+        origin, origin_time, normal = mean_limit(seed, epoch, star)
+        anchor = (
+            Time(event["timeline_epoch"])
+            if event.get("timeline_epoch")
+            else nearest_utc_minute(origin_time)
+        )
+        anchor.precision = 6
+        self.star, self.epoch, self.anchor = star, epoch, anchor
+        self.origin, self.origin_time, self.normal = origin, origin_time, normal
+        self.origin_xyz = origin.itrs.cartesian.xyz.to_value(u.m)
+        self.scan = ContactScan.from_sampling(
+            terrain, star, event["sampling"], pressure_scale
+        )
+        self.pressure_scale = pressure_scale
+        self.error_hash, self.error_warning = error_hash, error_warning
+        self.expected_error_hash = expected_error_hash
+        half_window = event["sampling"]["half_window"]
+        self.error_grid = np.linspace(
+            -half_window, half_window, max(3, int(np.ceil(2 * half_window / 10)) + 1)
+        )
+
+    def stellar_modes(self, point, instant):
+        return cut_errors(
+            self.event["star"],
+            self.epoch,
+            point,
+            instant + self.error_grid * u.s,
+            self.star,
+            pressure_scale=self.pressure_scale,
+        )
+
+    def measure(self, station, reference, ground, surfaces):
+        default_source = (
+            "manual" if reference or self.event.get("stations") else "reference"
+        )
+        aperture = station_aperture(station, ground, default_source)
+        passage = self.scan.at_station(aperture, self.event["epoch"], self.anchor)
+        modes = self.stellar_modes(passage.site, passage.centre)
+        measurements = self.scan.measurements(
+            passage,
+            self.error_grid,
+            modes,
+            height_errors=self.error_hash,
+            error_warning=self.error_warning,
+        )
+        record = aperture | measurements
+        position = passage.site.itrs.cartesian.xyz.to_value(u.m)
+        record["offset"] = float((position - self.origin_xyz) @ self.normal)
+        if reference is None or reference["name"] == station["name"]:
+            record["sightline"] = sightline(
+                passage.coords,
+                passage.centre.utc.isot,
+                self.event["sampling"]["half_window"],
+                tuple(self.star),
+                tuple(surfaces) if record["height_source"] != "reference" else (),
+            )
+        return record, passage, modes
+
+    def product(self, stations, reference):
+        return {
+            "ray_model": RAY_MODEL,
+            "provenance": prediction_provenance(
+                self.terrain,
+                self.event.get("astronomy_sha256", {}),
+                used_height_errors=self.error_hash and not self.error_warning,
+            ),
+            "terrain_error_sha256": self.expected_error_hash,
+            "epoch": self.anchor.utc.isot + "Z",
+            "stations": stations,
+            "active_station": reference["name"] if reference else None,
+        }
+
+
 def forecast(
     event,
     terrain,
@@ -273,29 +371,15 @@ def forecast(
     sampling = event["sampling"]
     step = sampling["step"]
     half_window = sampling["half_window"]
-    timeline_epoch = event.get("timeline_epoch")
-    pressure_scale = pressure_ratio(event)
-    epoch = Time(event["epoch"])
-    earth_orientation(epoch)  # Reject an out-of-range search before solving the limit.
-    error_hash = None
-    error_warning = None
-    try:
-        if terrain.error_path is not None and terrain.error_path.is_file():
-            error_hash = digest(terrain.error_path)
-    except OSError as exc:
-        error_warning = str(exc)
-    expected_error_hash = event.get("terrain_error_sha256", error_hash)
-    if expected_error_hash != error_hash:
-        error_warning = "The lunar height-error grid differs from the saved plan."
-    star = propagated_star(event["star"], epoch)
+    array = StationArray(event, terrain)
+    star, pressure_scale = array.star, array.pressure_scale
+    origin, origin_time, normal = array.origin, array.origin_time, array.normal
     seed = location(event.get("array_reference", event["reference"]))
-    # Standard air fixes the campaign axes across edits to measured pressure.
-    origin, origin_time, normal = mean_limit(seed, epoch, star)
     if reference is None:
         site, centre, axis = (
             (origin, origin_time, normal)
             if pressure_scale == 1
-            else mean_limit(seed, epoch, star, pressure_scale=pressure_scale)
+            else mean_limit(seed, array.epoch, star, pressure_scale=pressure_scale)
         )
     else:
         site = location(reference)
@@ -313,8 +397,7 @@ def forecast(
         site, centre, star, event["star"], pressure_scale=pressure_scale
     )
     circumstances.update(orientation_scales(centre, site))
-    anchor = Time(timeline_epoch) if timeline_epoch else nearest_utc_minute(origin_time)
-    anchor.precision = 6
+    anchor = array.anchor
     lon = origin.lon.rad
     east = np.array([-np.sin(lon), np.cos(lon), 0.0])
     up = np.array(
@@ -325,10 +408,10 @@ def forecast(
         ]
     )
     azimuth = np.degrees(np.arctan2(normal @ east, normal @ np.cross(up, east))) % 360
-    origin_xyz = origin.itrs.cartesian.xyz.to_value(u.m)
+    origin_xyz = array.origin_xyz
     local_zero = (site.itrs.cartesian.xyz.to_value(u.m) - origin_xyz) @ normal
     offset_scale = axis @ normal
-    scan = ContactScan.from_sampling(terrain, star, sampling, pressure_scale)
+    scan = array.scan
     seconds = np.linspace(-half_window, half_window, scan.intervals + 1)
     times, (projected, ray, lunar_epochs), scale, delay = transect_geometry(
         site, axis, centre, seconds, star, pressure_scale
@@ -370,7 +453,7 @@ def forecast(
                 step,
                 pressure_scale=pressure_scale,
             )
-        cut["crests"] = crest_raster(
+        cut["crests"] = projected_crests(
             terrain,
             seconds + (centre - anchor).to_value(u.s),
             projected,
@@ -379,25 +462,11 @@ def forecast(
             relief,
             prominence=event.get("crest_prominence_m"),
         )
-    error_grid = np.linspace(
-        -half_window, half_window, max(3, int(np.ceil(2 * half_window / 10)) + 1)
-    )
-
-    def stellar_modes(point, instant):
-        return cut_errors(
-            event["star"],
-            epoch,
-            point,
-            instant + error_grid * u.s,
-            star,
-            pressure_scale=pressure_scale,
-        )
-
     if reference is None:
-        modes = stellar_modes(site, centre)
+        modes = array.stellar_modes(site, centre)
         if modes is not None:
             cut["stellar_cut"] = stellar_cut(
-                error_grid, (centre - anchor).to_value(u.s), modes
+                array.error_grid, (centre - anchor).to_value(u.s), modes
             )
     if sites is None:
         grid = {"count": event.get("station_count", 5), **(grid or {})}
@@ -410,7 +479,6 @@ def forecast(
         if draw_crests and reference and len(sites) > 1
         else None
     )
-    default_source = "manual" if reference or event.get("stations") else "reference"
     clock_station = min(
         sites,
         key=lambda s: np.linalg.norm(
@@ -418,37 +486,17 @@ def forecast(
         ),
     )
     for station in sites:
-        aperture = station_aperture(station, ground, default_source)
-        passage = scan.at_station(aperture, event["epoch"], anchor)
+        record, passage, modes = array.measure(station, reference, ground, surfaces)
+        stations.append(record)
         if station is clock_station:
             clock_reference = passage
-        modes = stellar_modes(passage.site, passage.centre)
-        measurements = scan.measurements(
-            passage,
-            error_grid,
-            modes,
-            height_errors=error_hash,
-            error_warning=error_warning,
-        )
-        record = aperture | measurements
-        position = passage.site.itrs.cartesian.xyz.to_value(u.m)
-        record["offset"] = float((position - origin_xyz) @ normal)
-        stations.append(record)
-
         if synoptic:
             synoptic.add(station["name"], passage)
         if reference and reference["name"] != station["name"]:
             continue
-        record["sightline"] = sightline(
-            passage.coords,
-            passage.centre.utc.isot,
-            half_window,
-            tuple(star),
-            tuple(surfaces) if record["height_source"] != "reference" else (),
-        )
         if reference:
             if modes is not None:
-                cut["stellar_cut"] = stellar_cut(error_grid, passage.shift, modes)
+                cut["stellar_cut"] = stellar_cut(array.error_grid, passage.shift, modes)
             if draw_crests:
                 cut["lunar_map_epoch"] = anchor.utc.isot + "Z"
     if synoptic:
@@ -479,27 +527,17 @@ def forecast(
     return {
         "title": event["title"],
         "source": f"{terrain.description}.",
-        "ray_model": RAY_MODEL,
-        "provenance": prediction_provenance(
-            terrain,
-            event.get("astronomy_sha256", {}),
-            used_height_errors=error_hash and not error_warning,
-        ),
-        "terrain_error_sha256": expected_error_hash,
-        "epoch": anchor.utc.isot + "Z",
+        **array.product(stations, reference),
         "closest_approach": centre.utc.isot + "Z",
         "relief": relief.tolist(),
         "sphere_height_km": sphere_height.tolist(),
         "limb_depth_km": (depth / 1000).tolist(),
         **cut,
-        "active_station": reference.get("name") if reference else None,
         "circumstances": circumstances,
         "earth_orientation": earth_orientation(centre),
         "star": event["star"]["source"],
-        "stations": stations,
         "placement": placement,
         "station_step_seconds": 2 * half_window / (scan.intervals * scan.subdivisions),
-        "transect_height_scale": scale.tolist(),
         "transect_delay_s": (
             profile * np.interp(profile_seconds, seconds, delay)
         ).tolist(),

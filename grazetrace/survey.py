@@ -11,7 +11,6 @@ import spiceypy as spice
 from astropy import units as u
 from astropy.time import Time
 from astropy.utils import iers
-from matplotlib.figure import Figure
 from scipy.interpolate import CubicSpline
 from scipy.spatial import cKDTree
 
@@ -214,6 +213,8 @@ def search(stars, start, end, bbox):
         if east - west <= np.pi
         else 2 * A
     )
+    from matplotlib.figure import Figure
+
     axes = Figure().subplots()
     paths = []
     for index, first, stop in passages(directions, motion, moon, duration / 31557600):

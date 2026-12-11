@@ -21,7 +21,13 @@ from .ground import (
     resolve_stations,
     validate_instrument,
 )
-from .predict import event_corridor, forecast, predict, station_terrain_map
+from .predict import (
+    StationArray,
+    event_corridor,
+    forecast,
+    predict,
+    station_terrain_map,
+)
 from .preparation import extend_terrain, resolve_terrain, track_preview
 from .provenance import replay_fingerprint
 from .station_prediction import station_epoch, station_solution
@@ -194,17 +200,25 @@ class PlanningSession:
                 sites = [
                     active if site["name"] == active["name"] else site for site in sites
                 ]
-            calculate = forecast if defer_terrain_map else predict
-            updated = calculate(
-                event,
-                terrain,
-                reference=None if mean_limb else active,
-                ground=ground,
-                surfaces=surfaces,
-                sites=sites,
-                draw_crests=not project_only,
-                grid=grid,
-            )
+            reference = None if mean_limb else active
+            if project_only and sites is not None:
+                array = StationArray(event, terrain)
+                records = [
+                    array.measure(s, reference, ground, surfaces)[0] for s in sites
+                ]
+                updated = array.product(records, reference)
+            else:
+                calculate = forecast if defer_terrain_map else predict
+                updated = calculate(
+                    event,
+                    terrain,
+                    reference=reference,
+                    ground=ground,
+                    surfaces=surfaces,
+                    sites=sites,
+                    draw_crests=not project_only,
+                    grid=grid,
+                )
             inputs = {
                 **event,
                 "terrain_sha256": terrain.checksums,

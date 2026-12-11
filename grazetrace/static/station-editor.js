@@ -5,8 +5,6 @@ import {
   startStationView,
   showPrediction,
   download,
-  plan,
-  placementPoint,
   highlightStation,
   showStationPosition,
 } from "./station-map.js";
@@ -28,6 +26,11 @@ let currentView = {
   navigation: navigation.innerHTML,
   figure: report.innerHTML,
 };
+function plan() {
+  const { prediction, ...inputs } = currentView.event;
+  return structuredClone(inputs);
+}
+
 const views = new Map([[initial.active, currentView]]);
 trackProject(() => {
   const {
@@ -103,8 +106,6 @@ function chooseMode(button) {
   if (placement) placement.textContent = placement.dataset.idleLabel;
   placement = button;
   size.hidden = button !== place;
-  const plotHint = document.querySelector("#plot-hint");
-  if (plotHint) plotHint.hidden = button?.id !== "plot-move";
   const hint = document.querySelector("#placement-hint");
   hint.textContent = "";
   if (!button) return;
@@ -113,35 +114,11 @@ function chooseMode(button) {
     const count = plan().stations.length;
     hint.textContent = `Click the new array centre to replace ${count === 1 ? "the existing station" : `all ${count} stations`}.`;
     button.textContent = "Cancel array replacement";
-  } else if (button === addStation) {
+  } else {
     hint.textContent = "Click the map at the new station position.";
     button.textContent = "Cancel station placement";
-  } else {
-    button.textContent = "Cancel station move";
   }
 }
-document.addEventListener("click", async (e) => {
-  if (editor.inert || pendingMove) return;
-  const toggle = e.target.closest("#plot-move");
-  if (toggle) {
-    chooseMode(placement === toggle ? null : toggle);
-    return;
-  }
-  const panel = e.target.closest("#place-limb, #place-counts");
-  if (!panel || placement?.id !== "plot-move") return;
-  const project = plan();
-  const station = project.stations.find(
-    (site) => site.name === project.active_station,
-  );
-  if (!station) return;
-  const target = placementPoint(panel, e);
-  if (!target) return;
-  const status = document.querySelector("#placement-action");
-  chooseMode(null);
-  await moveStation(station, target.lat, target.lng);
-  if (status.isConnected && editStatus.textContent)
-    status.textContent = editStatus.textContent;
-});
 async function submitPlan(
   next,
   { selection = false, fitArray = false, query = "" } = {},
@@ -238,8 +215,6 @@ function setBusy(message = "") {
   ))
     button.hidden = !pendingMove;
   fieldSheet.disabled = lookup.disabled = pendingMove;
-  const plotMove = document.querySelector("#plot-move");
-  if (plotMove) plotMove.disabled = Boolean(message) || pendingMove;
 }
 async function downloadFieldSheet(site) {
   setBusy("Preparing field sheet for station " + site.name + "…");

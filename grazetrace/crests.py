@@ -1,4 +1,4 @@
-"""Display raster of depth-local maxima in the projected lunar terrain."""
+"""Sample projected lunar crests and the illuminated face."""
 
 import base64
 import zlib
@@ -12,29 +12,25 @@ from .lighting import front_surface_angles, sunlight
 from .shadow import depth_meridians
 
 
-def crest_columns(height, impact, tan_beta, floor, ceiling, rows, prominence=0):
-    """Earth-nearest qualifying crest depth (km) per pixel; NaN for empty pixels."""
-    columns = np.full((rows, len(height)), np.nan, dtype="<f4")
-    for i, cut in enumerate(height):
-        runs = np.flatnonzero(np.diff(np.r_[False, np.isfinite(cut), False]))
-        for start, end in runs.reshape(-1, 2):
-            _, peaks = find_peaks(
-                cut[start:end], prominence=prominence, plateau_size=(None, None)
-            )
-            first = start + peaks["left_edges"]
-            level = cut[first]
-            keep = (level >= floor) & (level < ceiling)
-            row = np.minimum(
-                rows - 1, ((level[keep] - floor) * rows / (ceiling - floor)).astype(int)
-            )
-            # Use the Earthward endpoint of a flat crest.
-            depth = (level[keep] + impact[i]) * tan_beta[first[keep]] / 1000
-            np.fmin.at(columns[:, i], row, depth)
-    return columns
+def interior_crests(cut, impact, tan_beta, floor, prominence):
+    """Yield (height above ray in m, signed depth in km) for interior maxima."""
+    finite = np.isfinite(cut)
+    if not finite.any():
+        return
+    skyline = cut[finite].max()
+    runs = np.flatnonzero(np.diff(np.r_[False, finite, False]))
+    for start, end in runs.reshape(-1, 2):
+        _, peaks = find_peaks(
+            cut[start:end], prominence=prominence, plateau_size=(None, None)
+        )
+        for index in start + peaks["left_edges"]:
+            h = cut[index]
+            if floor <= h < skyline:
+                yield h, (h + impact) * tan_beta[index] / 1000
 
 
-def crest_raster(terrain, time, projected, ray, epochs, relief, prominence=None):
-    """Rasterise projected crests at field-sheet scale, coloured by physical depth."""
+def projected_crests(terrain, time, projected, ray, epochs, relief, prominence=None):
+    """Collect individual crest samples and the separate face-illumination grid."""
     # One column per display sample. A station's contact grid is independent.
     stride = max(1, int(np.ceil(len(time) / 1280)))
     time, projected, ray, epochs = (x[::stride] for x in (time, projected, ray, epochs))
@@ -47,9 +43,7 @@ def crest_raster(terrain, time, projected, ray, epochs, relief, prominence=None)
     half = max(2, min(4096, int(np.ceil(band * terrain.outer_radius / 60))))
     angle = np.linspace(-band, band, 2 * half + 1)
     cosine, sine, tangent = np.cos(angle), np.sin(angle), np.tan(angle)
-    # Subdivide the display height without resampling terrain or lowering the
-    # physical prominence threshold used to select crests.
-    raster = np.empty((384, len(time)), dtype="<f4")
+    markers = []
     # Sample the near-side face at report resolution; multiple ridges may overlap
     # at a single time and height. The contact calculation uses its own grid.
     face_columns = np.unique(
@@ -59,7 +53,7 @@ def crest_raster(terrain, time, projected, ray, epochs, relief, prominence=None)
     face = np.full((len(face_columns), len(levels)), -2, dtype=np.int8)  # sky
     surface_angles = np.full(face.shape, np.nan)
     if prominence is None:
-        prominence = (ceiling - floor) / 128
+        prominence = 60.0
     if not np.isfinite(prominence) or prominence < 0:
         raise ValueError("crest_prominence_m must be finite and nonnegative")
     partial = False
@@ -88,9 +82,11 @@ def crest_raster(terrain, time, projected, ray, epochs, relief, prominence=None)
                 & (terrain.outer_radius * cosine >= impact[batch, None] + floor)
             )
         )
-        raster[:, start : start + 12] = crest_columns(
-            height, impact[batch], tangent, floor, ceiling, len(raster), prominence
-        )
+        for t, cut, base in zip(time[batch], height, impact[batch], strict=True):
+            markers.extend(
+                (t, h, z)
+                for h, z in interior_crests(cut, base, tangent, floor, prominence)
+            )
     dt = time[1] - time[0]
     sun, _ = spice.spkpos(
         "SUN", epochs[face_columns], "MOON_ME_DE440_ME421", "LT", "MOON"
@@ -109,18 +105,29 @@ def crest_raster(terrain, time, projected, ray, epochs, relief, prominence=None)
             "levels_m": levels.tolist(),
             "pixels": base64.b64encode(zlib.compress(face.T.tobytes())).decode("ascii"),
         },
-        "extent": [time[0] - dt / 2, time[-1] + dt / 2, floor, ceiling],
-        "shape": raster.shape,
+        "markers": markers,  # (campaign seconds, height in m, depth in km)
         "depth_unit": "km",
         "prominence_m": prominence,
-        "pixels": base64.b64encode(zlib.compress(raster)).decode("ascii"),
         "depth_step_m": band * terrain.outer_radius / half,
         "time_step_s": dt,
         "partial": partial,
     }
 
 
-def crest_pixels(field):
+def marker_coordinates(field):
+    """Return time (s), height (km) and colour value, including old raster reports."""
+    if "markers" in field:
+        t, h, depth = np.asarray(field["markers"]).reshape(-1, 3).T
+        return t, h / 1000, depth
     data = zlib.decompress(base64.b64decode(field["pixels"]))
-    dtype = "<f4" if "depth_unit" in field else np.uint8
-    return np.frombuffer(data, dtype=dtype).reshape(field["shape"])
+    physical = "depth_unit" in field
+    pixels = np.frombuffer(data, dtype="<f4" if physical else np.uint8).reshape(
+        field["shape"]
+    )
+    row, col = np.nonzero(np.isfinite(pixels) if physical else pixels)
+    left, right, low, high = field["extent"]
+    return (
+        left + (col + 0.5) * (right - left) / pixels.shape[1],
+        (low + (row + 0.5) * (high - low) / pixels.shape[0]) / 1000,
+        pixels[row, col],
+    )

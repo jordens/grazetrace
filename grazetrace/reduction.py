@@ -13,10 +13,11 @@ from astropy.time import Time
 from astropy.utils import iers
 
 from .campaign import contact_indices, editable_project, sampling_settings
-from .comparison import comparison_figure, observed_profiles
+from .comparison import comparison_figure
 from .fetch import KERNELS, astronomy_inputs, default_data_directory, verify_astronomy
 from .geometry import RAY_MODEL, pressure_ratio, propagated_star
 from .identity import generator
+from .observations import observed_profiles
 from .provenance import replay_fingerprint
 from .terrain import load_terrain
 

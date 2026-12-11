@@ -32,10 +32,6 @@ figure {
 .chart {
   overflow-x: auto;
 }
-#prediction:has(#plot-hint:not([hidden])) :is(#place-limb, #place-counts) path {
-  pointer-events: all;
-  cursor: crosshair;
-}
 .chart svg,
 .terrain-image img {
   display: block;

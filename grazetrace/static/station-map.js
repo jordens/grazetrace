@@ -268,45 +268,6 @@ document.querySelector("#array-view").onclick = () =>
   map.fitBounds(stations.map(stationPoint), { padding: [35, 25], maxZoom: 17 });
 drawCorridor(initial.corridor);
 
-function placementPoint(panel, event) {
-  if (!guide?.click) return;
-  const box = panel.getBoundingClientRect();
-  const x = (event.clientX - box.left) / box.width,
-    y = 1 - (event.clientY - box.top) / box.height;
-  const { height_km, zero_m, ground_m_per_km } = guide.click;
-  const focus = document.querySelector('#chart-extent[aria-pressed="false"]')
-    ? JSON.parse(document.getElementById("station-limb").dataset.focusHeight)
-    : height_km;
-  const height = focus[0] + y * (focus[1] - focus[0]);
-  const fractionAcrossScan =
-    panel.id === "place-counts" ? guide.click.count_fraction : x;
-  const index =
-    Math.max(0, Math.min(1, fractionAcrossScan)) * (ground_m_per_km.length - 1);
-  const first = Math.floor(index);
-  const scale =
-    ground_m_per_km[first] +
-    (index - first) *
-      (ground_m_per_km[Math.ceil(index)] - ground_m_per_km[first]);
-  const offset = zero_m + height * scale;
-  if (Math.abs(offset - zero_m) < 0.01) return;
-  const { offsets, points } = guide;
-  const hiIndex = offsets.findIndex((v) => v >= offset);
-  if (hiIndex < 0 || offset < offsets[0]) return;
-  const loIndex = Math.max(0, hiIndex - 1);
-  const fraction =
-    hiIndex === loIndex
-      ? 0
-      : (offset - offsets[loIndex]) / (offsets[hiIndex] - offsets[loIndex]);
-  const a = localPoint(...points[loIndex]),
-    b = localPoint(...points[hiIndex]);
-  return L.latLng(a.map((v, i) => v + fraction * (b[i] - v))).wrap();
-}
-
-function plan() {
-  const { prediction, ...inputs } = eventPlan;
-  return structuredClone(inputs);
-}
-
 function download(blob, suffix, site) {
   const date = eventPlan.epoch.slice(0, 10);
   const target = fileSlug(eventPlan.title.split(" · ")[0]) || "graze";
@@ -644,8 +605,6 @@ export {
   startStationView,
   showPrediction,
   download,
-  plan,
-  placementPoint,
   highlightStation,
   showStationPosition,
 };
