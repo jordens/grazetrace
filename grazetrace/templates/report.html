@@ -43,6 +43,14 @@
       <dt>{{ note.label }}</dt>
       <dd>
         {{ note.text }}
+        {% if note.displacements %}
+          <table aria-label="Ray displacement components">
+            <thead><tr><th scope="col">Comparison</th><th scope="col">Outward (m)</th><th scope="col">Clockwise (m)</th></tr></thead>
+            <tbody>{% for label, outward, clockwise in note.displacements %}
+              <tr><th scope="row">{{ label }}</th><td>{{ outward }}</td><td>{{ clockwise }}</td></tr>
+            {% endfor %}</tbody>
+          </table>
+        {% endif %}
         {% for label, url in note.links %}
           <a href="{{ url }}">{{ label }}</a>{% if not loop.last %} · {% endif %}
         {% endfor %}
