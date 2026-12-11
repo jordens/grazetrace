@@ -337,6 +337,10 @@ class StationWindows(unittest.TestCase):
                 )
                 for active in sites
             ]
+            nearby = dict(sites[0], name="Ground", height=0, height_source="manual")
+            nearby.pop("mapped_surface")
+            local = predict(event, terrain, reference=nearby, sites=[sites[0], nearby])
+            self.assertEqual(local["map_scan"]["height_m"], nearby["height"])
             # Compare the plotted limb ordinate at actual station UTCs away from
             # the zero crossings, where an inverted sign would be visible.
             view = views[0]

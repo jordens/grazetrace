@@ -375,7 +375,7 @@ def focus_contacts(campaign, panels):
     sites = campaign["stations"]
     if ridge is None or not any(len(contact_indices(s)) for s in sites):
         return False
-    utc = np.concatenate([np.ravel(s["dark"]) for s in sites])
+    utc = np.concatenate([contact_times(s) for s in sites])
     time = np.asarray(campaign["profile"])[:, 0]
     relief = np.asarray(campaign["relief"]) / 1000
     sample_time = np.linspace(time[0], time[-1], len(relief))

@@ -36,7 +36,7 @@ from .geometry import (
 from .ground import station_aperture
 from .lighting import skyline_illumination
 from .lunar_map import lunar_map, project_limb
-from .map_scan import ground_scan
+from .map_scan import ground_scan, scan_clock
 from .provenance import prediction_provenance
 from .shadow import (
     axis_angle,
@@ -411,9 +411,17 @@ def forecast(
         else None
     )
     default_source = "manual" if reference or event.get("stations") else "reference"
+    clock_station = min(
+        sites,
+        key=lambda s: np.linalg.norm(
+            location(s).itrs.cartesian.xyz.to_value(u.m) - origin_xyz
+        ),
+    )
     for station in sites:
         aperture = station_aperture(station, ground, default_source)
         passage = scan.at_station(aperture, event["epoch"], anchor)
+        if station is clock_station:
+            clock_reference = passage
         modes = stellar_modes(passage.site, passage.centre)
         measurements = scan.measurements(
             passage,
@@ -447,15 +455,15 @@ def forecast(
         cut["station_limb_tracks"] = synoptic.tracks
         cut["plot_limits"] = synoptic.plot_limits(reference["name"])
     if draw_crests and stations:
-        map_origin = EarthLocation.from_geodetic(
-            origin.lon, origin.lat, stations[0]["height"] * u.m
-        )
+        map_origin = EarthLocation.from_geodetic(origin.lon, origin.lat, site.height)
+        midpoint, speed = scan_clock(stations, clock_reference, normal, scan)
+        along = (profile_seconds + (centre - anchor).to_value(u.s) - midpoint) * speed
         vertices = ground_scan(
             map_origin,
             normal,
             (centre, seconds),
             (np.radians(angle), (REFERENCE_KM - sphere_height) * 1000),
-            (profile_seconds, relief),
+            (profile_seconds, relief, along),
             star,
             pressure_scale,
         )
@@ -463,7 +471,9 @@ def forecast(
             cut["map_scan"] = {
                 "points": vertices,
                 "epoch": centre.utc.isot + "Z",
-                "height_m": stations[0]["height"],
+                "height_m": reference["height"]
+                if reference
+                else round(site.height.to_value(u.m), 3),
                 "dark_bearing": (azimuth + 180) % 360,
             }
     return {

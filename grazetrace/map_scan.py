@@ -4,25 +4,48 @@ import numpy as np
 from astropy import units as u
 from shapely import LineString
 
+from .campaign import contact_indices
 from .corridor import ground_point
 from .geometry import shadow_track
 from .shadow import axis_angle, depth_meridians
 
 
+def scan_clock(stations, reference, normal, scan):
+    """Campaign seconds at map centre and ground metres per scan second."""
+    roots = np.concatenate([np.ravel(s["dark"])[contact_indices(s)] for s in stations])
+    if roots.size > 1 and np.ptp(roots) > 0:
+        t = reference.timeline.seconds + reference.shift
+        inside = (t >= roots.min()) & (t <= roots.max())
+        heights = reference.timeline.clearance_m[inside]
+        if heights.size and np.ptp(heights) > 0:
+            # At closest approach the time derivative of impact radius is zero.
+            instant = reference.centre.reshape(1)
+            radii = [
+                np.linalg.norm(
+                    shadow_track(s, instant, scan.star, scan.pressure_scale)[0]
+                )
+                for s in (reference.site, ground_point(reference.site, normal, 1000))
+            ]
+            scale = radii[1] - radii[0]  # km of ray displacement per ground km
+            if scale >= 0.1:
+                return (roots.min() + roots.max()) / 2, np.ptp(heights) / (
+                    scale * np.ptp(roots)
+                )
+    return reference.shift, 1000 / scan.half_window
+
+
 def ground_scan(origin, normal, clock, geometry, silhouette, star, pressure):
     """Match skyline angle and projected radius at the map aperture height.
 
-    The along-track coordinate spans 2 km about the campaign origin. For each
-    displayed vertex solve for its cross-track coordinate and reception time.
+    For each along-track coordinate solve for cross-track position and reception UTC.
     """
     centre, seconds = clock
-    time, relief = silhouette
+    time, relief, along = silhouette
     angle, radius = geometry
     if not (np.all(np.diff(angle) > 0) or np.all(np.diff(angle) < 0)):
         return None
 
     # Simplify in metres before projecting. Keep narrow peaks and both ends.
-    along = 2000 * (time - time[0]) / (time[-1] - time[0]) - 1000
     vertices = np.asarray(
         LineString(np.column_stack((along, relief)))
         .simplify(0.25, preserve_topology=False)
