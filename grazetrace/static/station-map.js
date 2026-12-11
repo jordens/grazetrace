@@ -519,8 +519,11 @@ function updateApertureRow(row, site) {
     row.querySelector('[data-coordinate="surface"]'),
     site.mapped_surface,
   );
-  row.querySelector('[data-coordinate="height"]').textContent =
-    apertureLabel(site);
+  row.querySelector('[data-coordinate="height"]').textContent = Number.isFinite(
+    site.height,
+  )
+    ? site.height.toFixed(1)
+    : "—";
 }
 
 function highlightStation(name = active) {
@@ -572,20 +575,6 @@ function showTerrainHeight(cell, surface) {
   cell.textContent = surface
     ? [surface.height.toFixed(1), surface.dataset].filter(Boolean).join(" · ")
     : "—";
-}
-function apertureBasis(site) {
-  const source = site.height_source;
-  if (source === "reference") return " (event reference)";
-  const sample = site.mapped_surface;
-  if (sample?.dataset && [sample.dataset, sample.source].includes(source))
-    return " (" + sample.dataset + ")";
-  return source === "manual" ? " (manual)" : "";
-}
-function apertureLabel(site) {
-  return (
-    (Number.isFinite(site.height) ? site.height.toFixed(1) : "—") +
-    apertureBasis(site)
-  );
 }
 
 function allowStationDrag(allowed) {

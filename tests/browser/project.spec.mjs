@@ -493,7 +493,7 @@ test("station revisits reuse the report until the array changes", async ({
   expect(posts).toBe(3);
   await expect(
     page.locator('#coordinates [data-station="B"] [data-coordinate="height"]'),
-  ).toHaveText("100.0 (manual)");
+  ).toHaveText("100.0");
   await expect(page.getByText(/· Unsaved changes$/)).toBeVisible();
   await select("B");
   await height.fill(String(event.reference.height));
