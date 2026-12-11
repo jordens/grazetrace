@@ -87,10 +87,12 @@ class SpicaPath(unittest.TestCase):
             iers.conf.set_temp("auto_download", False),
             spice.KernelPool([str(DATA / k) for k in KERNELS]),
         ):
-            _, ray, passage = shadow_track(site, times, star)
+            projected, ray, passage = shadow_track(site, times, star)
+            info = observing_circumstances(site, times[0], star, event["star"])
             earth, _ = spice.spkpos("EARTH", et, "J2000", "NONE", "SSB")
             sun, _ = spice.spkpos("SUN", et, "J2000", "NONE", "SSB")
             moon, _ = spice.spkpos("MOON", passage, "J2000", "NONE", "SSB")
+            moon_now, _ = spice.spkpos("MOON", et, "J2000", "NONE", "SSB")
             observer = earth + site.get_gcrs_posvel(times)[0].xyz.to_value(u.km).T
         p = unit(star - observer)
         from_sun = observer - sun
@@ -102,6 +104,30 @@ class SpicaPath(unittest.TestCase):
         q = unit(from_sun + length[:, None] * p)
         expected = unit(p + (erfa.ldsun(p, e, au) - erfa.ld(1.0, p, q, e, au, 1e-6)))
         self.assertLess(float(np.linalg.norm(expected - ray) * length.item()), 2e-6)
+
+        # Reconstruct the uncorrected catalogue intercept in the adopted plane
+        # directly from the ephemeris and compare to the summed field-sheet terms.
+        n = unit(projected[0])
+        axes = np.array([n, np.cross(ray[0], n)])
+        shifts = info["ray_shifts_m"]
+        ra, dec = np.radians([event["star"]["ra_deg"], event["star"]["dec_deg"]])
+        catalogue = np.array(
+            [np.cos(ra) * np.cos(dec), np.sin(ra) * np.cos(dec), np.sin(dec)]
+        )
+        separation = (observer - moon)[0]
+        straight = separation - catalogue * (separation @ ray[0]) / (catalogue @ ray[0])
+        np.testing.assert_allclose(
+            sum(
+                np.array(shifts[k])
+                for k in ("space_motion", "parallax", "solar_bending", "atmosphere")
+            ),
+            1000 * (axes @ (projected[0] - straight)),
+            atol=1e-3,
+        )
+        np.testing.assert_allclose(
+            shifts["lunar_centre"], 1000 * (axes @ (moon_now - moon)[0]), atol=1e-3
+        )
+        self.assertLess(np.dot(shifts["solar_bending"], axes @ (sun - observer)[0]), 0)
 
     def test_published_limit(self):
         event = json.loads(Path("benchmarks/spica-2024.json").read_text())

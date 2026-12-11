@@ -2,10 +2,10 @@
 
 James Appleton’s video shows two dark intervals of ZC 2401. The Gaia DR3 replay with 60 m terrain and standard air predicts both, plus a short additional disappearance close to the first reappearance. The late pair allows a direct timing comparison with the published Occult forecast. [OASI forecast and recordings, table 2](https://oasi.org.uk/archive/observations/grazing_occs/grazing_occs.php) · [Timing diagram](https://oasi.org.uk/archive/observations/grazing_occs/20190326_ZC2401_timings.png)
 
-| Later contact | Observed UTC | Occult minus observed | Grazetrace minus observed |
+| Later contact | Observed UTC | Observed minus Occult | Observed minus Grazetrace |
 |---|---|---:|---:|
-| Disappearance | 03:30:14 | +6 s | +0.59 s |
-| Reappearance | 03:31:48 | −4 s | −0.49 s |
+| Disappearance | 03:30:14 | −6 s | −0.59 s |
+| Reappearance | 03:31:48 | +4 s | +0.49 s |
 
 The video UTCs are rounded to whole seconds. Both predictions shorten the late interval.
 
