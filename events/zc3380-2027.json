@@ -1,12 +1,15 @@
 {
-  "title": "ZC 3380 · V 5.94 · northwestern Brandenburg",
+  "title": "ZC 3380 · northwestern Brandenburg",
   "epoch": "2027-01-12T17:34:00Z",
   "reference": {"latitude": 53.07585, "longitude": 12.88882, "height": 116.3},
   "star": {
-    "identifiers": ["ZC 3380", "SAO 146451"],
+    "identifiers": ["ZC 3380", "HD 217563", "SAO 146451", "XZ 31189"],
+    "magnitude": 5.94,
+    "magnitude_source": "V",
     "source": "Gaia DR3 2635933029985529472",
     "provenance": {
       "provider": "VizieR · Gaia DR3",
+      "photometry": "CDS I/291 XZ80Q 31189",
       "url": "https://vizier.cfa.harvard.edu/viz-bin/asu-tsv?-source=I/355/gaiadr3&Source=2635933029985529472"
     },
     "epoch_year": 2016.0,

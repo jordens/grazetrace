@@ -105,6 +105,7 @@ def gaia_star(identifier):
         "ref_epoch",
         *axes,
         "radial_velocity",
+        "phot_g_mean_mag",
         *errors,
         *correlations,
     ]
@@ -169,6 +170,8 @@ def gaia_star(identifier):
         "parallax_mas": parallax if parallax > 0 else None,
         "rv_km_s": float(row["radial_velocity"] or 0),
     }
+    if row.get("phot_g_mean_mag"):
+        star.update(magnitude=float(row["phot_g_mean_mag"]), magnitude_source="G")
     if all(row.get(key) for key in (*errors, *correlations)):
         star["astrometry_errors"] = [float(row[key]) for key in errors]
         star["astrometry_correlations"] = [float(row[key]) for key in correlations]

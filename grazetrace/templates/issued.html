@@ -5,7 +5,7 @@
 {% block content %}
   <main>
     <a href="/">Events</a>
-    <h1>{{ project.title }}</h1>
+    <h1>{{ target_heading(project) }}</h1>
     <h2>Issued prediction</h2>
     {% set result = project.prediction %}
     {% if source.get("computed_utc") %}<p>Calculated {{ source.computed_utc }}</p>{% endif %}
@@ -21,7 +21,7 @@
                 <td><label><input type="radio" name="station" value="{{ site.name }}"{% if site.name == active %} checked{% endif %}> {{ labels[site.name] }}{% if labels[site.name] != site.name %} · {{ site.name }}{% endif %}</label></td>
                 <td>{{ "%.5f" | format(site.latitude) }}</td>
                 <td>{{ "%.5f" | format(site.longitude) }}</td>
-                <td>{{ "%.2f" | format(site.height) }}</td>
+                <td>{{ aperture_height(site.height) }}</td>
                 <td>{{ site.height_source | default("—") }}</td>
               </tr>
             {% endfor %}

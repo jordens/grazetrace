@@ -34,7 +34,7 @@ from .preparation import STRETCH_SECONDS
 from .projects import ProjectChanged, is_project, project_stem
 from .report import prediction_view, render_report, render_terrain_map
 from .roads import station_roads
-from .templating import render_page
+from .templating import render_page, target_heading
 from .terrain import OutsideLunarWindow
 
 routes = Blueprint("planner", __name__)
@@ -128,7 +128,7 @@ class Workbench:
             origin = next((name for name in names if name not in plans), names[0])
             event = self.events[origin].event
             yield {
-                "title": event["title"],
+                "title": target_heading(event),
                 "date": event["epoch"][:10],
                 "scout_url": url_for(".loaded_event", name=origin) + "?scout",
                 "event_url": url_for(".event_json", name=origin),

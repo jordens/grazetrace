@@ -2,6 +2,7 @@
 
 import base64
 from datetime import UTC, datetime, timedelta
+from decimal import ROUND_HALF_UP, Decimal
 from functools import cache
 from pathlib import Path
 
@@ -18,6 +19,43 @@ templates = Environment(
     lstrip_blocks=True,
 )
 templates.policies["json.dumps_kwargs"] = {"allow_nan": False, "separators": (",", ":")}
+
+
+def aperture_height(value):
+    """Match JavaScript Number.toFixed(2), including exact half-centimetres."""
+    return str(
+        Decimal.from_float(float(value) or 0.0).quantize(
+            Decimal("0.01"), rounding=ROUND_HALF_UP
+        )
+    )
+
+
+def target_heading(event):
+    title = event["title"]
+    star = event.get("star") or {}
+    if not isinstance(star, dict):
+        return title
+    mag = star.get("magnitude")
+    if mag is None:
+        mag = (event.get("published_path") or {}).get("magnitude")
+        band = "published mag"
+    else:
+        band = {
+            "G": "G",
+            "H": "Hp",
+            "U": "UCAC red",
+            "X": "visual",
+            "T": "V",
+            "V": "V",
+        }.get(star.get("magnitude_source"), "mag")
+    if mag is None:
+        return title
+    # Older projects sometimes embedded rounded photometry in a title segment.
+    # Keep other bands and free-text observer labels.
+    existing = {f"{band} {mag:.{places}f}" for places in (1, 2)}
+    existing.update(f"{mag:.{places}f} mag" for places in (1, 2))
+    parts = [part for part in title.split(" · ") if part not in existing]
+    return " · ".join([*parts, f"{band} {mag:.2f}"])
 
 
 def display_utc(value, *, clock_only=False):
@@ -49,6 +87,8 @@ def asset_text(path):
 
 templates.globals["asset_text"] = asset_text
 templates.globals.update(
+    target_heading=target_heading,
+    aperture_height=aperture_height,
     build_label=build_label,
     generator=generator,
     software_copyright=COPYRIGHT,

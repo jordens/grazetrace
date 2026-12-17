@@ -6,7 +6,7 @@
 {% endblock %}
 {% block content %}
   <a href="/">Events</a>
-  <h1>{{ payload.event.title }}</h1>
+  <h1>{{ target_heading(payload.event) }}</h1>
   {% with event=payload.event %}
     {% include "reported-stations.html" %}
     {% set assumed = event.star.get("provenance", {}).get("assumed", []) %}

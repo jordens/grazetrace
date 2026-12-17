@@ -145,7 +145,10 @@ class PlanningSession:
         if (
             issued["ray_model"] != RAY_MODEL
             or issued["epoch"] != anchor
-            or provenance["software"] != prediction_software()
+            # Committing a project changes git describe even when the executable
+            # or Python source digest and every numerical dependency still match.
+            or dict(provenance["software"], grazetrace_revision=None)
+            != dict(prediction_software(), grazetrace_revision=None)
             or provenance["replay_sha256"]
             != replay_fingerprint(event, event["stations"], anchor, issued["ray_model"])
         ):

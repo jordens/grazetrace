@@ -27,7 +27,7 @@ from .report_notes import (
 )
 from .roads import read_road_features, road_metadata
 from .station_tracks import count_guide_reference
-from .templating import render_page
+from .templating import render_page, target_heading
 from .transect import interesting_span
 
 
@@ -216,7 +216,7 @@ def prediction_view(campaign, *, editable=False):
         "guide": guide,
         "navigation": render_page("navigation.html", sections=navigation),
         "note": observing_summary(campaign, predicted, epoch),
-        "title": campaign["title"],
+        "title": target_heading(inputs.get("event") or campaign),
         "stations": sites,
         "labels": labels,
         "event": campaign.get("issued_project")

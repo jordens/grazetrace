@@ -22,7 +22,7 @@ from .geometry import (
 )
 from .ground import GLO90_NOTICE, elevation_accuracy
 from .station_tracks import contact_edge_difference_m
-from .templating import display_utc
+from .templating import aperture_height, display_utc
 
 
 @dataclass(frozen=True)
@@ -391,7 +391,7 @@ def terrain_notes(campaign, site, circumstances):
     if not site and campaign.get("transect") and not campaign.get("active_station"):
         yield ModelNote(
             "Graze limit reference height",
-            f"{campaign['transect'][0]['height']:.2f} m above the reference ellipsoid.",
+            f"{aperture_height(campaign['transect'][0]['height'])} m above the reference ellipsoid.",
         )
 
 
@@ -483,7 +483,7 @@ def observing_summary(campaign, table_sites, epoch):
     if site:
         note = f"Station {site['name']}"
         if all(key in site for key in ("latitude", "longitude", "height")):
-            note += f" · WGS84 aperture {site['latitude']:.5f}°, {site['longitude']:.5f}°, ellipsoidal height {site['height']:.2f} m"
+            note += f" · WGS84 aperture {site['latitude']:.5f}°, {site['longitude']:.5f}°, ellipsoidal height {aperture_height(site['height'])} m"
         if instant := campaign.get("closest_approach"):
             note += f"\nClosest approach {display_utc(instant)}"
     else:
@@ -521,7 +521,7 @@ def reference_geometry(campaign):
     parts = []
     if frame := campaign.get("offset_reference"):
         parts.append(
-            f"WGS84 origin {frame['latitude']:.5f}°, {frame['longitude']:.5f}°, ellipsoidal height {frame['height']:.2f} m · cross-track azimuth {frame['azimuth_deg']:.1f}°"
+            f"WGS84 origin {frame['latitude']:.5f}°, {frame['longitude']:.5f}°, ellipsoidal height {aperture_height(frame['height'])} m · cross-track azimuth {frame['azimuth_deg']:.1f}°"
         )
     elif transect := campaign.get("transect"):
         zero = transect[0]

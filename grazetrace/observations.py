@@ -6,6 +6,7 @@ from astropy.time import Time
 
 from .geometry import REFERENCE_KM, location, shadow_track
 from .shadow import axis_angle, depth_meridians, skyline_radii
+from .templating import aperture_height
 
 
 def observed_profile(site, star, terrain, step, pressure_scale, reference_angle=None):
@@ -67,7 +68,7 @@ def observed_profile(site, star, terrain, step, pressure_scale, reference_angle=
                 time_accuracy_s=record["time_accuracy_s"], clearance_range_m=ranges
             )
     return {
-        "site": f"{site['latitude']:.5f}°, {site['longitude']:.5f}°, {site['height']:.2f} m",
+        "site": f"{site['latitude']:.5f}°, {site['longitude']:.5f}°, {aperture_height(site['height'])} m",
         "angle_deg": angle.tolist(),
         "epoch": site["epoch"],
         "seconds": seconds.tolist(),
