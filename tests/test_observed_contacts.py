@@ -191,7 +191,10 @@ class PaintRock(unittest.TestCase):
             )
             with (root / "result.1.csv").open() as stream:
                 first, unmatched, last = csv.DictReader(stream)
-            self.assertIn("Pairing gate ±0.75 s", (root / "result.1.svg").read_text())
+            self.assertIn(
+                "Pairing gate ±0.75 s",
+                (root / "result.1.svg").read_text(encoding="utf-8"),
+            )
             self.assertEqual(unmatched["pairing_gate"], "0.75")
             self.assertEqual((last["reported_kind"], last["adopted_kind"]), ("D", "R"))
             self.assertEqual(unmatched["calculated_utc"], "")

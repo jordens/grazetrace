@@ -27,20 +27,6 @@ jobs:
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
           $version = python -c "from importlib.metadata import version; print(version('grazetrace'))"
           & "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe" "/DAppVersion=$version" tools/windows.iss
-      - name: Cache the native Paint Rock terrain window
-        if: env.PACKAGE_BUILD == 'true'
-        uses: actions/cache@v6
-        with:
-          path: ${{ runner.temp }}/paint-rock/lola60-cut-*.tif
-          key: paint-rock-native-${{ hashFiles('benchmarks/paint-rock-2024.json', 'grazetrace/preparation.py', 'grazetrace/polar_cache.py', 'grazetrace/terrain.py') }}
-      - name: Replay both Paint Rock instruments on native lunar terrain
-        if: env.PACKAGE_BUILD == 'true'
-        env:
-          GRAZETRACE_DATA: ${{ runner.temp }}/paint-rock
-        run: |
-          python -m grazetrace.fetch --event benchmarks/paint-rock-2024.json
-          if ($LASTEXITCODE) { exit $LASTEXITCODE }
-          python tests/test_observed_contacts.py PaintRock
       - name: Install, export a field sheet and uninstall
         if: env.PACKAGE_BUILD == 'true'
         run: ./tests/windows_installer.ps1
@@ -61,6 +47,27 @@ jobs:
           path: build/installer/*.exe
           retention-days: 3
           if-no-files-found: error
+  native-replay:
+    if: github.event_name == 'workflow_dispatch' || startsWith(github.ref, 'refs/tags/v')
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+      - run: python -m pip install .
+      - name: Cache the native Paint Rock terrain window
+        uses: actions/cache@v6
+        with:
+          path: ${{ runner.temp }}/paint-rock/lola60-cut-*.tif
+          key: paint-rock-native-${{ hashFiles('benchmarks/paint-rock-2024.json', 'grazetrace/preparation.py', 'grazetrace/polar_cache.py', 'grazetrace/terrain.py') }}
+      - name: Replay both Paint Rock instruments on native lunar terrain
+        env:
+          GRAZETRACE_DATA: ${{ runner.temp }}/paint-rock
+        run: |
+          python -m grazetrace.fetch --event benchmarks/paint-rock-2024.json
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          python tests/test_observed_contacts.py PaintRock
   planner:
     runs-on: ubuntu-latest
     env:
@@ -106,6 +113,19 @@ jobs:
           python tests/installed_export.py "$(command -v grazetrace)" "$RUNNER_TEMP/smoke-sheet.html"
         env:
           BROWSER: "true"
+      - run: npm run test:browser
+        env:
+          GRAZETRACE_FIELD_SHEET: ${{ runner.temp }}/smoke-sheet.html
+      - run: npm run test:browser -- --grep download-only
+        env:
+          GRAZETRACE_DOWNLOAD_ONLY: "1"
+      - uses: actions/upload-artifact@v7
+        if: env.PACKAGE_BUILD == 'true'
+        with:
+          archive: false
+          path: dist/grazetrace-*.whl
+          retention-days: 3
+          if-no-files-found: error
       - name: Generate the example field sheet on native lunar terrain
         if: github.ref == 'refs/heads/main'
         run: |
@@ -115,12 +135,11 @@ jobs:
           python -m grazetrace.fetch --event "$RUNNER_TEMP/example.json" --height-errors
           python -m grazetrace.predict "$RUNNER_TEMP/example.json" "$RUNNER_TEMP/example-prediction.json"
           python -m grazetrace.planner "$RUNNER_TEMP/example-prediction.json" "$RUNNER_TEMP/pages/index.html"
-      - run: npm run test:browser
+      - name: Open the published example offline
+        if: github.ref == 'refs/heads/main'
         env:
-          GRAZETRACE_FIELD_SHEET: ${{ runner.temp }}/${{ github.ref == 'refs/heads/main' && 'pages/index.html' || 'smoke-sheet.html' }}
-      - run: npm run test:browser -- --grep download-only
-        env:
-          GRAZETRACE_DOWNLOAD_ONLY: "1"
+          GRAZETRACE_FIELD_SHEET: ${{ runner.temp }}/pages/index.html
+        run: npm run test:browser -- --grep "station sheet links contacts offline"
       - name: Build regional graze calendars with the installed planner
         if: github.ref == 'refs/heads/main'
         run: python tools/build_calendars.py "$RUNNER_TEMP/pages/calendars"
@@ -130,13 +149,6 @@ jobs:
           path: ${{ runner.temp }}/pages
           retention-days: 1
       - uses: actions/upload-artifact@v7
-        if: env.PACKAGE_BUILD == 'true'
-        with:
-          archive: false
-          path: dist/grazetrace-*.whl
-          retention-days: 3
-          if-no-files-found: error
-      - uses: actions/upload-artifact@v7
         if: failure()
         with:
           name: browser-diagnostics
@@ -145,7 +157,7 @@ jobs:
           if-no-files-found: ignore
   pages:
     if: github.ref == 'refs/heads/main'
-    needs: [installed-desktop, planner]
+    needs: planner
     runs-on: ubuntu-latest
     permissions:
       pages: write
@@ -159,7 +171,7 @@ jobs:
         id: deploy
   release:
     if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')
-    needs: [installed-desktop, planner]
+    needs: [installed-desktop, planner, native-replay]
     runs-on: ubuntu-latest
     permissions:
       actions: read
