@@ -7,6 +7,7 @@ import shutil
 from http.client import HTTPException
 from pathlib import Path
 from tempfile import TemporaryDirectory
+from urllib.error import HTTPError, URLError
 from urllib.request import urlopen
 
 from astropy.config.paths import get_cache_dir
@@ -14,6 +15,7 @@ from astropy.utils import iers
 
 NAIF = "https://naif.jpl.nasa.gov/pub/naif/generic_kernels/"
 LOLA = "https://pds-geosciences.wustl.edu/lro/lro-l-lola-3-rdr-v1/lrolol_1xxx/data/lola_gdr/cylindrical/img/"
+LOLA_MIRROR = "https://imbrium.mit.edu/DATA/LOLA_GDR/CYLINDRICAL/IMG/"
 FILES = {
     NAIF
     + "spk/planets/de440s.bsp": "c1c7feeab882263fc493a9d5a5b2ddd71b54826cdf65d8d17a76126b260a49f2",
@@ -107,15 +109,33 @@ def fetch(directory, names=None, *, files=FILES):
         print(f"Downloading {target.name}", flush=True)
         with TemporaryDirectory(dir=directory, prefix=".grazetrace-part-") as staging:
             temporary = Path(staging) / target.name
-            try:
-                with urlopen(url, timeout=90) as source, temporary.open("wb") as output:
-                    shutil.copyfileobj(source, output)
-            except (OSError, HTTPException) as error:
-                raise DownloadError(
-                    f"Could not prepare {target.name} from {url}: {error}"
-                ) from error
+            sources = [url]
+            if url in (LOLA + "ldem_16.img", LOLA + "ldem_16.lbl"):
+                sources.append(LOLA_MIRROR + target.name.upper())
+            for address in sources:
+                try:
+                    with (
+                        urlopen(address, timeout=90) as source,
+                        temporary.open("wb") as output,
+                    ):
+                        shutil.copyfileobj(source, output)
+                    break
+                except (OSError, HTTPException) as error:
+                    if isinstance(error, HTTPError):
+                        error.close()
+                        transient = 500 <= error.code < 600
+                    else:
+                        transient = isinstance(
+                            error,
+                            (URLError, ConnectionError, TimeoutError, HTTPException),
+                        )
+                    if address == sources[-1] or not transient:
+                        raise DownloadError(
+                            f"Could not prepare {target.name} from {address}: {error}"
+                        ) from error
+                    print(f"{address}: {error}. Trying {sources[-1]}", flush=True)
             if digest(temporary) != expected:
-                raise ValueError(f"{target.name}: source digest changed")
+                raise ValueError(f"{target.name}: source digest changed at {address}")
             temporary.replace(target)
 
 

@@ -1,5 +1,7 @@
 import tempfile
 import unittest
+from hashlib import sha256
+from io import BytesIO
 from pathlib import Path
 from unittest.mock import MagicMock, Mock, patch
 from urllib.error import HTTPError
@@ -9,6 +11,7 @@ import rasterio
 from rasterio.coords import BoundingBox
 from rasterio.transform import from_origin
 
+from grazetrace.fetch import LOLA, LOLA_MIRROR, fetch
 from grazetrace.polar_cache import (
     cached_crops,
     polar_crop,
@@ -17,6 +20,27 @@ from grazetrace.polar_cache import (
 )
 from grazetrace.preparation import depth_window, resolve_terrain, scan_terrain
 from grazetrace.terrain import PolarLola, terrain_checksums
+
+
+class ReferenceDownload(unittest.TestCase):
+    def test_lola_mirror_requires_the_same_digest(self):
+        url = LOLA + "ldem_16.img"
+        files = {url: sha256(b"reference").hexdigest()}
+        outage = HTTPError(url, 500, "unavailable", {}, None)
+        with tempfile.TemporaryDirectory() as tmp:
+            directory = Path(tmp)
+            for responses in ([BytesIO(b"wrong")], [outage, BytesIO(b"wrong")]):
+                with patch("grazetrace.fetch.urlopen", side_effect=responses) as get:
+                    with self.assertRaisesRegex(ValueError, "digest changed"):
+                        fetch(directory, files=files)
+                    self.assertEqual(get.call_count, len(responses))
+                    self.assertEqual(list(directory.iterdir()), [])
+            with patch(
+                "grazetrace.fetch.urlopen", side_effect=[outage, BytesIO(b"reference")]
+            ) as get:
+                fetch(directory, files=files)
+                self.assertEqual(get.call_args.args[0], LOLA_MIRROR + "LDEM_16.IMG")
+                self.assertEqual((directory / "ldem_16.img").read_bytes(), b"reference")
 
 
 class NativeCrop(unittest.TestCase):
