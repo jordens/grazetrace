@@ -8,8 +8,8 @@ Two Japanese video arrays isolate the effect of lunar terrain. We replayed the s
 
 | Recorded flashes recovered | Global grid | 60 m grid |
 |---|---:|---:|
-| Northern limb, 2014 | 1 of 62 | **53 of 62** |
-| Southern limb, 2018 | 6 of 52 | **40 of 52** |
+| Northern limb, 2014 | 1 of 57 | **51 of 57** |
+| Southern limb, 2018 | 6 of 47 | **39 of 47** |
 
 At every eligible contact UTC, including unmatched contacts, the median absolute ray-to-skyline distance fell from 66 to 5 m in 2014 and from 74 to 3 m in 2018. [Scoring rules, recordings and replay](observations.md#japanese-arrays)
 

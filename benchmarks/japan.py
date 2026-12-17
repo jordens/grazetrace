@@ -3,7 +3,6 @@
 import argparse
 import csv
 from collections import defaultdict
-from itertools import pairwise
 from pathlib import Path
 from zipfile import ZipFile
 
@@ -15,6 +14,7 @@ from astropy.coordinates import Angle
 from astropy.time import Time
 from astropy.utils import iers
 from scipy.ndimage import map_coordinates
+from sequence import audit
 
 from grazetrace.fetch import (
     KERNELS,
@@ -25,6 +25,7 @@ from grazetrace.fetch import (
 )
 from grazetrace.geometry import location, propagated_star, shadow_track
 from grazetrace.ground import geoid_undulation
+from grazetrace.identity import build_label
 from grazetrace.preparation import scan_terrain, terrain_file, window_meridians
 from grazetrace.shadow import clearance, depth_meridians
 from grazetrace.station_prediction import station_contacts
@@ -35,11 +36,18 @@ STARS = {
     "2223": (233.88187249166, -14.78950078186, 20.2593, 64.631, 7.819, 0.0),
     # Gaia DR3 3443011677589259136 at J2016.0, in VizieR I/355 conventions.
     "77604": (87.40877556374, 27.55073123547, 5.4253, -5.781, -36.128, 55.82),
+    # XZ 13749: Gaia DR3 684705168093860608, propagated match to SAO 80604.
+    "13749": (135.89702156131, 20.55455475840, 1.8112, -21.100, -0.414, 53.92),
+}
+RECENT = {
+    "77604": ("2023 13", "2023 811", "S 77604 ", "2023-08-11"),
+    "13749": ("2024  8", "20241025", "X 13749 ", "2024-10-25"),
 }
 
 
-def pilot_rows(archive):
-    """Read graze 2023/13 from the pinned Occult fixed-width archive (VI/132C layout)."""
+def archive_rows(archive, target):
+    """Read a single campaign from the pinned recent archive (VI/132C layout)."""
+    graze, date, star, iso_date = RECENT[target]
     if (
         digest(archive)
         != "e5a56c91fae2cc3fb0583c7cf632fca516aa19dd026c137653c122bf8dd474eb"
@@ -50,16 +58,16 @@ def pilot_rows(archive):
             source.read("Archive Observations recent.dat").decode("latin1").splitlines()
         )
     for recno, line in enumerate(lines, 1):
-        if line[74:81] != "2023 13":
+        if line[74:81] != graze:
             continue
-        if line[:8] != "2023 811" or line[18:26] != "S 77604 ":
+        if line[:8] != date or line[18:26] != star:
             raise ValueError("Unexpected date or stellar component in the pilot")
         # The archive stores UTC and signed, sexagesimal WGS84 coordinates.
         yield {
             "recno": recno,
-            "CatNum": "77604",
+            "CatNum": target,
             "Name": line[188:211].strip(),
-            "Obs": f"2023-08-11T{int(line[8:10]):02}:{int(line[10:12]):02}:{float(line[12:17]):06.3f}",
+            "Obs": f"{iso_date}T{int(line[8:10]):02}:{int(line[10:12]):02}:{float(line[12:17]):06.3f}",
             "Phen": line[26].strip(),
             "Meth1": line[34],
             "Time": line[36],
@@ -83,7 +91,11 @@ def pilot_rows(archive):
 def instruments(target, geoid, archive):
     sites = defaultdict(list)
     with Path(__file__).with_name("japan-grazes.csv").open() as stream:
-        for row in pilot_rows(archive) if target == "77604" else csv.DictReader(stream):
+        for row in (
+            archive_rows(archive, target)
+            if target in RECENT
+            else csv.DictReader(stream)
+        ):
             if row["CatNum"] == target:
                 sites[row["Long"], row["Lat"]].append(row)
     with rasterio.open(geoid) as grid:
@@ -200,15 +212,10 @@ def replay(target, args):
     errors = []
     gaps = []
     differences = []
-    unlabeled = []
-    unlabeled_count = 0
     counts = np.zeros(5, dtype=int)
-    if args.audit:
-        from sequence import audit
-
-        duration = np.zeros((2, 3))
-        interior_counts = np.zeros(2, dtype=int)
-        association = defaultdict(lambda: np.zeros(2, dtype=int))
+    duration = np.zeros((2, 3))
+    interior_counts = np.zeros(2, dtype=int)
+    association = defaultdict(lambda: np.zeros(2, dtype=int))
     for site, rows, contacts, times, start, end in records:
         centre = start + (end - start) / 2
         half = (end - start).sec / 2
@@ -227,12 +234,6 @@ def replay(target, args):
         interior = abs(predicted) < half
         predicted, kinds = predicted[interior], kinds[interior]
         obs = (times - centre).sec
-        offsets = obs[:, None] - predicted[None, :]
-        distance = np.where(
-            kinds == np.array([r["Phen"] for r in contacts])[:, None],
-            abs(offsets),
-            np.inf,
-        )
         good = np.array(
             [
                 r["Meth1"] == r["Time"] == "G"
@@ -248,19 +249,24 @@ def replay(target, args):
             gaps.extend(clearance(terrain, *geometry))
             if args.compare_interpolation:
                 differences.extend(interpolation_differences(terrain, geometry))
-        nearest = np.full(len(obs), -1)
-        if predicted.size:
+        good &= np.array([not r["Double"] for r in contacts])
+        nearest = np.full(len(obs), -1) if args.audit else None
+        if args.audit and predicted.size:
+            distance = np.where(
+                kinds == np.array([r["Phen"] for r in contacts])[:, None],
+                abs(obs[:, None] - predicted[None, :]),
+                np.inf,
+            )
             j = distance.argmin(axis=1)
             i = np.arange(len(obs))
             paired = (distance[i, j] <= 1) & (distance.argmin(axis=0)[j] == i)
             nearest[paired] = j[paired]
-        matched = good & (nearest >= 0)
+        span, scores, ties, links, topology, flashes = audit(
+            rows, contacts, obs, good, dark, predicted, kinds, nearest
+        )
+        duration += span
+        interior_counts += topology
         if args.audit:
-            span, scores, ties, links, topology = audit(
-                rows, contacts, obs, good, dark, predicted, kinds, nearest
-            )
-            duration += span
-            interior_counts += topology
             for name, score in scores.items():
                 association[name] += score
             print(
@@ -282,35 +288,16 @@ def replay(target, args):
                         old,
                         new,
                     )
-        residual = obs[matched] - predicted[nearest[matched]]
-        errors.extend(residual)
-        single = np.array([not r["Double"] for r in contacts])
-        unlabeled_count += np.count_nonzero(good & single)
-        unlabeled.extend(residual[single[matched]])
-        # A recorded flash is an adjacent R,D in the original record. An
-        # intervening blink, uncertain contact or recording break splits it.
-        index = {r["recno"]: i for i, r in enumerate(contacts)}
-        flashes = [
-            (index[a["recno"]], index[b["recno"]])
-            for a, b in pairwise(rows)
-            if (a["Phen"], b["Phen"]) == ("R", "D")
-            and good[index[a["recno"]]]
-            and good[index[b["recno"]]]
-        ]
-        recovered = sum(
-            matched[a] and matched[b] and nearest[b] == nearest[a] + 1
-            for a, b in flashes
-        )
-        result = [good.sum(), matched.sum(), len(predicted), len(flashes), recovered]
+        errors.extend(obs[i] - predicted[j] for i, j in links["ordered"].items())
+        matched, recovered = scores["ordered"]
+        result = [good.sum(), matched, len(predicted), flashes, recovered]
         counts += result
         print(site["name"], f"{site['latitude']:.5f}", *result, flush=True)
     print("total (eligible, matched, predicted, flashes, recovered)", *counts)
+    for label, totals in zip(("nominal", "interior"), duration, strict=True):
+        print(label, "scored, missed dark, extra dark (s)", totals.round(3))
+    print("Missed dark interiors, extra interior geometric flashes:", *interior_counts)
     if args.audit:
-        for label, totals in zip(("nominal", "interior"), duration, strict=True):
-            print(label, "scored, missed dark, extra dark (s)", totals.round(3))
-        print(
-            "Missed dark interiors, extra interior geometric flashes:", *interior_counts
-        )
         for label, (edges, flashes) in association.items():
             print(label, "paired contacts, complete flashes", edges, flashes)
     if args.compare_interpolation:
@@ -328,12 +315,6 @@ def replay(target, args):
     if errors:
         print("matched mean absolute error (s)", np.mean(np.abs(errors)))
         print("matched within 0.25 s", np.count_nonzero(np.abs(errors) <= 0.25))
-        print(
-            "without a component label (eligible, matched, matched MAE in s)",
-            unlabeled_count,
-            len(unlabeled),
-            np.mean(np.abs(unlabeled)) if unlabeled else None,
-        )
 
 
 if __name__ == "__main__":
@@ -355,7 +336,11 @@ if __name__ == "__main__":
     )
     args = parser.parse_args()
     args.data = args.data or default_data_directory()
-    verify_astronomy({}, astronomy_inputs(args.data))
+    inputs = astronomy_inputs(args.data)
+    verify_astronomy({}, inputs)
+    print(build_label())
+    for filename, checksum in inputs.items():
+        print("Astronomy SHA-256", filename, checksum)
     with (
         iers.conf.set_temp("auto_download", False),
         spice.KernelPool([str(args.data / k) for k in KERNELS]),

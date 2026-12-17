@@ -46,10 +46,10 @@ def audit(rows, contacts, obs, good, dark, predicted, phases, legacy):
         if a["recno"] not in included or b["recno"] not in included:
             continue
         i, j = included[a["recno"]], included[b["recno"]]
-        if (a["Phen"], b["Phen"]) == ("R", "D"):
-            flashes.append((i, j))
         if a["Phen"] == b["Phen"] or a["Double"] or b["Double"]:
             continue
+        if a["Phen"] == "R":
+            flashes.append((i, j))
         left, right = obs[[i, j]]
         for interior, (start, end) in enumerate(
             (
@@ -74,11 +74,12 @@ def audit(rows, contacts, obs, good, dark, predicted, phases, legacy):
             else:
                 result[2] += covered
 
-    alignments = {
-        "legacy": {i: int(j) for i, j in enumerate(legacy) if good[i] and j >= 0}
-    }
-    for name in ("ordered", "edit0.5", "edit1", "edit2"):
-        alignments[name] = {}
+    alignments = {"ordered": {}}
+    if legacy is not None:
+        alignments["legacy"] = {
+            i: int(j) for i, j in enumerate(legacy) if good[i] and j >= 0
+        }
+        alignments.update((name, {}) for name in ("edit0.5", "edit1", "edit2"))
     # S/E censor coverage. Other reported phenomena or excluded edges interrupt
     # our knowledge of the sequence; candidates may not cross those epochs.
     origin = Time(contacts[0]["Obs"])
@@ -101,6 +102,8 @@ def audit(rows, contacts, obs, good, dark, predicted, phases, legacy):
         p, h = predicted[jj], phases[jj]
         ordered = match_contacts(t, k, p, h, 1)
         alignments["ordered"].update((ii[i], jj[j]) for i, j in ordered.items())
+        if legacy is None:
+            continue
         for scale in (0.5, 1, 2):
             best, pairs = edit_pairs(t, k, p, h, scale)
             alignments[f"edit{scale}"].update((ii[i], jj[j]) for i, j in pairs.items())
@@ -116,4 +119,11 @@ def audit(rows, contacts, obs, good, dark, predicted, phases, legacy):
         )
         for name, pairs in alignments.items()
     }
-    return durations, counts, ambiguous, alignments, (missing_dark, extra_flash)
+    return (
+        durations,
+        counts,
+        ambiguous,
+        alignments,
+        (missing_dark, extra_flash),
+        len(flashes),
+    )

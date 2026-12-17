@@ -39,7 +39,7 @@ class SequenceScore(unittest.TestCase):
             for i, kind in enumerate("DRBRD")
         ]
         contacts = [r for r in rows if r["Phen"] != "B"]
-        span, counts, _, _, topology = audit(
+        span, counts, _, _, topology, _ = audit(
             rows,
             contacts,
             np.array([0, 1, 3, 4]),

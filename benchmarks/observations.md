@@ -33,11 +33,11 @@ An observation record may give `time_accuracy_s` as a symmetric tolerance on its
 
 The [Japanese archive extract](japan-grazes.csv) preserves all rows for the two grazes, including recording boundaries, blinks and quality flags. The replay scores disappearances and reappearances measured by GPS-timed video frame analysis. Eligible rows have `Meth1=G`, `Time=G`, certainty 1, blank duplicate/error and validity fields, and a positive reported timing accuracy of at most 50 ms. Use each instrument’s WGS84 position and convert its published mean-sea-level height with EGM96. [Catalogue field definitions](https://vizier.cfa.harvard.edu/ftp/cats/VI/132C/ReadMe) · [2014 observations](https://vizier.cfa.harvard.edu/viz-bin/VizieR?-source=VI/132C/lunarocc&CatID=R&CatNum=1072&Graze=G) · [2018 observations](https://vizier.cfa.harvard.edu/viz-bin/VizieR?-source=VI/132C/lunarocc&CatID=R&CatNum=2223&Graze=G)
 
-At each instrument, extend the timed contact span by one second at each end, clipped to known recording limits. Pair mutually nearest contacts of the same kind within one second, then score eligible pairs. A recovered flash requires adjacent eligible R and D rows in the original recording and consecutive corresponding predicted contacts. Also measure signed clearance at every eligible UTC independently of matching. Positive clearance places the ray outside the model skyline. [Replay implementation](japan.py)
+At each instrument, extend the timed contact span by one second at each end, clipped to known recording limits. Exclude component-labelled edges from single-ray association. Within each uninterrupted sequence, maximize the number of ordered same-kind pairs within one second, breaking ties by total absolute timing residual. A recovered flash requires adjacent eligible R and D rows in the original recording and consecutive corresponding predicted contacts. The independent geometry diagnostic measures signed clearance at every quality-qualified UTC, including component-labelled contacts. Positive clearance places the ray outside the model skyline. [Replay implementation](japan.py)
 
 Run each terrain grid for target `1072` (north) or `2223` (south). Supply `--geoid PATH` for a non-default EGM96 GTX. The output prints the raster and geoid hashes.
 
-With global and 60 m terrain respectively, the replay matched 29 and 137 of 148 eligible contacts in 2014, and 41 and 114 of 128 in 2018. Halving the time step preserved both the match and flash counts. Use `--compare-interpolation` to compare nearest-cell and bilinear heights on the same depth samples.
+With global and 60 m terrain respectively, the replay matched 28 and 130 of 136 unlabelled eligible contacts in 2014, and 38 and 109 of 118 in 2018. Use `--compare-interpolation` to compare nearest-cell and bilinear heights on the same depth samples.
 
 ```sh
 python benchmarks/japan.py 1072
@@ -71,16 +71,12 @@ All runs use the recorded site and time, with no fitted offsets.
 The timing audit compares reciprocal nearest neighbours with ordered,
 one-to-one same-kind pairs: maximum cardinality inside a 1 s gate, and
 minimum edit cost with a 1 s move costing two skips. The two ordered rules
-give the same counts for all six replays. In the 2014 fine-grid replay they
-pair 138 contacts and 54 flashes, versus 137 and 53 with reciprocal nearest
-neighbours. Both changed associations belong to M. Ito. Records 474658 and
+give the same counts for all six replays. For example, 2014 records 474658 and
 474659 are successive reappearances explicitly identified as the faint and
-bright components. A single-ray model cannot establish the physical identity
-of that additional flash. A unique mathematical optimum alone is insufficient.
-The score on the unlabelled binary intervals avoids that ambiguity.
+bright components. Both interrupt single-ray association.
 
 Changing the edit break-even scale from 0.5 to 2 s raises the 2014
-coarse-grid flash count from 0 to 9, compared with 51 to 54 on the fine
+coarse-grid flash count from 0 to 9, compared with 49 to 51 on the fine
 grid. These are associations in the same prediction window used by the
 historical replay. Report the association rule with any timing result.
 [Source rows](japan-grazes.csv) · [Edit distance methodology](https://arxiv.org/abs/q-bio/0309031)
@@ -130,6 +126,19 @@ prints the lunar DEM and terrestrial geoid hashes. Use `--subdivisions 10`
 for the finer time-step check. The station scores above are retrospective
 Grazetrace results. A comparison with current GRAZPREP and Occult still
 requires their native predictions at the recorded telescope axes.
+
+### XZ 13749, Hannut, 25 October 2024
+
+We applied the same single-ray scorer to an additional two-station campaign
+in the pinned archive (2024/8). Both sites reported GPS frame timings with
+0.04 s accuracy. The Gaia DR3 source 684705168093860608 matches SAO 80604
+in position and proper motion. Run `benchmarks/japan.py 13749 --data data`
+with the checkout Python. On 60 m terrain, 34 of 36 contacts paired with a
+mean absolute residual of 0.082 s. The two telescopes contributed 30/30 and
+4/6 pairs. All 15 scored flashes were recovered, but the model produced 44
+contacts and missed 9.196 s of dark time on 221.630 telescope-seconds of known
+state. The global grid recovered 1 of 15 flashes and missed 48.944 s of dark
+time. Flash recovery alone would hide the surplus contacts and missed darkness.
 
 ## Spica
 
