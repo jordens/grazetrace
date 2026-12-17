@@ -62,6 +62,12 @@ The total is telescope-seconds summed over the recording streams.
 Acquisition before the first and after the last contact is outside this score.
 All runs use the recorded site and time, with no fitted offsets.
 
+On this support, disagreement is the duration of the symmetric difference of
+observed and predicted dark intervals. A single flash of width w shifted by d
+contributes 2 min(|d|, w) seconds if both versions lie inside the window.
+A missing flash contributes only w. This is why complete-flash counts matter
+alongside the two directions of state error.
+
 | Target | Scored time | Global grid disagreement | 60 m grid disagreement |
 |---|---:|---:|---:|
 | ZC 1072, 2014 north | 969.42 s | 192.10 s | 14.29 s |
@@ -93,12 +99,6 @@ Sôma's independently published identification. His diagram states a height
 adjustment and is a reduction. [Gaia source](https://vizier.cfa.harvard.edu/viz-bin/VizieR?-source=I/355/gaiadr3&Source=3443011677589259136)
 · [Sôma's reduction](https://mitsurusoma.higoyomi.com/files/sm230811al.png)
 
-| Instrument | Eligible contacts paired | Complete recorded flashes paired | Scored duration | Fine-grid state disagreement |
-|---|---:|---:|---:|---:|
-| H. Yamamura | 14/20 | 2/7 | 71.41 s | 0.67 s |
-| M. Ishida | 5/6 | 1/2 | 27.16 s | 0.17 s |
-| T. Ishida | 8/15 | 1/5 | 101.69 s | 1.16 s |
-
 Of the 2.00 s of disagreement, 1.995 s is observed dark time predicted
 bright. The ten unpaired bright intervals last 0.32–9.41 s. The fine-grid
 prediction is bright through essentially all of them, but often merges
@@ -121,11 +121,7 @@ snapshot hash. The archive data stay with their provider. Run from the checkout:
 .venv/bin/python benchmarks/japan.py 77604 --data data --audit --terrain ldem_16.lbl
 ```
 
-The same audit works with the bundled 1072 and 2223 observations. Each run
-prints the lunar DEM and terrestrial geoid hashes. Use `--subdivisions 10`
-for the finer time-step check. The station scores above are retrospective
-Grazetrace results. A comparison with current GRAZPREP and Occult still
-requires their native predictions at the recorded telescope axes.
+Use `--subdivisions 10` for the finer time-step check.
 
 ### XZ 13749, Hannut, 25 October 2024
 
