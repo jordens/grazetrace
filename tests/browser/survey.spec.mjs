@@ -17,7 +17,7 @@ from grazetrace.survey import MAP_ROW_SCALE, encode_map_rows
 star = {"identifiers":["XZ 1"], "source":"XZ80Q 1", "magnitude":4}
 survey = {"title":"Test calendar", "start":"2027-01-01", "end":"2027-03-01", "bbox":[0,0,2,2],
           "faintest":6.5, "eop_end":"2027-12-01", "catalogue_sha256":"test", "row_scale":MAP_ROW_SCALE.tolist(), "stars":{"1":star}}
-track = {"star":"1", "limit":"N", "deltas":encode_map_rows([[0,0,1798800000,5,8,-20,50,0],[1,1,1798800060,30,-15,30,50,3]])}
+track = {"star":"1", "limit":"N", "deltas":encode_map_rows([[0,0,1798800000,5,8,-20,50,0,5.25],[1,1,1798800060,30,-15,30,50,3,29.75]])}
 Path(sys.argv[1]).write_text(render_page("survey.html", standalone=True, survey=survey, paths=[track]), encoding="utf-8")
 `,
     file,
@@ -37,6 +37,9 @@ Path(sys.argv[1]).write_text(render_page("survey.html", standalone=True, survey=
     "2027-01-01 10:41",
   );
   await page.getByRole("button", { name: "XZ 1" }).click();
+  await expect(page.locator("tbody tr td").nth(4)).toHaveText("3.0′");
+  await expect(page.locator("tbody tr td").nth(5)).toHaveText("-15°");
+  await expect(page.locator("tbody tr td").nth(6)).toHaveText("30°");
   const mag = page.getByLabel("Faintest magnitude");
   await mag.focus();
   const mapElement = page.locator("#map");

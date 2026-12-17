@@ -161,8 +161,14 @@ def trace(grid, vectors, bounds, axes, lunar_depth):
             xyz = b + z * s + REFERENCE_KM * radial
             lon, lat, _ = erfa.gc2gd(1, xyz * 1000)
             up = erfa.s2c(lon, lat)
-            alt = np.degrees(np.arcsin(np.clip(np.sum(up * s, axis=1), -1, 1)))
-            sun_alt = np.degrees(np.arcsin(np.clip(np.sum(up * sun, axis=1), -1, 1)))
+            distance = np.interp(t, grid, lunar_depth) - z[:, 0]
+            moon = distance[:, None] * s - REFERENCE_KM * radial
+            # Altitudes are site-centred; the illuminated limb uses the Sun as seen from the Moon.
+            directions = np.stack((unit(s), unit(moon + sun), unit(moon)), axis=1)
+            alt, sun_alt, moon_alt = np.degrees(
+                np.arcsin(np.clip(np.einsum("tij,tj->ti", directions, up), -1, 1))
+            ).T
+            sun = unit(sun)
             lit = 50 * (1 - np.sum(s * sun, axis=1))
             # Orthographic distance around the limb from the nearer solar cusp.
             # The projected solar direction points toward the bright limb.
@@ -181,9 +187,8 @@ def trace(grid, vectors, bounds, axes, lunar_depth):
                     sun_alt,
                     cusp_angle,
                     lit,
-                    sunlight_gap(
-                        cusp_angle, lit, np.interp(t, grid, lunar_depth) - z[:, 0]
-                    ),
+                    sunlight_gap(cusp_angle, lit, distance),
+                    moon_alt,
                 )
             )
             for part in clipped_parts(rows, bounds):
@@ -232,7 +237,7 @@ def search(stars, start, end, bbox):
         vectors = np.einsum(
             "tij,tkj->tki",
             rotation[sl],
-            np.stack((axis, direction, unit(sun[sl] - moon[sl])), axis=1),
+            np.stack((axis, direction, sun[sl] - moon[sl]), axis=1),
         )
         # A site displaces the reference intercept by at most its chord distance.
         # 650 km covers half a grid step of lunar motion plus site rotation.
@@ -288,7 +293,7 @@ def map_rows(rows):
             np.linalg.norm(residual[:, :2] * scale, axis=1) / 2,
             np.max(abs(residual[:, 2:6]) / [5, 0.25, 0.25, 0.25], axis=1),
         )
-        score = np.maximum(score, abs(residual[:, 7]) / 0.05)
+        score = np.maximum(score, abs(residual[:, 7]) / 0.01)
         northing = (
             mercator[i + 1 : j] - mercator[i] - fraction * (mercator[j] - mercator[i])
         )
@@ -301,7 +306,7 @@ def map_rows(rows):
     return data[sorted(keep)].round(3).tolist()
 
 
-MAP_ROW_SCALE = np.array([1000, 1000, 10, 1000, 1000, 1000, 1000, 100])
+MAP_ROW_SCALE = np.array([1000, 1000, 10, 1000, 1000, 1000, 1000, 100, 1000])
 
 
 def encode_map_rows(rows):

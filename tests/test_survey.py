@@ -4,6 +4,7 @@ from pathlib import Path
 
 import numpy as np
 import spiceypy as spice
+from astropy.coordinates import AltAz, get_body
 from astropy.time import Time
 from astropy.utils import iers
 
@@ -43,16 +44,26 @@ class RegionalSearch(unittest.TestCase):
                 (12.80, 53.0, 12.98, 53.15),
             )
             self.assertEqual(path["limit"], "S")
-            lat, lon, unix, altitude, sun, cusp, _, gap = path["rows"][
+            lat, lon, unix, altitude, sun, cusp, _, gap, moon = path["rows"][
                 len(path["rows"]) // 2
             ]
             # The documented Rheinsberg event is a dark graze in twilight/night.
             self.assertAlmostEqual(altitude, 22, delta=1)
+            self.assertLess(abs(moon - altitude), 0.3)
             self.assertAlmostEqual(sun, -20, delta=1)
             self.assertGreater(cusp, 0)
             self.assertAlmostEqual(gap, 3, delta=0.5)
             epoch = Time(unix, format="unix")
             reference = {"latitude": lat, "longitude": lon, "height": 0}
+            observer = location(reference)
+            lunar_centre = get_body("moon", epoch, observer, ephemeris="builtin")
+            self.assertAlmostEqual(
+                moon,
+                lunar_centre.transform_to(
+                    AltAz(obstime=epoch, location=observer)
+                ).alt.deg,
+                delta=0.02,
+            )
             nodes = track_preview(
                 dict(event, star=star, epoch=epoch.isot, reference=reference)
             )

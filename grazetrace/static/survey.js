@@ -2,7 +2,7 @@
 
 // Track rows: latitude, continuous longitude, Unix UTC, star and Sun altitudes,
 // signed cusp angle (degrees, positive dark), illuminated percentage and
-// apparent gap to sunlight (arcminutes).
+// apparent gap to sunlight (arcminutes), Moon-centre altitude (degrees).
 const field = (id) => document.getElementById(id);
 const survey = JSON.parse(field("survey").textContent);
 const paths = JSON.parse(field("paths").textContent).map(
@@ -89,6 +89,15 @@ function nearest(parts, point) {
   return row;
 }
 
+function localCircumstances(tr, row) {
+  const [, , utc, , sun, , , gap, moon] = row;
+  tr.cells[0].textContent = iso(utc).slice(0, 16).replace("T", " ");
+  tr.cells[4].textContent =
+    gap < 1 ? Math.round(gap * 60) + "″" : gap.toFixed(1) + "′";
+  tr.cells[5].textContent = Math.round(sun) + "°";
+  tr.cells[6].textContent = Math.round(moon) + "°";
+}
+
 function choose(entry, row) {
   if (selected) {
     selected.tr.classList.remove("active");
@@ -104,7 +113,9 @@ function choose(entry, row) {
     return;
   }
   const { star, limit } = entry;
-  const [lat, lon, t, alt, sun, limb, lit, gap] = row;
+  const [lat, lon, t, , , limb, lit] = row;
+  entry.row = row;
+  localCircumstances(entry.tr, row);
   entry.tr.classList.add("active");
   entry.lines.setStyle({ color: "#b24709" }).bringToFront();
   const coords = L.latLng(lat, lon);
@@ -121,7 +132,6 @@ function choose(entry, row) {
     title,
     iso(t).slice(0, 19).replace("T", " ") + " UTC",
     lat.toFixed(2) + "°, " + coords.wrap().lng.toFixed(2) + "°",
-    "star " + alt.toFixed(0) + "°, Sun " + sun.toFixed(0) + "°",
     (limb < 0 ? "bright" : "dark") +
       " limb (" +
       (limb > 0 ? "+" : "") +
@@ -129,7 +139,6 @@ function choose(entry, row) {
       "° from cusp), " +
       Math.round(lit) +
       "% lit",
-    ...(limb > 0 ? [gap.toFixed(1) + "′ from sunlight"] : []),
     ...flags,
   ].join(" · ");
   const event = {
@@ -218,15 +227,16 @@ function rebuild() {
     const pick = nearest(parts, map.getCenter());
     const tr = document.createElement("tr"),
       lines = L.featureGroup();
-    const entry = { path, star, limit: path.limit, tr, lines };
+    const entry = { path, star, limit: path.limit, tr, lines, row: pick };
     const date = iso(pick[2]).slice(0, 10);
-    tr.insertCell().textContent = iso(pick[2]).slice(0, 16).replace("T", " ");
+    for (let i = 0; i < 7; i++) tr.insertCell();
+    localCircumstances(tr, pick);
     const button = document.createElement("button");
     button.textContent = star.identifiers[0];
-    button.onclick = () => choose(entry, pick);
-    tr.insertCell().append(button);
-    tr.insertCell().textContent = star.magnitude;
-    tr.insertCell().textContent = path.limit;
+    button.onclick = () => choose(entry, entry.row);
+    tr.cells[1].append(button);
+    tr.cells[2].textContent = star.magnitude;
+    tr.cells[3].textContent = path.limit;
     fragment.append(tr);
     for (const part of parts) {
       L.polyline(
