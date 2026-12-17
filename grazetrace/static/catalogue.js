@@ -1,4 +1,4 @@
-/* exported lookupGaia, targetLookup */
+/* exported lookupStar, targetLookup */
 function targetLookup(name) {
   const link = document.querySelector("#target-lookup");
   link.href = name
@@ -7,7 +7,7 @@ function targetLookup(name) {
     : "https://simbad.cfa.harvard.edu/simbad/sim-fid";
 }
 
-async function lookupGaia(id) {
+async function lookupStar(id) {
   const response = await fetch("/plan?star", {
     method: "POST",
     body: new URLSearchParams({ id }),

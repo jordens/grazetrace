@@ -6,7 +6,7 @@ XZ_URL = "https://vizier.cfa.harvard.edu/ftp/cats/I/291/xz80q.dat"
 XZ_SHA256 = "908873651416c4dad14c53b838518f6fd9c605821c8db3bd2b4112393f1e29ce"
 
 
-def read_stars(path, faintest):
+def read_stars(path, faintest, identifier=None):
     """Read active records with a known catalogue visual magnitude."""
     stars = []
     with path.open(encoding="ascii") as source:
@@ -15,18 +15,20 @@ def read_stars(path, faintest):
             if not mag or float(mag) > faintest or not line[25:36].strip():
                 continue
             xz = int(line[:6])
-            ra = 15 * (
-                int(line[25:27]) + int(line[27:29]) / 60 + float(line[29:36]) / 3600
-            )
-            dec = int(line[45:47]) + int(line[47:49]) / 60 + float(line[49:55]) / 3600
-            if line[44] == "-":
-                dec = -dec
             names = [
                 f"{prefix} {int(value)}"
                 for prefix, value in (("ZC", line[147:151]), ("SAO", line[141:147]))
                 if value.strip()
             ]
             names.append(f"XZ {xz}")
+            if identifier and identifier not in names:
+                continue
+            ra = 15 * (
+                int(line[25:27]) + int(line[27:29]) / 60 + float(line[29:36]) / 3600
+            )
+            dec = int(line[45:47]) + int(line[47:49]) / 60 + float(line[49:55]) / 3600
+            if line[44] == "-":
+                dec = -dec
             stars.append(
                 {
                     "source": f"XZ80Q {xz}",

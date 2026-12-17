@@ -1,4 +1,4 @@
-/* global lookupGaia, targetLookup, saveProject, trackProject, projectChanged */
+/* global lookupStar, targetLookup, saveProject, trackProject, projectChanged */
 
 const stars = JSON.parse(document.querySelector("#stars").textContent);
 const resolved = new Map(Object.entries(stars));
@@ -28,12 +28,10 @@ form.onsubmit = async (e) => {
       );
     form.inert = true;
     statusOutput.textContent = "Reading catalogue solution…";
-    const star = resolved.get(target) ?? (await lookupGaia(target));
+    const star = resolved.get(target) ?? (await lookupStar(target));
     resolved.set(target, star);
     const project = {
-      title: Object.hasOwn(stars, target)
-        ? target.split(" · ")[0]
-        : (star.identifiers?.[0] ?? star.source),
+      title: star.identifiers?.[0] ?? star.source ?? target,
       epoch: date.toISOString(),
       star,
       reference: {

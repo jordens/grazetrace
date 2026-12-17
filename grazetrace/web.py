@@ -23,7 +23,7 @@ from flask import (
 )
 
 from .campaign import editable_project, issued_project, load_campaign
-from .catalogue import dr4_counterparts, gaia_star
+from .catalogue import dr4_counterparts, gaia_star, lookup_star
 from .contact_table import contact_table
 from .fetch import KERNELS, AstronomyChanged, DownloadError
 from .figures import station_labels, stations_outermost_first
@@ -99,6 +99,20 @@ class Workbench:
             "name": target.name if target else "",
             "destination": str(target or self.desktop.directory),
         }
+
+    def stellar_solutions(self):
+        solutions = {}
+        for key, item in self.events.items():
+            star = item.event["star"]
+            if star in solutions.values():
+                continue
+            source = star.get("source", "Catalogue position")
+            name = next(iter(star.get("identifiers", [])), item.event["title"])
+            label = source if name == source else f"{name} · {source}"
+            while label in solutions:
+                label += f" ({key})"
+            solutions[label] = star
+        return solutions
 
     def event_groups(self):
         """Group an original event with the station plans derived from it."""
@@ -274,10 +288,7 @@ def home(error=None):
 
 @routes.get("/new")
 def new_event():
-    stars = {
-        item.event["title"]: item.event["star"] for item in workbench().events.values()
-    }
-    return page("new.html", stars=stars)
+    return page("new.html", stars=workbench().stellar_solutions())
 
 
 @routes.get("/events/<name>.json")
@@ -428,17 +439,13 @@ def published_path(content, filename):
         else:
             target, altitude, rows = read_path(text)
             payload = {"target": target, "altitude": altitude, "rows": rows}
-    solutions = []
-    for item in workbench().events.values():
-        if all(s["star"] != item.event["star"] for s in solutions):
-            solutions.append({"title": item.event["title"], "star": item.event["star"]})
     return page(
         "path.html",
         payload=dict(
             payload,
             filename=filename,
             sha256=hashlib.sha256(content).hexdigest(),
-            solutions=solutions,
+            solutions=workbench().stellar_solutions(),
         ),
     )
 
@@ -526,7 +533,7 @@ def plan():
         return open_event(event)
     if "star" in request.args:
         with project_input():
-            return gaia_star(request.form["id"])
+            return lookup_star(request.form["id"], workbench().session.data_directory)
     if "find-stretch" in request.args:
         with project_input():
             data = request.get_json()

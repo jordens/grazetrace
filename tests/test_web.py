@@ -30,6 +30,48 @@ class StationMap(unittest.TestCase):
 
 
 class DesktopRequests(unittest.TestCase):
+    def test_new_project_keeps_same_title_solutions(self):
+        app = create_app(
+            SimpleNamespace(data_directory=ROOT / "data"), [], None, None, ROOT
+        )
+        bench = app.extensions["grazetrace"]
+        events = {
+            release: SimpleNamespace(
+                event={
+                    "title": "Shared title",
+                    "star": {"source": f"Gaia {release} 9007199254740993"},
+                }
+            )
+            for release in ("DR3", "DR4")
+        }
+        client = app.test_client()
+        with patch.object(bench, "events", events):
+            page = client.get("/new").get_data(as_text=True)
+            for release in events:
+                self.assertIn(f"Gaia {release} 9007199254740993", page)
+
+    @unittest.skipUnless(
+        (ROOT / "data/xz80q.dat").exists(), "needs the XZ80Q catalogue"
+    )
+    def test_bright_star_resolves_without_gaia(self):
+        client = create_app(
+            SimpleNamespace(data_directory=ROOT / "data"), [], None, None, ROOT
+        ).test_client()
+        with patch(
+            "grazetrace.catalogue.gaia_star",
+            side_effect=AssertionError("unexpected Gaia request"),
+        ):
+            for target in ("ZC 1487", "XZ80Q SAO 98967"):
+                result = client.post(
+                    "/plan?star",
+                    data={"id": target},
+                    base_url=LOCAL,
+                    headers={"Origin": LOCAL},
+                )
+                self.assertEqual(result.status_code, 200)
+                self.assertEqual(result.json["source"], "XZ80Q 15260")
+                self.assertIn("ZC 1487", result.json["identifiers"])
+
     def test_issued_contacts_open_without_a_solver(self):
         path = ROOT / "events/berlin.project.json"
         project = json.loads(path.read_bytes())

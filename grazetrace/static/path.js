@@ -1,4 +1,4 @@
-/* global targetLookup, L, streetLayer, nearestLongitude, candidateStretch, lookupGaia */
+/* global targetLookup, L, streetLayer, nearestLongitude, candidateStretch, lookupStar */
 
 const {
   rows,
@@ -22,16 +22,19 @@ const row = document.querySelector("#row"),
 const statusOutput = document.querySelector("output");
 const map = L.map("map");
 streetLayer(19).addTo(map);
-solutions.forEach(addSolution);
-catalogue.add(new Option("Look up an SAO or Gaia designation…", "lookup"));
+for (const [label, star] of Object.entries(solutions))
+  catalogue.add(new Option(label, JSON.stringify(star)));
+catalogue.add(new Option("Look up a catalogue designation…", "lookup"));
 function selectKnown(identifiers) {
-  const matches = solutions.filter(({ star }) =>
+  const matches = Object.values(solutions).filter((star) =>
     star.identifiers?.some((id) => identifiers.includes(id)),
   );
-  const sao = identifiers.find((id) => /^SAO \d+$/.test(id));
-  catalogue.value = matches.length === 1 ? JSON.stringify(matches[0].star) : "";
-  if (!matches.length && sao) catalogue.value = "lookup";
-  document.querySelector("#gaia").value = sao ?? "";
+  const designation =
+    identifiers.find((id) => /^SAO \d+$/.test(id)) ??
+    identifiers.find((id) => /^(?:ZC|XZ) \d+$/.test(id));
+  catalogue.value = matches.length === 1 ? JSON.stringify(matches[0]) : "";
+  if (!matches.length && designation) catalogue.value = "lookup";
+  document.querySelector("#gaia").value = designation ?? "";
   document.querySelector("#gaia-choice").hidden = catalogue.value !== "lookup";
 }
 if (!paths) {
@@ -259,7 +262,7 @@ document.querySelector("form").onsubmit = async (e) => {
     statusOutput.textContent = "Reading catalogue solution…";
     const star =
       catalogue.value === "lookup"
-        ? await lookupGaia(document.querySelector("#gaia").value)
+        ? await lookupStar(document.querySelector("#gaia").value)
         : JSON.parse(catalogue.value);
     form.elements.plan.value = JSON.stringify({
       title: label + " · " + epoch.slice(0, 10),

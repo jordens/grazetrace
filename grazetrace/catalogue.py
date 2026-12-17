@@ -7,6 +7,9 @@ from itertools import combinations
 from urllib.parse import urlencode
 from urllib.request import urlopen
 
+from .fetch import fetch
+from .zodiac import XZ_SHA256, XZ_URL, read_stars
+
 ESA_TAP = "https://gea.esac.esa.int/tap-server/tap/sync"
 
 
@@ -43,6 +46,33 @@ def dr4_counterparts(source):
     return rows
 
 
+def lookup_star(identifier, directory):
+    """Resolve explicit lunar-catalogue designations independently of Gaia."""
+    match = re.fullmatch(
+        r"(?:(XZ80Q)\s+)?(ZC|XZ80Q|XZ|SAO)\s*([0-9]{1,6})",
+        identifier.strip(),
+        re.IGNORECASE,
+    )
+    if not match or (not match[1] and match[2].upper() == "SAO"):
+        return gaia_star(identifier)
+    prefix = match[2].upper().replace("XZ80Q", "XZ")
+    designation = f"{prefix} {int(match[3])}"
+    fetch(directory, files={XZ_URL: XZ_SHA256})
+    stars = read_stars(directory / "xz80q.dat", float("inf"), designation)
+    if len(stars) != 1:
+        choices = ", ".join(
+            " ".join(filter(None, (s["identifiers"][-1], s["component"])))
+            for s in stars
+        )
+        raise ValueError(
+            f"{designation}: {len(stars)} XZ80Q records."
+            + (f" Choose the observed component: {choices}." if choices else "")
+        )
+    star = stars[0]
+    star["provenance"] = {"provider": "CDS I/291 XZ80Q", "sha256": XZ_SHA256}
+    return star
+
+
 def gaia_star(identifier):
     sao = re.fullmatch(r"SAO\s*([0-9]{1,6})", identifier.strip(), re.IGNORECASE)
     if sao:
@@ -56,7 +86,7 @@ def gaia_star(identifier):
         if len(matches) != 1:
             raise ValueError(
                 f"SIMBAD lists {len(matches)} Gaia DR3 identifiers for {name}. "
-                "Check the component in SIMBAD and enter its Gaia designation."
+                f"Check the component in SIMBAD, or enter XZ80Q {name} for the lunar catalogue."
             )
         identifier = matches[0]["source_id"]
     match = re.fullmatch(

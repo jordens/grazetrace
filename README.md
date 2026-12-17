@@ -55,7 +55,7 @@ Opening `event.json` on desktop saves your work beside it as `event.project.json
 
 ## Prepare your own event
 
-Choose **New project** and enter a target and approximate UTC (`YYYY-MM-DD HH:MM`). An SAO designation such as `SAO 138464` looks up Gaia DR3 via SIMBAD. You can also select a loaded target or enter a Gaia DR3 or DR4 designation. Bare numeric IDs select DR3. Leave the position blank for a worldwide search within one hour, or enter coordinates for a local stretch.
+Choose **New project** and enter a target and approximate UTC (`YYYY-MM-DD HH:MM`). Use a ZC or XZ number for the lunar catalogue, including bright stars without a Gaia counterpart. For an SAO number, `SAO 138464` requests Gaia DR3 via SIMBAD and `XZ80Q SAO 138464` requests XZ80Q. You can also select a loaded solution or enter a Gaia DR3 or DR4 designation. Bare numeric IDs select DR3. Leave the position blank for a worldwide search within one hour, or enter coordinates for a local stretch.
 
 Under **Prediction details**, choose **Compare stellar solution…** to recalculate the same apertures for another component. The original stays open for comparison.
 

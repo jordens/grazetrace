@@ -11,12 +11,12 @@
       Target
       <input id="target"
              list="known"
-             placeholder="SAO 138464, Gaia designation or loaded target"
+             placeholder="ZC, SAO, Gaia or loaded target"
              size="38"
              required>
     </label>
     <datalist id="known"></datalist>
-    <small>Enter an SAO number with its prefix, or a full Gaia DR3 or DR4 designation. <a id="target-lookup" href="https://simbad.cfa.harvard.edu/simbad/sim-fid" target="_blank" rel="noopener">Check identifiers in SIMBAD</a>.</small>
+    <small>Use ZC or XZ for the lunar catalogue. For an SAO number, “SAO 138464” requests Gaia and “XZ80Q SAO 138464” requests the lunar catalogue. Gaia DR3 and DR4 designations are also accepted. <a id="target-lookup" href="https://simbad.cfa.harvard.edu/simbad/sim-fid" target="_blank" rel="noopener">Check identifiers in SIMBAD</a>.</small>
     <label>
       Approximate graze time (UTC)
       <input id="epoch" type="text" placeholder="YYYY-MM-DD HH:MM" pattern="[0-9]{4}-[0-9]{2}-[0-9]{2}[ T]([01][0-9]|2[0-3]):[0-5][0-9](:[0-5][0-9])?Z?" required>
