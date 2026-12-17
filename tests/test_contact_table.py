@@ -21,8 +21,8 @@ class ContactTable(unittest.TestCase):
         self.assertEqual(
             [[td.text for td in row.findall("td")] for row in rows],
             [
-                ["D", "1.000", "12.102", "1.000 *", "+8.7", "12.086"],
-                ["R", "2.001", "12.065", None, None, None],
+                ["D", "1.000", "12.102", "+100", "1.000 *", "+8.7", "12.086"],
+                ["R", "2.001", "12.065", "-25", None, None, None],
             ],
         )
 

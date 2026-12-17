@@ -37,9 +37,10 @@
 {% endif %}
 <section id="inputs">
   <h2>Prediction details</h2>
-  {% if editable %}{% include "update-star.html" %}{% endif %}
+  {% for heading, items in sources if items %}
+  <h3>{{ heading }}</h3>
   <dl>
-    {% for note in sources %}
+    {% for note in items %}
       <dt>{{ note.label }}</dt>
       <dd>
         {{ note.text }}
@@ -54,9 +55,11 @@
         {% for label, url in note.links %}
           <a href="{{ url }}">{{ label }}</a>{% if not loop.last %} · {% endif %}
         {% endfor %}
+        {% if editable and note.label == "Star" %}{% include "update-star.html" %}{% endif %}
       </dd>
     {% endfor %}
   </dl>
+  {% endfor %}
 </section>
 {% if elevation_credits %}
   <footer id="elevation-data" aria-label="Elevation data credits">

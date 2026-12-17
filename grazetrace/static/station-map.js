@@ -34,6 +34,8 @@ const placementAxis = L.layerGroup().addTo(map);
 let { transect, guide } = initial;
 function drawPlacementAxis() {
   placementAxis.clearLayers();
+  document.querySelector("#station-line-key").hidden =
+    !transect || !guide?.station_parallels?.length;
   if (!transect) return;
   const style = { color: "#476760", weight: 2, interactive: false };
   const points = guide
@@ -256,11 +258,12 @@ function drawCorridor(value) {
       }).addTo(corridorLayer);
     L.polyline(
       nodes.map((n) => n.centre),
-      { color: "#305f78", weight: 1.6, dashArray: "6 5", interactive: false },
-    ).addTo(corridorLayer);
-    document.querySelector("#track-key").textContent =
-      "The dashed graze limit joins sites where the star just grazes the smooth reference Moon. " +
-      "The outline estimates the band with at least " +
+      { color: "#154e85", weight: 3, dashArray: "14 5 2 5" },
+    )
+      .addTo(corridorLayer)
+      .bindTooltip("Smooth-Moon graze limit");
+    document.querySelector("#track-key span").textContent =
+      "The solid outline encloses the estimated band with at least " +
       value.minimum_crossings +
       " contacts from sampled cross-track cuts.";
   }
@@ -325,12 +328,12 @@ function showStationSightline(station) {
   sightLayer.clearLayers();
   const sight = station.sightline;
   const note = document.querySelector("#sightline");
-  note.hidden = !sight?.surface;
+  note.hidden = !sight;
   if (sight) {
     L.polyline([stationPoint(station), localPoint(...sight.end)], {
       color: "#3d6070",
       weight: 3,
-      dashArray: "5 4",
+      dashArray: "1 5",
       interactive: false,
     }).addTo(sightLayer);
     const surface = sight.surface;
@@ -346,8 +349,8 @@ function showStationSightline(station) {
         .bindTooltip("Mapped obstruction");
     }
     note.textContent = surface
-      ? `${surface.margin < 0 && surface.point ? "Red dot · mapped obstruction" : "Mapped surface"} ${Math.abs(surface.margin).toFixed(1)}° ${surface.margin < 0 ? "above" : "below"} target at ${surface.distance} m.`
-      : "";
+      ? `Dotted line toward the star · ${surface.margin < 0 && surface.point ? "red dot at mapped obstruction" : "mapped surface"} ${Math.abs(surface.margin).toFixed(1)}° ${surface.margin < 0 ? "above" : "below"} target at ${surface.distance} m.`
+      : "Dotted line toward the star.";
     const location = { lat: station.latitude, lng: station.longitude };
     const azimuth = sight.azimuth[1].toFixed(2),
       altitude = sight.altitude[1].toFixed(2);

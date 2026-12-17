@@ -77,8 +77,6 @@ def model_sources(campaign, predicted):
     circumstances = campaign.get("circumstances", {})
     provenance = campaign.get("provenance", {})
     notes = []
-    if time := provenance.get("computed_utc"):
-        notes.append(ModelNote("Calculated at", time))
     if steps := circumstances.get("aperture_enu_m_per_m"):
         where = f"station {site['name']}" if site else "the mean-limit origin"
         outward, clockwise = (
@@ -92,13 +90,26 @@ def model_sources(campaign, predicted):
                 f"The clockwise shifts are {clockwise} m.",
             )
         )
+    references = list(event_references(event))
+    if time := provenance.get("computed_utc"):
+        references.append(ModelNote("Calculated at", time))
     return [
-        *notes,
-        *astrometry_notes(campaign, event, circumstances),
-        *light_path_notes(campaign, event, circumstances),
-        *terrain_notes(campaign, site, circumstances),
-        *aperture_notes(predicted),
-        *event_references(event),
+        (
+            "Stellar ray at the Moon",
+            [
+                *astrometry_notes(campaign, event, circumstances),
+                *light_path_notes(campaign, event, circumstances),
+                *notes,
+            ],
+        ),
+        (
+            "Skyline and contact interpretation",
+            [
+                *terrain_notes(campaign, site, circumstances),
+                *aperture_notes(predicted, circumstances),
+            ],
+        ),
+        ("Prediction record", references),
     ]
 
 
@@ -112,7 +123,7 @@ def duration_range(seconds):
     return f"{values[0]}–{values[1]} {unit}"
 
 
-def aperture_notes(stations):
+def aperture_notes(stations, circumstances):
     warnings = {
         s["terrain_error_warning"] for s in stations if s.get("terrain_error_warning")
     }
@@ -133,10 +144,16 @@ def aperture_notes(stations):
     optical = [
         v for s in stations for p in s.get("fresnel_s", []) for v in p if v is not None
     ]
-    if optical:
+    if optical or "light_time_s" in circumstances:
+        text = "For a point source at a sharp edge"
+        if "light_time_s" in circumstances:
+            length = fresnel_length(circumstances["light_time_s"])
+            text += f", one Fresnel length at 550 nm is {length:.1f} m"
+        if optical:
+            text += f", with crossing times of {duration_range(optical)} normal to regular edges across the array"
         yield ModelNote(
             "Optical transition",
-            f"At regular crossings one Fresnel length normal to the edge takes {duration_range(optical)} across the array.",
+            text + ".",
         )
 
 
@@ -203,7 +220,7 @@ def astrometry_notes(campaign, event, circumstances):
             else "."
         )
         if "ray_shifts_m" in circumstances:
-            text += f" Using passage-time orientation shifts the sampled location on the reference sphere by {circumstances['light_time_rotation_m']:.2g} m relative to reception-time orientation."
+            text += f" Lunar rotation during light travel changes the reference-sphere terrain sampling point by {circumstances['light_time_rotation_m']:.2g} m at fixed ray."
         elif "light_time_translation_km" in circumstances:
             text += (
                 f" Over that time the barycentric centre moves {circumstances['light_time_translation_km']:.2g} km across "
@@ -334,7 +351,7 @@ def terrain_notes(campaign, site, circumstances):
                 ("Height errors", "https://doi.org/10.3847/PSJ/acf3e1"),
             )
     if field := campaign.get("crests"):
-        terrain += f" Interior crests sampled every {field['depth_step_m']:g} m in depth and {field['time_step_s']:g} s in time"
+        terrain += f" Interior crest sampling is approximately {field['depth_step_m']:.2g} m in depth and {field['time_step_s']:.2g} s in time"
         if "prominence_m" in field:
             terrain += f" with minimum prominence {field['prominence_m']:.0f} m"
         terrain += "."
@@ -365,11 +382,6 @@ def terrain_notes(campaign, site, circumstances):
                 timing.append(
                     f"Maximum absolute time difference of contacts paired in time order {1000 * comparison['max_contact_shift_s']:.2g} ms."
                 )
-    if "light_time_s" in circumstances:
-        fresnel = fresnel_length(circumstances["light_time_s"])
-        timing.append(
-            f"Point source, sharp edge. Fresnel length {fresnel:.1f} m at 550 nm."
-        )
     if timing:
         yield ModelNote("Contact timing", " ".join(timing))
     if not site and campaign.get("transect") and not campaign.get("active_station"):
@@ -419,6 +431,19 @@ def profile_caption(campaign, *, separate_tracks=False):
         notes.append(
             f"Zero follows {ray}. Terrain above a station’s ray hides the star."
         )
+        if track := campaign.get("axis_angle_track"):
+            time, angle = np.asarray(track).T
+            if time[-1] > time[0]:
+                sweep = np.unwrap(np.radians(angle))
+                speed = (
+                    1000
+                    * REFERENCE_KM
+                    * abs(sweep[-1] - sweep[0])
+                    / (time[-1] - time[0])
+                )
+                notes.append(
+                    f"Mean along-limb scan speed on the reference circle is {speed:,.0f} m/s over the plotted interval."
+                )
         if campaign.get("station_limb_tracks"):
             if separate_tracks:
                 notes.append(

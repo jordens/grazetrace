@@ -1,10 +1,10 @@
 <section id="contacts">
-  {% set contact_columns = 2 + angles %}
+  {% set contact_columns = 2 + angles + rates %}
   {% set interval_columns = 1 + (1 + angles if extrema else 0) %}
   <h2>Contact times</h2>
   <div class="contact-table">
     <table>
-      {% if epoch %}<caption>Reception times in seconds from {{ epoch }}</caption>{% endif %}
+      {% if epoch or angles or rates %}<caption>{% if epoch %}Reception times in seconds from {{ epoch }}. {% endif %}{% if angles %}Axis angles increase eastward from projected lunar north. {% endif %}{% if rates %}Radial rate is the change in skyline height relative to the stellar ray, positive as the skyline rises across the star.{% endif %}</caption>{% endif %}
       <thead>
         <tr>
           <th rowspan="2" scope="col">Station</th>
@@ -15,6 +15,7 @@
           <th>D/R</th>
           <th>Time (s)</th>
           {% if angles %}<th>Axis angle (°)</th>{% endif %}
+          {% if rates %}<th>Radial rate (m/s)</th>{% endif %}
           <th>Duration (s)</th>
           {% if extrema %}<th>Extreme (m)</th>{% if angles %}<th>Angle at extreme (°)</th>{% endif %}{% endif %}
         </tr>
@@ -41,6 +42,7 @@
                 <td>{{ row.time }}</td>
               {% endif %}
               {% if angles %}<td>{{ row.angle }}</td>{% endif %}
+              {% if rates %}<td>{{ row.rate }}</td>{% endif %}
               <td{% if row.interval %} class="interval"{% endif %}>{{ row.interval.duration if row.interval else "" }}{% if row.interval and row.interval.sensitive %} *{% endif %}</td>
               {% if extrema %}
                 <td{% if row.interval %} class="interval"{% endif %}>{{ row.interval.peak if row.interval else "" }}{% if row.interval and row.interval.shallow %} †{% endif %}</td>

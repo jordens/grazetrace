@@ -4,7 +4,7 @@ from math import floor
 
 import numpy as np
 
-from .campaign import contact_indices
+from .campaign import contact_indices, station_radial_rates
 from .templating import display_utc, render_page
 
 
@@ -23,6 +23,7 @@ class StationContacts:
         self.times = np.ravel(site["dark"])
         self.clipped_start, self.clipped_end = site.get("clipped", (False, False))
         self.track = track
+        self.rates = station_radial_rates(site)
         missing = [(None, None)] * len(site["dark"])
         self.errors = site.get("terrain_contact_errors", missing)
 
@@ -38,11 +39,17 @@ class StationContacts:
         return f"{round(value, 3) % 360:.3f}" if np.isfinite(value) else "—"
 
     def contact_row(self, index):
+        rate = self.rates[index // 2][index % 2] if self.rates is not None else None
         return {
             "index": index,
             "kind": "R" if index % 2 else "D",
             "time": f"{self.times[index]:.3f}",
             "angle": self.angle("contact_angle_deg", index, self.times[index]),
+            "rate": np.format_float_positional(
+                rate, precision=2, fractional=False, sign=True, trim="-"
+            )
+            if rate is not None
+            else "—",
         }
 
     def following_interval(self, index, fresnel_length_m):
@@ -167,5 +174,6 @@ def contact_table(
         epoch=display_utc(epoch) if epoch else None,
         notes=notes,
         angles=angles,
+        rates=any(row["rate"] != "—" for group in groups for row in group["rows"]),
         extrema=extrema,
     )
