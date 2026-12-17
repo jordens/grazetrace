@@ -1,7 +1,26 @@
 /* global L */
-/* exported stationKml */
+/* exported stationKml, stationWindow */
 
-function stationKml(title, stations, guide, corridor) {
+function stationWindow(epoch, site) {
+  if (!site.window || !Number.isFinite(Date.parse(epoch))) return "";
+  const bounds = site.window.map((offset, i) => {
+    const instant = Date.parse(epoch) / 1000 + offset;
+    return new Date(
+      (i ? Math.ceil(instant) : Math.floor(instant)) * 1000,
+    ).toISOString();
+  });
+  return (
+    "Prediction window " +
+    bounds[0].slice(0, 19).replace("T", " ") +
+    "–" +
+    (bounds[0].slice(0, 10) === bounds[1].slice(0, 10)
+      ? bounds[1].slice(11, 19)
+      : bounds[1].slice(0, 19).replace("T", " ")) +
+    " UTC"
+  );
+}
+
+function stationKml(event, stations, guide, corridor) {
   const ns = "http://www.opengis.net/kml/2.2";
   const xml = document.implementation.createDocument(ns, "kml", null);
   function element(parent, tag, text) {
@@ -11,11 +30,18 @@ function stationKml(title, stations, guide, corridor) {
     return child;
   }
   const doc = element(xml.documentElement, "Document");
-  element(doc, "name", title);
+  element(doc, "name", event.epoch.slice(0, 10) + " · " + event.title);
+  const issue = event.prediction?.provenance;
   element(
     doc,
     "description",
-    document.querySelector('meta[name="generator"]').content,
+    [
+      document.querySelector('meta[name="generator"]').content,
+      issue?.computed_utc && "Calculated " + issue.computed_utc,
+      issue?.replay_sha256 && "Prediction inputs " + issue.replay_sha256,
+    ]
+      .filter(Boolean)
+      .join("\n"),
   );
   function folder(name) {
     const group = element(doc, "Folder");
@@ -49,6 +75,7 @@ function stationKml(title, stations, guide, corridor) {
     const geometry = element(mark, "LineString");
     element(geometry, "tessellate", "1");
     coordinates(geometry, points);
+    return mark;
   }
   const pins = folder("Stations");
   const bearings = folder("Stellar bearings · 200 m on the ground");
@@ -62,10 +89,21 @@ function stationKml(title, stations, guide, corridor) {
     const mark = placemark(
       pins,
       site.name,
-      "Aperture height above ellipsoid: " +
-        site.height +
-        " m" +
-        (source ? " (" + source + ")" : ""),
+      [
+        "Aperture height above ellipsoid: " +
+          site.height +
+          " m" +
+          (source ? " (" + source + ")" : ""),
+        stationWindow(event.timeline_epoch, site),
+        site.sightline &&
+          "Star at closest approach · azimuth " +
+            site.sightline.azimuth[1].toFixed(2) +
+            "°, altitude " +
+            site.sightline.altitude[1].toFixed(2) +
+            "°",
+      ]
+        .filter(Boolean)
+        .join("\n"),
     );
     const pin = element(mark, "Point");
     if (Number.isFinite(site.height_above_ground_m)) {
@@ -73,18 +111,16 @@ function stationKml(title, stations, guide, corridor) {
       coordinates(pin, [[...position, site.height_above_ground_m]]);
     } else coordinates(pin, [position]);
     if (site.sightline) {
-      const { azimuth, altitude, end } = site.sightline;
-      line(
-        bearings,
-        site.name,
-        [position, end],
-        "ff70603d",
-        "At closest approach: azimuth " +
-          azimuth[1].toFixed(2) +
-          "°, altitude " +
-          altitude[1].toFixed(2) +
-          "°.",
-      );
+      const { end, surface } = site.sightline;
+      line(bearings, site.name, [position, end], "ff70603d");
+      if (surface?.point && surface.margin < 0)
+        coordinates(
+          element(
+            placemark(bearings, site.name + " · mapped obstruction"),
+            "Point",
+          ),
+          [surface.point],
+        );
     }
     if (guide?.station_parallels?.[i])
       line(
@@ -94,8 +130,66 @@ function stationKml(title, stations, guide, corridor) {
         "ff756647",
       );
   }
-  if (guide?.points.length)
-    line(guides, "Reference transect", guide.points, "ff756647");
+  if (guide?.points.length) {
+    line(
+      guides,
+      "Cross-track transect",
+      guide.points,
+      "ff756647",
+      "Vertices follow increasing cross-track offset.",
+    );
+    const zero = guide.offsets.indexOf(0);
+    if (zero >= 0)
+      coordinates(element(placemark(guides, "Cross-track zero"), "Point"), [
+        guide.points[zero],
+      ]);
+    if (guide.offsets.at(-1) > 0)
+      coordinates(
+        element(
+          placemark(
+            guides,
+            "+" + Math.round(guide.offsets.at(-1)) + " m cross-track",
+          ),
+          "Point",
+        ),
+        [guide.points.at(-1)],
+      );
+  }
+  if (guide?.scan) {
+    const scan = guide.scan;
+    const group = folder("Lunar limb scan");
+    const utc = scan.points.map(([, , seconds]) =>
+      new Date(
+        Date.parse(scan.epoch) + Math.round(seconds * 1000),
+      ).toISOString(),
+    );
+    const mark = line(
+      group,
+      "Lunar limb scan",
+      scan.points.map(([lat, lon]) => [lat, lon]),
+      "ff682580",
+      "Successive reception times at ellipsoidal aperture height " +
+        scan.height_m.toFixed(1) +
+        " m. Occulted toward " +
+        scan.dark_bearing.toFixed(1) +
+        "° true.",
+    );
+    const extra = xml.createElementNS(ns, "ExtendedData");
+    mark.insertBefore(extra, mark.lastElementChild);
+    const data = element(extra, "Data");
+    data.setAttribute("name", "vertexUtc");
+    element(data, "value", utc.join(" "));
+    for (const i of new Set([0, Math.floor(utc.length / 2), utc.length - 1])) {
+      const [lat, lon] = scan.points[i];
+      coordinates(
+        element(
+          placemark(group, utc[i].slice(11, -1) + " UTC", utc[i]),
+          "Point",
+        ),
+        [[lat, lon]],
+      );
+    }
+  }
   if (corridor?.nodes.length >= 2) {
     const regional = folder("Regional scouting");
     const nodes = corridor.nodes;

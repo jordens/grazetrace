@@ -50,7 +50,7 @@ def placement_guide(campaign, limits, band):
     points = ground_point(origin, across, local_offsets)
     transect = np.column_stack((points.lat.deg, points.lon.deg)).tolist()
     parallels = []
-    for site in campaign["stations"]:
+    for site in stations_outermost_first(campaign):
         points = ground_point(location(site), along, extent)
         parallels.append(np.column_stack((points.lat.deg, points.lon.deg)).tolist())
     return {

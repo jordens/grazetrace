@@ -1,4 +1,4 @@
-/* global L, addStationLayers, fileSlug, downloadFile, stationKml, saveProject, downloadProject */
+/* global L, addStationLayers, fileSlug, downloadFile, stationKml, stationWindow, saveProject, downloadProject */
 
 const initial = JSON.parse(document.getElementById("map-data").textContent);
 const { roads, editable } = initial;
@@ -294,7 +294,7 @@ if (eventPlan) {
   const kml = document.querySelector("#save-kml");
   kml.onclick = () =>
     download(
-      stationKml(eventPlan.title, stations, guide, corridor),
+      stationKml(eventPlan, stations, guide, corridor),
       "station-map.kml",
     );
   const save = document.querySelector("#save-plan");
@@ -321,10 +321,19 @@ function showStationSightline(station) {
     "Station " + station.name;
   const link = document.querySelector("#station-link");
   const links = document.querySelector("#site-views");
-  links.replaceChildren(link);
+  const osm = document.querySelector("#osm-link");
+  links.replaceChildren(link, " · ", osm);
+  link.textContent = "Directions to " + station.name + " in Google Maps";
   link.href =
-    "https://www.google.com/maps/search/?api=1&query=" +
+    "https://www.google.com/maps/dir/?api=1&destination=" +
     encodeURIComponent(station.latitude + "," + station.longitude);
+  osm.href =
+    "https://www.openstreetmap.org/?" +
+    new URLSearchParams({ mlat: station.latitude, mlon: station.longitude }) +
+    "#map=18/" +
+    station.latitude +
+    "/" +
+    station.longitude;
   sightLayer.clearLayers();
   const sight = station.sightline;
   const note = document.querySelector("#sightline");
@@ -439,15 +448,24 @@ function drawStationPin(site) {
   const pin = L.marker(stationPoint(site), {
     icon,
     draggable: editable,
-    interactive: !fixedStation,
-    keyboard: !fixedStation,
     title: site.name,
     autoPanOnFocus: false,
   }).addTo(map);
   stationPins.set(site.name, pin);
   const currentSite = () =>
     stations.find((station) => station.name === site.name);
-  if (!fixedStation) pin.on("click", () => selectStation(currentSite()));
+  if (fixedStation) {
+    const popup = document.createElement("div");
+    const heading = document.createElement("strong");
+    heading.textContent = "Station " + site.name;
+    popup.append(heading);
+    for (const detail of [
+      site.latitude.toFixed(5) + "°, " + site.longitude.toFixed(5) + "°",
+      stationWindow(initial.epoch, site),
+    ].filter(Boolean))
+      popup.append(document.createElement("br"), detail);
+    pin.bindPopup(popup);
+  } else pin.on("click", () => selectStation(currentSite()));
 
   if (editing)
     pin.on("dragend", async () => {

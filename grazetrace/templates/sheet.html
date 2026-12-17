@@ -37,7 +37,7 @@
     {{ script("vendor/leaflet/leaflet.js", standalone) }}
     {{ script("static/basemaps.js", standalone) }}
     {{ script("static/station-layers.js", standalone) }}
-    {% if map_data.event %}{{ script("static/kml.js", standalone) }}{% endif %}
+    {{ script("static/kml.js", standalone) }}
     {% if editable %}
       <script type="module" src="/static/station-editor.js"></script>
     {% else %}

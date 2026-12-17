@@ -40,7 +40,8 @@
   <p id="sightline" hidden></p>
   <p id="station-links">
     <span id="site-views">
-      <a id="station-link" target="_blank" rel="noopener noreferrer">Location in Google Maps</a>
+      <a id="station-link" target="_blank" rel="noopener noreferrer">Google Maps directions</a>
+      · <a id="osm-link" target="_blank" rel="noopener noreferrer">OpenStreetMap pin</a>
     </span>
     {% if chart %} · {% include "finding-chart.html" %}{% endif %}
   </p>
@@ -71,7 +72,7 @@
       </form>
     {% endif %}
     {% if map_data.event %}
-      <button type="button" id="save-kml">Export Google Earth KML</button>
+      <button type="button" id="save-kml">Download station array (KML)</button>
     {% endif %}
   </div>
   <output class="progress" aria-live="polite"></output>

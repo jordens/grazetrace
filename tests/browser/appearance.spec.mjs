@@ -29,15 +29,81 @@ test("the station sheet links contacts offline and prints in light", async ({
     mapData.event.prediction.provenance,
   );
   const kmlDownload = page.waitForEvent("download");
-  await page.getByRole("button", { name: "Export Google Earth KML" }).click();
-  const description = await page.evaluate(
-    (source) =>
-      new DOMParser()
-        .parseFromString(source, "application/xml")
-        .querySelector("Document > description").textContent,
+  await page
+    .getByRole("button", { name: "Download station array (KML)" })
+    .click();
+  const exported = await page.evaluate(
+    (source) => {
+      const doc = new DOMParser().parseFromString(source, "application/xml");
+      const scan = doc
+        .querySelector('Data[name="vertexUtc"]')
+        ?.closest("Placemark");
+      return {
+        description: doc.querySelector("Document > description").textContent,
+        vertices: scan
+          ?.querySelector("coordinates")
+          .textContent.split(" ")
+          .map((p) => p.split(",").map(Number)),
+        times: scan?.querySelector("Data value").textContent.split(" "),
+      };
+    },
     await text(await (await kmlDownload).createReadStream()),
   );
-  expect(description).toBe(generator);
+  expect(exported.description).toContain(generator);
+  expect(exported.description).toContain(
+    saved.prediction.provenance.replay_sha256,
+  );
+  const scan = mapData.guide?.scan;
+  if (scan) {
+    expect(exported.vertices).toHaveLength(scan.points.length);
+    expect(exported.times).toEqual(
+      scan.points.map(([, , seconds]) =>
+        new Date(
+          Date.parse(scan.epoch) + Math.round(seconds * 1000),
+        ).toISOString(),
+      ),
+    );
+    for (const i of [
+      0,
+      Math.floor(scan.points.length / 2),
+      scan.points.length - 1,
+    ]) {
+      const [lat, lon] = scan.points[i];
+      expect(exported.vertices[i]).toHaveLength(2);
+      expect(exported.vertices[i][0]).toBeCloseTo(lon, 6);
+      expect(exported.vertices[i][1]).toBeCloseTo(lat, 6);
+    }
+  }
+  const other = mapData.stations.find((s) => s.name !== mapData.active);
+  if (other) {
+    const directions = page.locator("#station-link");
+    const active = mapData.stations.find((s) => s.name === mapData.active);
+    const destination = await directions.getAttribute("href");
+    expect(new URL(destination).searchParams.get("destination")).toBe(
+      active.latitude + "," + active.longitude,
+    );
+    const osm = new URL(await page.locator("#osm-link").getAttribute("href"));
+    expect(
+      [osm.searchParams.get("mlat"), osm.searchParams.get("mlon")].map(Number),
+    ).toEqual([active.latitude, active.longitude]);
+    await page
+      .locator("#map .station-pin")
+      .getByText(mapData.labels[other.name], { exact: true })
+      .locator("..")
+      .focus();
+    await page.keyboard.press("Enter");
+    await expect(page.locator(".leaflet-popup-content")).toContainText(
+      "Station " + other.name,
+    );
+    await expect(page.locator(".leaflet-popup-content")).toContainText(
+      "Prediction window",
+    );
+    await expect(directions).toHaveAttribute("href", destination);
+    await expect(page.locator("#station-heading")).toHaveText(
+      "Station " + mapData.active,
+    );
+    await page.keyboard.press("Escape");
+  }
   for (const site of mapData.stations) {
     const result = saved.prediction.stations[site.name];
     expect(result.dark).toEqual(site.dark);
