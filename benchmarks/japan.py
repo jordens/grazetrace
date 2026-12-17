@@ -9,12 +9,11 @@ from zipfile import ZipFile
 import numpy as np
 import rasterio
 import spiceypy as spice
-from astropy import units as u
 from astropy.coordinates import Angle
 from astropy.time import Time
 from astropy.utils import iers
 from scipy.ndimage import map_coordinates
-from sequence import audit
+from sequence import Recording
 
 from grazetrace.fetch import (
     KERNELS,
@@ -124,20 +123,6 @@ def instruments(target, geoid, archive):
             )
 
 
-def recorded_window(rows):
-    contacts = [r for r in rows if r["Phen"] in ("D", "R")]
-    times = Time([r["Obs"] for r in contacts])
-    # Compare the contact sequence inside the reported span, allowing
-    # one matching tolerance at either end within known recording limits.
-    start = times[0] - 1 * u.s
-    end = times[-1] + 1 * u.s
-    if rows[0]["Phen"] == "S":
-        start = max(start, Time(rows[0]["Obs"]))
-    if rows[-1]["Phen"] == "E":
-        end = min(end, Time(rows[-1]["Obs"]))
-    return contacts, times, start, end
-
-
 def nearest_radii(terrain, points):
     if isinstance(terrain, PolarLola):
         pixels = terrain.pixel_coordinates(points)
@@ -197,11 +182,12 @@ def replay(target, args):
     )
     epoch = Time(stations[0][1][0]["Obs"])
     star = tuple(propagated_star(catalogue, epoch))
-    records = [(site, rows, *recorded_window(rows)) for site, rows in stations]
+    records = [(site, Recording(rows)) for site, rows in stations]
     name = args.terrain
     if not name:
         windows = [
-            (location(site), start, end) for site, _, _, _, start, end in records
+            (location(site), recording.start, recording.end)
+            for site, recording in records
         ]
         name = scan_terrain(args.data, *window_meridians(windows, star))
     print(target, name, flush=True)
@@ -216,54 +202,32 @@ def replay(target, args):
     duration = np.zeros((2, 3))
     interior_counts = np.zeros(2, dtype=int)
     association = defaultdict(lambda: np.zeros(2, dtype=int))
-    for site, rows, contacts, times, start, end in records:
-        centre = start + (end - start) / 2
-        half = (end - start).sec / 2
+    for site, recording in records:
+        half = recording.half
         coords = tuple(site[k] for k in ("longitude", "latitude", "height"))
         _, dark, _ = station_contacts(
             terrain,
             coords,
             star,
-            centre.isot,
+            recording.centre.isot,
             half,
             int(np.ceil(2 * half / 0.25)),
             args.subdivisions,
         )
-        predicted = np.ravel(dark)
+        dark = np.asarray(dark).reshape(-1, 2)
+        predicted = dark.ravel()
         kinds = np.tile(["D", "R"], len(dark))
         interior = abs(predicted) < half
         predicted, kinds = predicted[interior], kinds[interior]
-        obs = (times - centre).sec
-        good = np.array(
-            [
-                r["Meth1"] == r["Time"] == "G"
-                and r["Cert"] == "1"
-                and not r["DupErr"]
-                and not r["Valid"]
-                and 0 < float(r["Accur"] or 0) <= 0.050
-                for r in contacts
-            ]
-        )
-        if good.any():
-            geometry = shadow_track(location(site), times[good], np.asarray(star))
+        times = recording.times[recording.quality]
+        if len(times):
+            geometry = shadow_track(location(site), times, np.asarray(star))
             gaps.extend(clearance(terrain, *geometry))
             if args.compare_interpolation:
                 differences.extend(interpolation_differences(terrain, geometry))
-        good &= np.array([not r["Double"] for r in contacts])
-        nearest = np.full(len(obs), -1) if args.audit else None
-        if args.audit and predicted.size:
-            distance = np.where(
-                kinds == np.array([r["Phen"] for r in contacts])[:, None],
-                abs(obs[:, None] - predicted[None, :]),
-                np.inf,
-            )
-            j = distance.argmin(axis=1)
-            i = np.arange(len(obs))
-            paired = (distance[i, j] <= 1) & (distance.argmin(axis=0)[j] == i)
-            nearest[paired] = j[paired]
-        span, scores, ties, links, topology, flashes = audit(
-            rows, contacts, obs, good, dark, predicted, kinds, nearest
-        )
+        span, topology = recording.state_disagreement(dark)
+        links, ties = recording.alignments(predicted, kinds, audit=args.audit)
+        scores = {label: recording.pair_counts(pairs) for label, pairs in links.items()}
         duration += span
         interior_counts += topology
         if args.audit:
@@ -283,14 +247,22 @@ def replay(target, args):
                 if old != new:
                     print(
                         "Record",
-                        contacts[i]["recno"],
+                        recording.rows[i]["recno"],
                         "prediction index (legacy, edit):",
                         old,
                         new,
                     )
-        errors.extend(obs[i] - predicted[j] for i, j in links["ordered"].items())
+        errors.extend(
+            recording.offset[i] - predicted[j] for i, j in links["ordered"].items()
+        )
         matched, recovered = scores["ordered"]
-        result = [good.sum(), matched, len(predicted), flashes, recovered]
+        result = [
+            recording.eligible.sum(),
+            matched,
+            len(predicted),
+            len(recording.flashes),
+            recovered,
+        ]
         counts += result
         print(site["name"], f"{site['latitude']:.5f}", *result, flush=True)
     print("total (eligible, matched, predicted, flashes, recovered)", *counts)

@@ -3,7 +3,7 @@ from itertools import combinations
 
 import numpy as np
 
-from benchmarks.sequence import audit, edit_pairs
+from benchmarks.sequence import Recording, edit_pairs
 
 
 class SequenceScore(unittest.TestCase):
@@ -34,21 +34,19 @@ class SequenceScore(unittest.TestCase):
                 "Phen": kind,
                 "Double": "",
                 "Obs": f"2023-08-11T00:00:0{i}",
-                "Accur": "0.1",
+                "Accur": "0.05",
+                "Meth1": "G",
+                "Time": "G",
+                "Cert": "1",
+                "Valid": "",
+                "DupErr": "",
             }
             for i, kind in enumerate("DRBRD")
         ]
-        contacts = [r for r in rows if r["Phen"] != "B"]
-        span, counts, _, _, topology, _ = audit(
-            rows,
-            contacts,
-            np.array([0, 1, 3, 4]),
-            np.ones(4, dtype=bool),
-            [[0, 0.75], [2, 3.5]],
-            np.array([0, 0.75, 2, 3.5]),
-            np.array(list("DRDR")),
-            np.array([0, 1, -1, -1]),
-        )
-        np.testing.assert_allclose(span, [[2, 0.25, 0.5], [1.6, 0.15, 0.4]])
-        self.assertEqual(counts["ordered"][1], 0)
+        recording = Recording(rows)
+        dark = np.array([[0, 0.75], [2, 3.5]]) + recording.offset[0]
+        span, topology = recording.state_disagreement(dark)
+        links, _ = recording.alignments(dark.ravel(), np.array(list("DRDR")))
+        np.testing.assert_allclose(span, [[2, 0.25, 0.5], [1.8, 0.2, 0.45]])
+        self.assertEqual(recording.pair_counts(links["ordered"])[1], 0)
         self.assertEqual(topology, (0, 0))

@@ -3,6 +3,7 @@
 from itertools import pairwise
 
 import numpy as np
+from astropy import units as u
 from astropy.time import Time
 
 from grazetrace.reduction import match_contacts
@@ -33,97 +34,117 @@ def edit_pairs(times, kinds, predicted, phases, scale, forbidden=None):
     return cost[m, n], pairs
 
 
-def audit(rows, contacts, obs, good, dark, predicted, phases, legacy):
-    """Restrict the state score to adjacent, unlabelled, qualified D/R edges."""
-    included = {r["recno"]: i for i, r in enumerate(contacts) if good[i]}
-    # Columns: scored duration, missed dark time, extra dark time.
-    # Rows: nominal endpoints and interval interiors beyond both timing tolerances.
-    durations = np.zeros((2, 3))
-    missing_dark = extra_flash = 0
-    flashes = []
-    dark = np.asarray(dark).reshape(-1, 2)
-    for a, b in pairwise(rows):
-        if a["recno"] not in included or b["recno"] not in included:
-            continue
-        i, j = included[a["recno"]], included[b["recno"]]
-        if a["Phen"] == b["Phen"] or a["Double"] or b["Double"]:
-            continue
-        if a["Phen"] == "R":
-            flashes.append((i, j))
-        left, right = obs[[i, j]]
-        for interior, (start, end) in enumerate(
-            (
-                (left, right),
-                (left + float(a["Accur"]), right - float(b["Accur"])),
-            )
-        ):
-            if end <= start:
-                continue
-            covered = np.maximum(
-                0, np.minimum(end, dark[:, 1]) - np.maximum(start, dark[:, 0])
-            ).sum()
-            result = durations[interior]
-            result[0] += end - start
-            if a["Phen"] == "D":
-                result[1] += end - start - covered
-                if interior:
-                    missing_dark += int(covered == 0)
-                    extra_flash += np.count_nonzero(
-                        (dark[:-1, 1] > start) & (dark[1:, 0] < end)
-                    )
-            else:
-                result[2] += covered
+class Recording:
+    """One station's original rows, on the clock used for its prediction."""
 
-    alignments = {"ordered": {}}
-    if legacy is not None:
-        alignments["legacy"] = {
-            i: int(j) for i, j in enumerate(legacy) if good[i] and j >= 0
-        }
-        alignments.update((name, {}) for name in ("edit0.5", "edit1", "edit2"))
-    # S/E censor coverage. Other reported phenomena or excluded edges interrupt
-    # our knowledge of the sequence; candidates may not cross those epochs.
-    origin = Time(contacts[0]["Obs"])
-    breaks = (
-        [-np.inf]
-        + [
-            (Time(r["Obs"]) - origin).sec + obs[0]
-            for r in rows
-            if r["recno"] not in included
-        ]
-        + [np.inf]
-    )
-    ambiguous = 0
-    for left, right in pairwise(breaks):
-        ii = [i for i in included.values() if left < obs[i] < right]
-        jj = np.flatnonzero((left < predicted) & (predicted < right))
-        if not ii or not len(jj):
-            continue
-        t, k = obs[ii], [contacts[i]["Phen"] for i in ii]
-        p, h = predicted[jj], phases[jj]
-        ordered = match_contacts(t, k, p, h, 1)
-        alignments["ordered"].update((ii[i], jj[j]) for i, j in ordered.items())
-        if legacy is None:
-            continue
-        for scale in (0.5, 1, 2):
-            best, pairs = edit_pairs(t, k, p, h, scale)
-            alignments[f"edit{scale}"].update((ii[i], jj[j]) for i, j in pairs.items())
-            if scale == 1:
-                ambiguous += sum(
-                    abs(edit_pairs(t, k, p, h, scale, pair)[0] - best) < 1e-9
-                    for pair in pairs.items()
-                )
-    counts = {
-        name: (
-            len(pairs),
-            sum(a in pairs and pairs.get(b) == pairs[a] + 1 for a, b in flashes),
+    def __init__(self, rows):
+        self.rows = rows
+        self.times = Time([r["Obs"] for r in rows])
+        self.kinds = np.array([r["Phen"] for r in rows])
+        self.contacts = np.flatnonzero(np.isin(self.kinds, ["D", "R"]))
+        start = self.times[self.contacts[0]] - 1 * u.s
+        end = self.times[self.contacts[-1]] + 1 * u.s
+        self.start = max(start, self.times[0]) if self.kinds[0] == "S" else start
+        self.end = min(end, self.times[-1]) if self.kinds[-1] == "E" else end
+        self.half = (self.end - self.start).sec / 2
+        self.centre = self.start + (self.end - self.start) / 2
+        self.offset = (self.times - self.centre).sec
+        self.quality = np.zeros(len(rows), dtype=bool)
+        for i in self.contacts:
+            r = rows[i]
+            self.quality[i] = (
+                r["Meth1"] == r["Time"] == "G"
+                and r["Cert"] == "1"
+                and not r["DupErr"]
+                and not r["Valid"]
+                and 0 < float(r["Accur"] or 0) <= 0.050
+            )
+        self.eligible = self.quality & np.array([not r["Double"] for r in rows])
+        self.intervals = np.flatnonzero(
+            self.eligible[:-1] & self.eligible[1:] & (self.kinds[:-1] != self.kinds[1:])
         )
-        for name, pairs in alignments.items()
-    }
-    return (
-        durations,
-        counts,
-        ambiguous,
-        alignments,
-        (missing_dark, extra_flash),
-        len(flashes),
-    )
+        self.flashes = self.intervals[self.kinds[self.intervals] == "R"]
+
+    def state_disagreement(self, dark):
+        """Rows: nominal and tolerance-trimmed. Columns: scored, missed dark, extra dark."""
+        durations = np.zeros((2, 3))
+        missing_dark = extra_flash = 0
+        for i in self.intervals:
+            left, right = self.offset[i : i + 2]
+            interior = (
+                left + float(self.rows[i]["Accur"]),
+                right - float(self.rows[i + 1]["Accur"]),
+            )
+            for trimmed, (start, end) in enumerate(((left, right), interior)):
+                if end <= start:
+                    continue
+                covered = np.maximum(
+                    0, np.minimum(end, dark[:, 1]) - np.maximum(start, dark[:, 0])
+                ).sum()
+                durations[trimmed, 0] += end - start
+                if self.kinds[i] == "R":
+                    durations[trimmed, 2] += covered
+                else:
+                    durations[trimmed, 1] += end - start - covered
+                    if trimmed:
+                        missing_dark += int(covered == 0)
+                        extra_flash += np.count_nonzero(
+                            (dark[:-1, 1] > start) & (dark[1:, 0] < end)
+                        )
+        return durations, (missing_dark, extra_flash)
+
+    def alignments(self, predicted, phases, *, audit=False):
+        """Pair row and prediction indices inside uninterrupted recording segments."""
+        links = {"ordered": {}}
+        if audit:
+            links["legacy"] = self.reciprocal_pairs(predicted, phases)
+            links.update((f"edit{s}", {}) for s in (0.5, 1, 2))
+        ties = 0
+        breaks = [-np.inf, *self.offset[~self.eligible], np.inf]
+        for left, right in pairwise(breaks):
+            ii = np.flatnonzero(
+                self.eligible & (left < self.offset) & (self.offset < right)
+            )
+            jj = np.flatnonzero((left < predicted) & (predicted < right))
+            if not len(ii) or not len(jj):
+                continue
+            sequence = self.offset[ii], self.kinds[ii], predicted[jj], phases[jj]
+            pairs = match_contacts(*sequence, 1)
+            links["ordered"].update((ii[i], jj[j]) for i, j in pairs.items())
+            if audit:
+                for scale in (0.5, 1, 2):
+                    best, pairs = edit_pairs(*sequence, scale)
+                    links[f"edit{scale}"].update(
+                        (ii[i], jj[j]) for i, j in pairs.items()
+                    )
+                    if scale == 1:
+                        ties += sum(
+                            abs(edit_pairs(*sequence, scale, pair)[0] - best) < 1e-9
+                            for pair in pairs.items()
+                        )
+        return links, ties
+
+    def reciprocal_pairs(self, predicted, phases):
+        """Historical audit: every D/R competes before applying the quality cut."""
+        if not len(predicted):
+            return {}
+        ii = self.contacts
+        distance = np.where(
+            self.kinds[ii, None] == phases,
+            abs(self.offset[ii, None] - predicted),
+            np.inf,
+        )
+        j = distance.argmin(axis=1)
+        i = np.arange(len(ii))
+        keep = (
+            self.eligible[ii]
+            & (distance[i, j] <= 1)
+            & (distance.argmin(axis=0)[j] == i)
+        )
+        return dict(zip(ii[keep], j[keep], strict=True))
+
+    def pair_counts(self, pairs):
+        complete = sum(
+            i in pairs and pairs.get(i + 1) == pairs[i] + 1 for i in self.flashes
+        )
+        return len(pairs), complete
