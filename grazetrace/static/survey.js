@@ -98,6 +98,29 @@ function localCircumstances(tr, row) {
   tr.cells[6].textContent = Math.round(moon) + "°";
 }
 
+map.on("click", (event) => {
+  const touch =
+    event.originalEvent?.pointerType === "touch" ||
+    event.originalEvent?.sourceCapabilities?.firesTouchEvents;
+  let distance = touch ? 22 : 12;
+  let hit;
+  for (const entry of entries) {
+    if (entry.tr.hidden) continue;
+    entry.lines.eachLayer((line) => {
+      const point = line.closestLayerPoint(event.layerPoint);
+      if (point && point.distance <= distance) {
+        hit = { entry, line, point };
+        distance = point.distance;
+      }
+    });
+  }
+  if (hit)
+    choose(
+      hit.entry,
+      nearest([hit.line.part], map.layerPointToLatLng(hit.point)),
+    );
+});
+
 function choose(entry, row) {
   if (selected) {
     selected.tr.classList.remove("active");
@@ -239,21 +262,20 @@ function rebuild() {
     tr.cells[3].textContent = path.limit;
     fragment.append(tr);
     for (const part of parts) {
-      L.polyline(
+      const line = L.polyline(
         part.rows.map((r) => r.slice(0, 2)),
         {
           dashArray: part.dash,
           color: "#245f85",
           weight: star.magnitude <= 1.5 ? 4 : 2.5,
-          bubblingMouseEvents: false,
           smoothFactor: 0,
         },
       )
         .bindTooltip(
           date + " · " + button.textContent + " · " + path.limit + " limit",
         )
-        .on("click", (e) => choose(entry, nearest([part], e.latlng)))
         .addTo(lines);
+      line.part = part;
     }
     entries.push(entry);
     if (

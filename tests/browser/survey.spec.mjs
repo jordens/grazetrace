@@ -3,10 +3,7 @@ import { execFileSync } from "node:child_process";
 import { pathToFileURL } from "node:url";
 import { test, expect } from "@playwright/test";
 
-test("magnitude changes preserve the map and a qualifying scout selection", async ({
-  page,
-}, info) => {
-  const file = info.outputPath("calendar.html");
+function writeCalendar(file, neighbour = false) {
   execFileSync("python", [
     "-c",
     `
@@ -18,10 +15,59 @@ star = {"identifiers":["XZ 1"], "source":"XZ80Q 1", "magnitude":4}
 survey = {"title":"Test calendar", "start":"2027-01-01", "end":"2027-03-01", "bbox":[0,0,2,2],
           "faintest":6.5, "eop_end":"2027-12-01", "catalogue_sha256":"test", "row_scale":MAP_ROW_SCALE.tolist(), "stars":{"1":star}}
 track = {"star":"1", "limit":"N", "deltas":encode_map_rows([[0,0,1798800000,5,8,-20,50,0,5.25],[1,1,1798800060,30,-15,30,50,3,29.75]])}
-Path(sys.argv[1]).write_text(render_page("survey.html", standalone=True, survey=survey, paths=[track]), encoding="utf-8")
+tracks = [track]
+if sys.argv[2] == "true":
+    survey["stars"]["2"] = dict(star, identifiers=["XZ 2"])
+    tracks.append(dict(track, star="2", deltas=encode_map_rows([[0.004,0,1798800000,30,-15,30,50,3,29.75],[1.004,1,1798800060,30,-15,30,50,3,29.75]])))
+Path(sys.argv[1]).write_text(render_page("survey.html", standalone=True, survey=survey, paths=tracks), encoding="utf-8")
 `,
     file,
+    String(neighbour),
   ]);
+}
+
+for (const touch of [false, true]) {
+  test(`nearby ${touch ? "tap" : "click"} selects the closest visible track`, async ({
+    browser,
+  }, info) => {
+    const file = info.outputPath("tracks.html");
+    writeCalendar(file, true);
+    const page = await browser.newPage({ hasTouch: touch, offline: true });
+    try {
+      await page.goto(pathToFileURL(file).href);
+      const positions = await page.evaluate(() => {
+        map.setView([0.9, 0.9], 12, { animate: false });
+        const origin = map.getContainer().getBoundingClientRect();
+        const point = map.latLngToContainerPoint([0.9, 0.9]);
+        return [point.x + origin.left, point.y + origin.top];
+      });
+      const pick = (offset) => {
+        const [x, y] = positions;
+        const d = offset / Math.sqrt(2);
+        return touch
+          ? page.touchscreen.tap(x + d, y + d)
+          : page.mouse.click(x + d, y + d);
+      };
+      await pick(30);
+      await expect(page.locator("tr.active")).toHaveCount(0);
+      await pick(touch ? 18 : 9);
+      const chosen = page.locator("tr.active button");
+      await expect(chosen).toHaveText("XZ 1");
+      // The second track is about eight pixels away on the other side.
+      // Bringing the first selection to the front must not steal its hit.
+      await pick(-7);
+      await expect(chosen).toHaveText("XZ 2");
+    } finally {
+      await page.close();
+    }
+  });
+}
+
+test("magnitude changes preserve the map and a qualifying scout selection", async ({
+  page,
+}, info) => {
+  const file = info.outputPath("calendar.html");
+  writeCalendar(file);
   await page.context().setOffline(true);
   await page.goto(pathToFileURL(file).href);
   const pan = (lat, lon) =>
