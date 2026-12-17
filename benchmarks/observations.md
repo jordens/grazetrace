@@ -52,6 +52,85 @@ The catalogue solutions are Gaia DR3 point sources propagated from J2016.0. The 
 
 **SAO 109952, 2020.** Use the ten contacts in the forecast screenshot and the eight archived video UTCs (reported accuracy 0.010 s). The forecast and telescope positions are 16 m apart. Replaying the fine grid at the forecast position gives the same eight contacts and changes the mean absolute residual from 0.056 s to 0.031 s. [Timings](south-leigh-2020.csv) · [Forecast screenshot](https://www.stargazer.me.uk/grazes/2020-02-27_GRAZE_S109952_SouthLeigh/780m%20South_GRAZPREP.JPG) · [Archived station and UTCs](https://vizier.cfa.harvard.edu/viz-bin/VizieR?-source=VI/132C/lunarocc&CatNum=109952&Graze=G)
 
+## State and sequence comparison on three arrays
+
+The state score counts seconds of disagreement at a fixed aperture. Score the
+interval between adjacent original, eligible, oppositely labelled contacts.
+Exclude intervals with a component label on either endpoint. Recording
+boundaries, blinks, rejected timings and unknown phenomena interrupt support.
+The total is telescope-seconds summed over the recording streams.
+Acquisition before the first and after the last contact is outside this score.
+All runs use the recorded site and time, with no fitted offsets.
+
+| Target | Scored time | Global grid disagreement | 60 m grid disagreement |
+|---|---:|---:|---:|
+| ZC 1072, 2014 north | 969.42 s | 192.10 s | 14.29 s |
+| ZC 2223, 2018 south | 1,662.36 s | 122.64 s | 5.92 s |
+| SAO 77604, 2023 north | 200.26 s | 17.86 s | 2.00 s |
+
+The timing audit compares reciprocal nearest neighbours with ordered,
+one-to-one same-kind pairs: maximum cardinality inside a 1 s gate, and
+minimum edit cost with a 1 s move costing two skips. The two ordered rules
+give the same counts for all six replays. In the 2014 fine-grid replay they
+pair 138 contacts and 54 flashes, versus 137 and 53 with reciprocal nearest
+neighbours. Both changed associations belong to M. Ito. Records 474658 and
+474659 are successive reappearances explicitly identified as the faint and
+bright components. A single-ray model cannot establish the physical identity
+of that additional flash. A unique mathematical optimum alone is insufficient.
+The score on the unlabelled binary intervals avoids that ambiguity.
+
+Changing the edit break-even scale from 0.5 to 2 s raises the 2014
+coarse-grid flash count from 0 to 9, compared with 51 to 54 on the fine
+grid. These are associations in the same prediction window used by the
+historical replay. Report the association rule with any timing result.
+[Source rows](japan-grazes.csv) · [Edit distance methodology](https://arxiv.org/abs/q-bio/0309031)
+
+### SAO 77604, Shiga, 11 August 2023
+
+The Occult update contains 50 original archive rows for graze 2023/13.
+All three instruments report WGS84 positions, mean-sea-level heights
+(99, 92 and 90 m), GPS frame analysis and 0.04 s timing accuracy for the
+eligible contacts. The replay converts the heights with EGM96. It uses
+Gaia DR3 3443011677589259136 at J2016.0, the sole DR3 source within
+5 arcseconds of the XZ80Q position. The RUWE of 1.005 also agrees with
+Sôma's independently published identification. His diagram states a height
+adjustment and is a reduction. [Gaia source](https://vizier.cfa.harvard.edu/viz-bin/VizieR?-source=I/355/gaiadr3&Source=3443011677589259136)
+· [Sôma's reduction](https://mitsurusoma.higoyomi.com/files/sm230811al.png)
+
+| Instrument | Eligible contacts paired | Complete recorded flashes paired | Scored duration | Fine-grid state disagreement |
+|---|---:|---:|---:|---:|
+| H. Yamamura | 14/20 | 2/7 | 71.41 s | 0.67 s |
+| M. Ishida | 5/6 | 1/2 | 27.16 s | 0.17 s |
+| T. Ishida | 8/15 | 1/5 | 101.69 s | 1.16 s |
+
+Of the 2.00 s of disagreement, 1.995 s is observed dark time predicted
+bright. The ten unpaired bright intervals last 0.32–9.41 s. The fine-grid
+prediction is bright through essentially all of them, but often merges
+bright intervals across short observed disappearances. Removing the
+reported timing tolerance from both ends of each scored interval leaves
+1.47 s of missed dark time and zero extra dark time in 198.70 s. The model
+stays bright throughout three such dark interiors and adds no complete
+geometric flash wholly within a dark interior. This
+interior score is conditional on the stated timing tolerance; it is not a
+confidence interval. Halving the time step from at most 50 to 25 ms preserves
+all pair and flash counts and changes total disagreement by about 1 ms.
+Mean absolute O−C over the 27 paired contacts is 0.057 s.
+
+Place the [official observations update](https://occultations.org/sw/occult/Latest_Observations.zip)
+in the data directory as `Latest_Observations.zip`. The reader verifies the
+snapshot hash. The archive data stay with their provider. Run from the checkout:
+
+```sh
+.venv/bin/python benchmarks/japan.py 77604 --data data --audit
+.venv/bin/python benchmarks/japan.py 77604 --data data --audit --terrain ldem_16.lbl
+```
+
+The same audit works with the bundled 1072 and 2223 observations. Each run
+prints the lunar DEM and terrestrial geoid hashes. Use `--subdivisions 10`
+for the finer time-step check. The station scores above are retrospective
+Grazetrace results. A comparison with current GRAZPREP and Occult still
+requires their native predictions at the recorded telescope axes.
+
 ## Spica
 
 In the Paint Rock replay above, the ten Dunham1 video contacts have a mean absolute timing error of 0.047 s and a mean absolute radial residual of 7.5 m. The eight Dunham2 contacts give 0.141 s and 22.7 m. The radial residual compares the ray and skyline at the recorded UTC. Including the Moon’s translation across ridge depths shifted each contact by less than 0.023 s and preserved the sequence. [Station records](paint-rock-2024.json) · [GRAZPREP KML](https://occultations.org/publications/rasc/2024/RiedelGEfiles4.zip)

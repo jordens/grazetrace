@@ -5,6 +5,7 @@ import csv
 from collections import defaultdict
 from itertools import pairwise
 from pathlib import Path
+from zipfile import ZipFile
 
 import numpy as np
 import rasterio
@@ -32,13 +33,57 @@ from grazetrace.terrain import PolarLola, load_terrain
 STARS = {
     "1072": (105.60648278807, 17.75563899352, 4.1788, 19.639, 26.865, 24.31),
     "2223": (233.88187249166, -14.78950078186, 20.2593, 64.631, 7.819, 0.0),
+    # Gaia DR3 3443011677589259136 at J2016.0, in VizieR I/355 conventions.
+    "77604": (87.40877556374, 27.55073123547, 5.4253, -5.781, -36.128, 55.82),
 }
 
 
-def instruments(target, geoid):
+def pilot_rows(archive):
+    """Read graze 2023/13 from the pinned Occult fixed-width archive (VI/132C layout)."""
+    if (
+        digest(archive)
+        != "e5a56c91fae2cc3fb0583c7cf632fca516aa19dd026c137653c122bf8dd474eb"
+    ):
+        raise ValueError("Unexpected Latest_Observations.zip revision for the pilot")
+    with ZipFile(archive) as source:
+        lines = (
+            source.read("Archive Observations recent.dat").decode("latin1").splitlines()
+        )
+    for recno, line in enumerate(lines, 1):
+        if line[74:81] != "2023 13":
+            continue
+        if line[:8] != "2023 811" or line[18:26] != "S 77604 ":
+            raise ValueError("Unexpected date or stellar component in the pilot")
+        # The archive stores UTC and signed, sexagesimal WGS84 coordinates.
+        yield {
+            "recno": recno,
+            "CatNum": "77604",
+            "Name": line[188:211].strip(),
+            "Obs": f"2023-08-11T{int(line[8:10]):02}:{int(line[10:12]):02}:{float(line[12:17]):06.3f}",
+            "Phen": line[26].strip(),
+            "Meth1": line[34],
+            "Time": line[36],
+            "Accur": line[37:42],
+            "Cert": line[42],
+            "Double": line[46].strip(),
+            "DupErr": line[72].strip(),
+            "Valid": line[73].strip(),
+            "Long": " ".join(
+                line[a:b].strip() for a, b in [(81, 85), (85, 87), (87, 91)]
+            ),
+            "Lat": " ".join(
+                line[a:b].strip() for a, b in [(92, 95), (95, 97), (97, 101)]
+            ),
+            "HDatum": line[102:104],
+            "VDatum": line[110],
+            "Alt": line[104:110].strip(),
+        }
+
+
+def instruments(target, geoid, archive):
     sites = defaultdict(list)
     with Path(__file__).with_name("japan-grazes.csv").open() as stream:
-        for row in csv.DictReader(stream):
+        for row in pilot_rows(archive) if target == "77604" else csv.DictReader(stream):
             if row["CatNum"] == target:
                 sites[row["Long"], row["Lat"]].append(row)
     with rasterio.open(geoid) as grid:
@@ -135,7 +180,9 @@ def replay(target, args):
         ),
         epoch_year=2016,
     )
-    stations = list(instruments(target, args.geoid))
+    stations = list(
+        instruments(target, args.geoid, args.data / "Latest_Observations.zip")
+    )
     epoch = Time(stations[0][1][0]["Obs"])
     star = tuple(propagated_star(catalogue, epoch))
     records = [(site, rows, *recorded_window(rows)) for site, rows in stations]
@@ -156,6 +203,12 @@ def replay(target, args):
     unlabeled = []
     unlabeled_count = 0
     counts = np.zeros(5, dtype=int)
+    if args.audit:
+        from sequence import audit
+
+        duration = np.zeros((2, 3))
+        interior_counts = np.zeros(2, dtype=int)
+        association = defaultdict(lambda: np.zeros(2, dtype=int))
     for site, rows, contacts, times, start, end in records:
         centre = start + (end - start) / 2
         half = (end - start).sec / 2
@@ -202,6 +255,33 @@ def replay(target, args):
             paired = (distance[i, j] <= 1) & (distance.argmin(axis=0)[j] == i)
             nearest[paired] = j[paired]
         matched = good & (nearest >= 0)
+        if args.audit:
+            span, scores, ties, links, topology = audit(
+                rows, contacts, obs, good, dark, predicted, kinds, nearest
+            )
+            duration += span
+            interior_counts += topology
+            for name, score in scores.items():
+                association[name] += score
+            print(
+                site["name"],
+                "scored, missed dark, extra dark (s):",
+                *np.round(span[0], 3),
+                "ordered contacts and flashes:",
+                *scores["ordered"],
+            )
+            if ties:
+                print("Pairs in equal-cost alternatives at one second:", ties)
+            for i in sorted(links["legacy"].keys() | links["edit1"].keys()):
+                old, new = links["legacy"].get(i), links["edit1"].get(i)
+                if old != new:
+                    print(
+                        "Record",
+                        contacts[i]["recno"],
+                        "prediction index (legacy, edit):",
+                        old,
+                        new,
+                    )
         residual = obs[matched] - predicted[nearest[matched]]
         errors.extend(residual)
         single = np.array([not r["Double"] for r in contacts])
@@ -225,6 +305,14 @@ def replay(target, args):
         counts += result
         print(site["name"], f"{site['latitude']:.5f}", *result, flush=True)
     print("total (eligible, matched, predicted, flashes, recovered)", *counts)
+    if args.audit:
+        for label, totals in zip(("nominal", "interior"), duration, strict=True):
+            print(label, "scored, missed dark, extra dark (s)", totals.round(3))
+        print(
+            "Missed dark interiors, extra interior geometric flashes:", *interior_counts
+        )
+        for label, (edges, flashes) in association.items():
+            print(label, "paired contacts, complete flashes", edges, flashes)
     if args.compare_interpolation:
         print(
             "nearest-cell vs bilinear sampled skyline, cuts and maximum difference (m)",
@@ -257,6 +345,9 @@ if __name__ == "__main__":
     )
     parser.add_argument("--terrain", help="override automatic lunar terrain")
     parser.add_argument("--subdivisions", type=int, default=5)
+    parser.add_argument(
+        "--audit", action="store_true", help="compare sequence scoring rules"
+    )
     parser.add_argument(
         "--compare-interpolation",
         action="store_true",

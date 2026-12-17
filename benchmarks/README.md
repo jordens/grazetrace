@@ -13,6 +13,8 @@ Two Japanese video arrays isolate the effect of lunar terrain. We replayed the s
 
 At every eligible contact UTC, including unmatched contacts, the median absolute ray-to-skyline distance fell from 66 to 5 m in 2014 and from 74 to 3 m in 2018. [Scoring rules, recordings and replay](observations.md#japanese-arrays)
 
+The 2023 SAO 77604 array shows why both state and sequence matter. With 60 m terrain the predicted and observed states disagree for **2.00 s in 200.26 telescope-seconds**, yet only **4 of 14** recorded bright intervals have both bounding contacts reproduced. Several short disappearances that separate bright intervals were missed. [Three-station replay and timing tolerances](observations.md#sao-77604-shiga-11-august-2023)
+
 ## How did the published forecasts compare?
 
 These fixed-site replays used 60 m terrain and standard air, with no fitted clock or position correction. The timing comparisons use only contacts identified in both sequences.
