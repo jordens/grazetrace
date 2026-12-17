@@ -333,7 +333,7 @@ function showStationSightline(station) {
     L.polyline([stationPoint(station), localPoint(...sight.end)], {
       color: "#3d6070",
       weight: 3,
-      dashArray: "1 5",
+      dashArray: "6 4",
       interactive: false,
     }).addTo(sightLayer);
     const surface = sight.surface;
@@ -349,8 +349,8 @@ function showStationSightline(station) {
         .bindTooltip("Mapped obstruction");
     }
     note.textContent = surface
-      ? `Dotted line toward the star · ${surface.margin < 0 && surface.point ? "red dot at mapped obstruction" : "mapped surface"} ${Math.abs(surface.margin).toFixed(1)}° ${surface.margin < 0 ? "above" : "below"} target at ${surface.distance} m.`
-      : "Dotted line toward the star.";
+      ? `Dashed sightline from the station · ${surface.margin < 0 && surface.point ? "red dot at mapped obstruction" : "mapped surface"} ${Math.abs(surface.margin).toFixed(1)}° ${surface.margin < 0 ? "above" : "below"} target at ${surface.distance} m.`
+      : "Dashed sightline from the station toward the star.";
     const location = { lat: station.latitude, lng: station.longitude };
     const azimuth = sight.azimuth[1].toFixed(2),
       altitude = sight.altitude[1].toFixed(2);
