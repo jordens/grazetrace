@@ -1,6 +1,8 @@
 import unittest
+from io import BytesIO
 from pathlib import Path
 from tempfile import TemporaryDirectory
+from unittest.mock import patch
 
 import numpy as np
 import rasterio
@@ -19,6 +21,36 @@ from grazetrace.report_notes import elevation_credits
 
 
 class StationHeight(unittest.TestCase):
+    def test_german_point_is_saved_and_unavailable_survey_uses_global_surface(self):
+        response = b"""{"Attributes":{"Longitude":13.34,"Latitude":52.26,"IsError":false,
+            "Elevation":43.23,"Actuality":"2010-11-20","Origin":"DE-BB","Attribution":"LGB",
+            "TileIndex":"33_386_5791"}}"""
+        site = {"longitude": 13.34, "latitude": 52.26}
+        with (
+            TemporaryDirectory() as directory,
+            patch("grazetrace.ground.urlopen", return_value=BytesIO(response)) as point,
+            patch("grazetrace.ground.fetch") as download,
+            patch("grazetrace.ground.rasterio.open"),
+            patch("grazetrace.ground.geoid_undulation", return_value=40.276),
+            patch("grazetrace.ground.global_surface") as global_lookup,
+        ):
+            placed = instrument_height(site, [], 0, 1, Path(directory))
+            self.assertAlmostEqual(placed["height"], 84.506)
+            self.assertEqual(placed["mapped_surface"]["tile"], "33_386_5791")
+            self.assertAlmostEqual(
+                estimate_station_height(placed, [], Path(directory), 2)["height"],
+                85.506,
+            )
+            point.assert_called_once()
+            download.assert_called_once()
+            global_lookup.assert_not_called()
+            point.side_effect = TimeoutError()
+            global_lookup.return_value = {"height": 80, "source": "Copernicus GLO-90"}
+            self.assertEqual(
+                instrument_height(site, [], 0, 1, Path(directory))["height"], 81
+            )
+            download.assert_called_once()
+
     def test_native_samples_across_degree_and_date_line(self):
         tile, longitude = glo90_tile(-85.5, 179.999)
         self.assertIn("S86_00_W180", tile)

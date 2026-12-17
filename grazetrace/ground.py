@@ -1,14 +1,26 @@
 """Optional local ellipsoidal ground heights for newly placed instruments."""
 
+import json
 from contextlib import ExitStack, contextmanager
 from datetime import UTC, datetime
+from http.client import HTTPException
 from math import floor, isfinite
 from pathlib import Path
+from urllib.request import Request, urlopen
 from warnings import warn
 
 import numpy as np
 import rasterio
 from rasterio.windows import Window
+
+from .fetch import DownloadError, fetch
+
+GERMAN_POINT = "https://api.hoehendaten.de:14444/v1/point"
+GCG = "de_bkg_gcg2016.tif"
+GCG_SOURCE = {
+    "https://cdn.proj.org/"
+    + GCG: "598f18324dea7f8e72421d18add7ac6228259adf91eeb335cc9c27d98484f7ac"
+}
 
 GLO90_NOTICE = (
     "Produced using Copernicus WorldDEM™-90 © DLR e.V. 2010-2014 and © Airbus Defence and Space GmbH "
@@ -152,7 +164,7 @@ def instrument_height(site, rasters, fallback, offset, directory=None):
     sample = site.get("mapped_surface") or ground_sample(site, rasters)
     if sample is None and directory is not None:
         try:
-            sample = global_surface(site, directory)
+            sample = online_surface(site, directory)
         except (rasterio.errors.RasterioIOError, ValueError) as error:
             if not fallback:
                 raise HeightUnavailable(
@@ -276,12 +288,67 @@ def global_surface(site, directory):
     }
 
 
+def online_surface(site, directory):
+    lon, lat = site["longitude"], site["latitude"]
+    # Coarse geographic extent; the provider decides actual survey coverage.
+    if 5.8 <= lon <= 15.1 and 47.2 <= lat <= 55.1:
+        try:
+            sample = german_ground(lon, lat, directory)
+        except (OSError, HTTPException, ValueError, KeyError, TypeError, DownloadError):
+            sample = None
+        if sample:
+            return sample
+    return global_surface(site, directory)
+
+
+def german_ground(lon, lat, directory):
+    # PointRequest specifies geographic degrees and DHHN2016 normal heights.
+    payload = {
+        "Type": "PointRequest",
+        "ID": "Grazetrace",
+        "Attributes": {"Longitude": lon, "Latitude": lat},
+    }
+    request = Request(
+        GERMAN_POINT,
+        json.dumps(payload).encode(),
+        headers={"Content-Type": "application/json", "Accept": "application/json"},
+    )
+    with urlopen(request, timeout=5) as response:
+        attributes = json.load(response)["Attributes"]
+    if attributes["IsError"] or (attributes["Longitude"], attributes["Latitude"]) != (
+        lon,
+        lat,
+    ):
+        return None
+    normal = attributes["Elevation"]
+    if not isfinite(normal):
+        return None
+    fetch(directory, files=GCG_SOURCE)
+    with rasterio.open(directory / GCG) as grid:
+        anomaly = geoid_undulation(grid, lon, lat)
+    if np.ma.is_masked(anomaly) or not np.isfinite(anomaly):
+        return None
+    return {
+        "height": normal + float(anomaly),
+        "dataset": "DGM1",
+        "kind": "ground",
+        "url": GERMAN_POINT,
+        "source": f"{attributes['Attribution']} · BKG GCG2016 (CC BY 4.0)",
+        "edition": attributes["Actuality"],
+        "origin": attributes["Origin"],
+        "tile": attributes["TileIndex"],
+        "normal_height": normal,
+        "height_anomaly": float(anomaly),
+        "geoid": GCG,
+    }
+
+
 def estimate_station_height(site, rasters, directory, offset):
     """Set the aperture to the mapped ellipsoidal surface plus the instrument offset."""
     sample = (
         ground_sample(site, rasters)
         or site.get("mapped_surface")
-        or global_surface(site, directory)
+        or online_surface(site, directory)
     )
     return dict(
         site,
