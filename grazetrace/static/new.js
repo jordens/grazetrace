@@ -31,7 +31,10 @@ form.onsubmit = async (e) => {
     const star = resolved.get(target) ?? (await lookupStar(target));
     resolved.set(target, star);
     const project = {
-      title: star.identifiers?.[0] ?? star.source ?? target,
+      title:
+        star.identifiers?.[0] ??
+        (Object.hasOwn(stars, target) ? target.split(" · ")[0] : star.source) ??
+        target,
       epoch: date.toISOString(),
       star,
       reference: {
