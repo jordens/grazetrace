@@ -153,6 +153,7 @@ class StationHeight(unittest.TestCase):
                 recovered = estimate_station_height(site, [], directory, 1.5)
                 self.assertEqual(recovered["height"], estimate["height"])
                 self.assertEqual(recovered["mapped_surface"]["file"], tile)
+                self.assertFalse((directory / tile).exists())
 
             # With networking disabled, moving a pin requires actual coverage.
             with (

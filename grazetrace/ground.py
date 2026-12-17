@@ -260,15 +260,18 @@ def global_surface(site, directory, *, mode="point"):
 
     tile_path = directory / (tile + ".tif")
     grid_path = directory / geoid
-    if mode == "offline":
-        missing = [p.name for p in (tile_path, grid_path) if not p.is_file()]
-        if missing:
-            raise HeightUnavailable(
-                "Offline station height needs " + ", ".join(missing)
-            )
+    # Local rasters are prepared coverage. Remote range reads never populate
+    # this directory. The project saves the adopted station sample.
+    missing = [p for p in (tile_path, grid_path) if not p.is_file()]
+    if mode == "offline" and missing:
+        raise HeightUnavailable(
+            "Offline station height needs " + ", ".join(p.name for p in missing)
+        )
+    dem_source = tile_url if tile_path in missing else tile_path
+    grid_source = "https://cdn.proj.org/" + geoid if grid_path in missing else grid_path
     metadata = {"file": tile_path.name, "url": tile_url}
     surface = None
-    if mode == "point" and not tile_path.is_file():
+    if mode == "point" and tile_path in missing:
         query = OPEN_METEO + "?" + urlencode({"latitude": lat, "longitude": lon})
         try:
             with urlopen(query, timeout=5) as response:
@@ -284,18 +287,12 @@ def global_surface(site, directory, *, mode="point"):
         GDAL_HTTP_TIMEOUT="15",
     ):
         if surface is None:
-            with rasterio.open(
-                tile_path if mode == "offline" or tile_path.is_file() else tile_url
-            ) as dem:
+            with rasterio.open(dem_source) as dem:
                 row, col = dem.index(tile_lon, lat)
                 row = int(np.clip(row, 0, dem.height - 1))
                 col = int(np.clip(col, 0, dem.width - 1))
                 surface = dem.read(1, window=Window(col, row, 1, 1), masked=True)[0, 0]
-        with rasterio.open(
-            grid_path
-            if mode == "offline" or grid_path.is_file()
-            else "https://cdn.proj.org/" + geoid
-        ) as grid:
+        with rasterio.open(grid_source) as grid:
             undulation = geoid_undulation(grid, lon, lat)
     value = surface + undulation
     if np.ma.is_masked(value) or not np.isfinite(value):
