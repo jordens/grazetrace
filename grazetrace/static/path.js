@@ -283,5 +283,7 @@ document.querySelector("form").onsubmit = async (e) => {
   }
 };
 window.addEventListener("pageshow", () => {
-  document.querySelector("form").inert = false;
+  const form = document.querySelector("form");
+  if (form.inert) statusOutput.textContent = "";
+  form.inert = false;
 });

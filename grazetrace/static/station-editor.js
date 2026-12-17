@@ -217,6 +217,12 @@ async function downloadFieldSheet(site) {
 document.addEventListener("submit", (event) => {
   if (event.target.matches("#rescout, #update-star"))
     event.target.elements.plan.value = JSON.stringify(plan());
+  if (event.target.id === "rescout")
+    document.querySelector(".progress").textContent =
+      "Calculating the scouting track…";
+});
+window.addEventListener("pageshow", (event) => {
+  if (event.persisted) document.querySelector(".progress").textContent = "";
 });
 addStation.onclick = () => setPlacement(!placing);
 document.addEventListener("keydown", (event) => {

@@ -38,9 +38,9 @@
         {% for group in groups %}
           <li>
             {{ group.title }} · {{ group.date }}
-            · <a href="{{ group.scout_url }}">Scout</a>
+            · <a href="{{ group.scout_url }}" data-progress="{% if missing_kernels %}Fetching astronomy files and calculating the scouting track…{% else %}Calculating the scouting track…{% endif %}">Scout</a>
             {% for label, url in group.plans %}
-              · <a href="{{ url }}"{% if example_project %} data-edit-example{% endif %}>{{ "Explore stations" if example_project else label }}</a>
+              · <a href="{{ url }}"{% if example_project %} data-progress="Preparing station predictions. The first terrain download can take several minutes."{% endif %}>{{ "Explore stations" if example_project else label }}</a>
             {% endfor %}
             {% if example_project %}
               · <a href="/{{ example_project }}" download>Project JSON</a>

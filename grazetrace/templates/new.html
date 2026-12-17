@@ -46,8 +46,8 @@
       <button>Scout</button>
       <button value="save">{{ save_label }}</button>
     </p>
-    <output role="status"></output>
   </form>
+  <output class="progress" role="status"></output>
   <script id="stars" type="application/json">{{ stars | tojson }}</script>
 {% endblock %}
 {% block scripts %}

@@ -11,6 +11,36 @@ test.beforeEach(async ({ context, baseURL }) => {
   );
 });
 
+test("Scout shows progress while the event track is pending", async ({
+  page,
+}) => {
+  await page.goto("/");
+  const scout = page.getByRole("link", { name: "Scout", exact: true }).first();
+  // Observe the outgoing page while the incoming document is still pending.
+  const feedback = page.locator("output.progress").evaluate(
+    (status) =>
+      new Promise((resolve) => {
+        new MutationObserver(() => {
+          if (status.checkVisibility()) resolve(status.textContent);
+        }).observe(status, { childList: true });
+      }),
+  );
+  const pending = new Promise((resolve) => page.route("**/*?scout", resolve));
+  const opening = scout.click();
+  const route = await pending;
+  try {
+    await expect(feedback).resolves.toContain("scouting track");
+  } finally {
+    await route.continue();
+  }
+  await opening;
+  await expect(
+    page.getByRole("button", { name: "Calculate station array" }),
+  ).toBeVisible();
+  await page.goBack();
+  await expect(page.locator("output.progress")).toBeEmpty();
+});
+
 test("target and ISO UTC open Scout without coordinates", async ({ page }) => {
   await page.goto("/new");
   await page
