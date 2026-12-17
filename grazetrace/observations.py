@@ -67,7 +67,7 @@ def observed_profile(site, star, terrain, step, pressure_scale, reference_angle=
                 time_accuracy_s=record["time_accuracy_s"], clearance_range_m=ranges
             )
     return {
-        "site": f"{site['latitude']:.5f}°, {site['longitude']:.5f}°, {site['height']:g} m",
+        "site": f"{site['latitude']:.5f}°, {site['longitude']:.5f}°, {site['height']:.2f} m",
         "angle_deg": angle.tolist(),
         "epoch": site["epoch"],
         "seconds": seconds.tolist(),

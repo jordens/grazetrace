@@ -132,7 +132,7 @@ function drawPlacementAxis() {
     ];
     key.textContent =
       "Plum line · lunar limb scan at " +
-      scan.height_m.toFixed(1) +
+      scan.height_m.toFixed(2) +
       " m WGS84 · occulted toward " +
       direction;
   }
@@ -544,7 +544,7 @@ function updateApertureRow(row, site) {
   row.querySelector('[data-coordinate="height"]').textContent = Number.isFinite(
     site.height,
   )
-    ? site.height.toFixed(1)
+    ? site.height.toFixed(2)
     : "—";
 }
 

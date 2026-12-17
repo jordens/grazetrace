@@ -311,9 +311,8 @@ let selectedSite;
 function displayStation(site) {
   selectedSite = site;
   for (const input of fields) {
-    const value = ["latitude", "longitude"].includes(input.name)
-      ? site[input.name].toFixed(5)
-      : String(site[input.name] ?? "");
+    const value =
+      site[input.name]?.toFixed(input.name === "height" ? 2 : 5) ?? "";
     input.defaultValue = input.value = value;
   }
   fieldSheet.textContent = "Download field sheet for station " + site.name;

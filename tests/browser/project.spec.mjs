@@ -225,10 +225,10 @@ test("a saved scouting choice reopens and produces a reusable station project", 
   await form.getByRole("button", { name: "Cancel" }).click();
   await expect(longitude).toHaveValue(initialLongitude);
   await longitude.fill(editedLongitude);
-  await aperture.fill("84.4");
+  await aperture.fill("84.42");
   await expect(
     stations.first().locator('[data-coordinate="height"]'),
-  ).toContainText("84.4");
+  ).toHaveText("84.42");
   await page.route(
     new URL(page.url()).pathname,
     (route) => route.fulfill({ status: 502, body: "Terrain unavailable" }),
@@ -249,7 +249,7 @@ test("a saved scouting choice reopens and produces a reusable station project", 
     .getByRole("button", { name: "Recalculate and edit stations" })
     .click();
   await expect(longitude).toHaveValue(editedLongitude, { timeout: 45_000 });
-  await expect(aperture).toHaveValue("84.4");
+  await expect(aperture).toHaveValue("84.42");
   await expect(
     page.getByRole("columnheader", { name: "Height shift (s)" }),
   ).toHaveCount(0);
@@ -273,7 +273,7 @@ test("a saved scouting choice reopens and produces a reusable station project", 
     page.getByRole("link", { name: "Events", exact: true }).click(),
   ]);
   await expect(stations).toHaveCount(1);
-  await expect(aperture).toHaveValue("84.4");
+  await expect(aperture).toHaveValue("84.42");
   const savedCoordinates = await coordinates.evaluateAll((inputs) =>
     inputs.map((input) => input.value),
   );
@@ -376,14 +376,14 @@ test("a saved scouting choice reopens and produces a reusable station project", 
   await expect(selectedPosition).toHaveAttribute("data-station", "B");
   await expect(
     page.locator('#coordinates [data-station="A"] [data-coordinate="height"]'),
-  ).toContainText("84.4");
+  ).toHaveText("84.42");
   page.once("dialog", (dialog) => dialog.accept());
   await page.getByRole("button", { name: "Remove station B" }).click();
   await expect(stations).toHaveCount(1, { timeout: 45_000 });
   await expect(
     page.getByRole("button", { name: "Remove station A" }),
   ).toHaveCount(0);
-  await expect(aperture).toHaveValue("84.4");
+  await expect(aperture).toHaveValue("84.42");
   await expect(
     page.getByRole("button", { name: "Scout a new array" }),
   ).toBeVisible();
@@ -484,7 +484,7 @@ test("station revisits reuse the report until the array changes", async ({
   expect(posts).toBe(1);
   await expect(page.getByText(/· Unsaved changes$/)).toHaveCount(0);
   const height = page.getByLabel(/Aperture height/);
-  await height.fill("100");
+  await height.fill("100.026");
   await height.press("Enter");
   await expect(page.locator("#sites-table")).toHaveJSProperty("inert", false, {
     timeout: 45_000,
@@ -493,7 +493,7 @@ test("station revisits reuse the report until the array changes", async ({
   expect(posts).toBe(3);
   await expect(
     page.locator('#coordinates [data-station="B"] [data-coordinate="height"]'),
-  ).toHaveText("100.0");
+  ).toHaveText("100.03");
   await expect(page.getByText(/· Unsaved changes$/)).toBeVisible();
   await select("B");
   await height.fill(String(event.reference.height));

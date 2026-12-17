@@ -95,7 +95,7 @@ function stationKml(event, stations, guide, corridor) {
       site.name,
       [
         "Aperture height above ellipsoid: " +
-          site.height +
+          site.height.toFixed(2) +
           " m" +
           (source ? " (" + source + ")" : ""),
         stationWindow(event.timeline_epoch, site),
@@ -159,7 +159,7 @@ function stationKml(event, stations, guide, corridor) {
       scan.points.map(([lat, lon]) => [lat, lon]),
       "ff682580",
       "Successive reception times at ellipsoidal aperture height " +
-        scan.height_m.toFixed(1) +
+        scan.height_m.toFixed(2) +
         " m. Occulted toward " +
         scan.dark_bearing.toFixed(1) +
         "° true.",
