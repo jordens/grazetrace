@@ -6,6 +6,9 @@ data/
 node_modules/
 build/
 /test-results/
+/PLAN.md
+/plans/
+*-handoff.md
 *_field-sheet.html
 /events/20??-??-??-*/
 /*.project.json

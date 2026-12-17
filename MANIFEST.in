@@ -1,4 +1,4 @@
-include docs/*.md
+include docs/data-acquisition.md docs/graze_geometry.md docs/grazprep-comparison.md docs/profile-conventions.md docs/station-planner.md
 prune events
 include events/berlin.project.json
 prune benchmarks
