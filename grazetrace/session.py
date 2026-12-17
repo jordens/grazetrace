@@ -31,7 +31,7 @@ from .predict import (
     station_terrain_map,
 )
 from .preparation import extend_terrain, resolve_terrain, track_preview
-from .provenance import prediction_software, replay_fingerprint
+from .provenance import astrometric_state, prediction_software, replay_fingerprint
 from .station_prediction import station_epoch, station_solution
 from .stations import propose_array
 from .survey import search
@@ -43,7 +43,6 @@ def corridor_key(event, ray_model):
     fields = (
         "reference",
         "array_reference",
-        "star",
         "epoch",
         "terrain_sha256",
         "astronomy_sha256",
@@ -52,7 +51,12 @@ def corridor_key(event, ray_model):
         "pressure_reading",
     )
     return json.dumps(
-        [ray_model, *(event.get(field) for field in fields)], sort_keys=True
+        [
+            ray_model,
+            astrometric_state(event["star"]),
+            *(event.get(field) for field in fields),
+        ],
+        sort_keys=True,
     )
 
 
@@ -197,7 +201,7 @@ class PlanningSession:
                 campaign["inputs"]["event"], campaign.get("ray_model")
             ):
                 saved = campaign.get("corridor")
-            self._corridors[key] = saved or event_corridor(event, terrain, settings)
+            self._corridors = {key: saved or event_corridor(event, terrain, settings)}
         return self._corridors[key]
 
     def predict(

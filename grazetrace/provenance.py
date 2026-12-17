@@ -17,9 +17,8 @@ from .geometry import LUNAR_FRAME, geodetic_coordinates
 from .identity import generator, revision
 
 
-def replay_fingerprint(event, stations, epoch, model):
-    """Identify the physical inputs and clocks used for a station sequence."""
-    star = event["star"]
+def astrometric_state(star):
+    """Canonical catalogue inputs to stellar propagation, in replay digest order."""
     astrometry = (
         "epoch_year",
         "ra_deg",
@@ -30,11 +29,16 @@ def replay_fingerprint(event, stations, epoch, model):
         "rv_km_s",
     )
     # Browser JSON can spell the same measurement as an integer or signed zero.
+    return [float(star.get(k) or 0) + 0.0 for k in astrometry]
+
+
+def replay_fingerprint(event, stations, epoch, model):
+    """Identify the physical inputs and clocks used for a station sequence."""
     inputs = {
         "model": model,
         "event_epoch": event["epoch"],
         "clock": epoch,
-        "star": [float(star.get(k) or 0) + 0.0 for k in astrometry],
+        "star": astrometric_state(event["star"]),
         "pressure": [
             float(event["pressure_reading"][k]) + 0.0 for k in ("hpa", "height")
         ]
