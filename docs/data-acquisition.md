@@ -63,7 +63,18 @@ For a local ground survey, supply a WGS84 ellipsoidal-height GeoTIFF (EPSG:4979)
 
 A new station uses the local bare-ground survey where available. Within Germany’s bounding box the next lookup sends the pin coordinates to Höhendaten Deutschland. A successful DGM1 response supplies DHHN2016 ground height, state attribution, survey date and tile identity. The first successful lookup caches the verified BKG quasigeoid grid (about 1 MB). Adding its height anomaly converts the survey height to ellipsoidal ground height before applying the instrument offset. The project saves the adopted sample for replay. [DGM1 point service](https://hoehendaten.de/api-pointrequest.html) · [BKG quasigeoid](https://cdn.proj.org/de_bkg_README.txt)
 
-The global fallback samples Copernicus GLO-90 and the EGM2008 geoid using raster windows. Remote reads can transfer a whole compressed block. Roofs and tree canopy can raise the mapped surface above ground. A measured aperture height can be entered directly. For new offline lookups, supply a local survey or place the Copernicus and NGA rasters under their upstream names in the data directory. [Copernicus tile coverage](https://copernicus-dem-30m.s3.amazonaws.com/readme.html) · [NGA geoid](https://github.com/OSGeo/PROJ-data/blob/master/us_nga/us_nga_README.txt)
+For global coverage, Grazetrace uses a local Copernicus GLO-90 tile when present. Otherwise it queries Open-Meteo's 2021 GLO-90 point service and falls back to sampling the native raster if the point service is unavailable. These two sampling paths can give different heights, particularly on slopes. The project saves the actual sample and its provenance. Both paths add the EGM2008 geoid undulation and the instrument offset. Buildings and canopy can raise this surface above bare ground. The free Open-Meteo endpoint is for non-commercial use. Set `GRAZETRACE_ELEVATION=direct` for German DGM1 and direct Copernicus raster access without Open-Meteo. The default is `point`. [Point service](https://open-meteo.com/en/docs/elevation-api) · [Terms](https://open-meteo.com/en/terms) · [Native tiles](https://copernicus-dem-30m.s3.amazonaws.com/readme.html)
+
+**Planning without a terrain connection.** Set `GRAZETRACE_ELEVATION=offline` to restrict terrestrial height lookups to saved and local data. Other downloads, including lunar inputs, basemaps and offline vector exports, have their own acquisition rules.
+
+| Observer task | Data needed offline |
+|---|---|
+| Read an exported sheet, or reuse a fixed project's aperture | The sheet embeds the result; the project carries the numeric aperture. Recalculating contacts also requires the project's astronomical and lunar inputs. |
+| Reapply an instrument offset at a saved pin | The saved terrain sample. A measured aperture alone gives no underlying ground height. |
+| Place or move an estimated station, including a proposed array | A covering ellipsoidal ground survey, or the appropriate native GLO-90 tile **and** `us_nga_egm08_25.tif` in the data directory. A successful online point lookup saves a pin, not adjacent terrain. Range reads of remote rasters create no persistent offline tiles. A measured aperture can be entered directly. |
+| Check nearby obstacles | A covering local `*-surface.tif` along the sightline. A bare-ground point cannot describe trees or buildings. |
+
+Prepare a survey of the intended relocation area when field edits matter. The German quasigeoid alone supplies a height conversion, not the underlying terrain. A global raster tile alone lacks its conversion to ellipsoidal height. Without coverage, automatic placement can use an explicitly labelled nonzero event reference height; an explicit terrain lookup requires an actual sample. [Geoid grid](https://github.com/OSGeo/PROJ-data/blob/master/us_nga/us_nga_README.txt)
 
 The position table rounds coordinates to five decimal places (about 1.1 m in latitude). The saved project carries the adopted coordinates.
 

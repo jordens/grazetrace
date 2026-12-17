@@ -1,11 +1,13 @@
 """Optional local ellipsoidal ground heights for newly placed instruments."""
 
 import json
+import os
 from contextlib import ExitStack, contextmanager
 from datetime import UTC, datetime
 from http.client import HTTPException
 from math import floor, isfinite
 from pathlib import Path
+from urllib.parse import urlencode
 from urllib.request import Request, urlopen
 from warnings import warn
 
@@ -16,6 +18,7 @@ from rasterio.windows import Window
 from .fetch import DownloadError, fetch
 
 GERMAN_POINT = "https://api.hoehendaten.de:14444/v1/point"
+OPEN_METEO = "https://api.open-meteo.com/v1/elevation"
 GCG = "de_bkg_gcg2016.tif"
 GCG_SOURCE = {
     "https://cdn.proj.org/"
@@ -164,7 +167,7 @@ def instrument_height(site, rasters, fallback, offset, directory=None):
     sample = site.get("mapped_surface") or ground_sample(site, rasters)
     if sample is None and directory is not None:
         try:
-            sample = online_surface(site, directory)
+            sample = lookup_surface(site, directory)
         except (rasterio.errors.RasterioIOError, ValueError) as error:
             if not fallback:
                 raise HeightUnavailable(
@@ -248,28 +251,51 @@ def glo90_tile(lat, lon):
     return tile, tile_lon
 
 
-def global_surface(site, directory):
+def global_surface(site, directory, *, mode="point"):
     """Ellipsoidal surface height (m) and attribution from GLO-90 and EGM2008."""
     lat, lon = site["latitude"], site["longitude"]
     tile, tile_lon = glo90_tile(lat, lon)
     geoid = "us_nga_egm08_25.tif"
     tile_url = f"https://copernicus-dem-90m.s3.amazonaws.com/{tile}/{tile}.tif"
 
-    def source(name, url):
-        path = directory / name
-        return path if path.is_file() else url
-
+    tile_path = directory / (tile + ".tif")
+    grid_path = directory / geoid
+    if mode == "offline":
+        missing = [p.name for p in (tile_path, grid_path) if not p.is_file()]
+        if missing:
+            raise HeightUnavailable(
+                "Offline station height needs " + ", ".join(missing)
+            )
+    metadata = {"file": tile_path.name, "url": tile_url}
+    surface = None
+    if mode == "point" and not tile_path.is_file():
+        query = OPEN_METEO + "?" + urlencode({"latitude": lat, "longitude": lon})
+        try:
+            with urlopen(query, timeout=5) as response:
+                (value,) = json.load(response)["elevation"]
+            if type(value) in (float, int) and isfinite(value):
+                surface = value
+                metadata = {"provider": "Open-Meteo", "edition": "2021", "url": query}
+        except (OSError, HTTPException, ValueError, TypeError, KeyError):
+            pass
     with rasterio.Env(
         GDAL_DISABLE_READDIR_ON_OPEN="EMPTY_DIR",
         GDAL_HTTP_CONNECTTIMEOUT="5",
         GDAL_HTTP_TIMEOUT="15",
     ):
-        with rasterio.open(source(tile + ".tif", tile_url)) as dem:
-            row, col = dem.index(tile_lon, lat)
-            row = int(np.clip(row, 0, dem.height - 1))
-            col = int(np.clip(col, 0, dem.width - 1))
-            surface = dem.read(1, window=Window(col, row, 1, 1), masked=True)[0, 0]
-        with rasterio.open(source(geoid, "https://cdn.proj.org/" + geoid)) as grid:
+        if surface is None:
+            with rasterio.open(
+                tile_path if mode == "offline" or tile_path.is_file() else tile_url
+            ) as dem:
+                row, col = dem.index(tile_lon, lat)
+                row = int(np.clip(row, 0, dem.height - 1))
+                col = int(np.clip(col, 0, dem.width - 1))
+                surface = dem.read(1, window=Window(col, row, 1, 1), masked=True)[0, 0]
+        with rasterio.open(
+            grid_path
+            if mode == "offline" or grid_path.is_file()
+            else "https://cdn.proj.org/" + geoid
+        ) as grid:
             undulation = geoid_undulation(grid, lon, lat)
     value = surface + undulation
     if np.ma.is_masked(value) or not np.isfinite(value):
@@ -279,26 +305,28 @@ def global_surface(site, directory):
         "source": "Copernicus GLO-90",
         "dataset": "GLO-90",
         "kind": "surface",
-        "file": tile + ".tif",
+        **metadata,
         "geoid": geoid,
-        "url": tile_url,
         "sampled_utc": datetime.now(UTC).isoformat(timespec="seconds"),
         "orthometric_height_m": float(surface),
         "geoid_undulation_m": float(undulation),
     }
 
 
-def online_surface(site, directory):
+def lookup_surface(site, directory):
     lon, lat = site["longitude"], site["latitude"]
+    mode = os.environ.get("GRAZETRACE_ELEVATION", "point")
+    if mode not in ("point", "direct", "offline"):
+        raise RuntimeError("GRAZETRACE_ELEVATION must be point, direct or offline")
     # Coarse geographic extent; the provider decides actual survey coverage.
-    if 5.8 <= lon <= 15.1 and 47.2 <= lat <= 55.1:
+    if mode != "offline" and 5.8 <= lon <= 15.1 and 47.2 <= lat <= 55.1:
         try:
             sample = german_ground(lon, lat, directory)
         except (OSError, HTTPException, ValueError, KeyError, TypeError, DownloadError):
             sample = None
         if sample:
             return sample
-    return global_surface(site, directory)
+    return global_surface(site, directory, mode=mode)
 
 
 def german_ground(lon, lat, directory):
@@ -348,7 +376,7 @@ def estimate_station_height(site, rasters, directory, offset):
     sample = (
         ground_sample(site, rasters)
         or site.get("mapped_surface")
-        or online_surface(site, directory)
+        or lookup_surface(site, directory)
     )
     return dict(
         site,

@@ -11,6 +11,7 @@ from rasterio.transform import from_origin
 
 from grazetrace.ground import (
     GLO90_NOTICE,
+    HeightUnavailable,
     estimate_station_height,
     glo90_tile,
     instrument_height,
@@ -123,6 +124,53 @@ class StationHeight(unittest.TestCase):
             credits = elevation_credits([estimate, surveyed, lookup, local])
             self.assertIn("Local lidar", credits)
             self.assertEqual(sum(GLO90_NOTICE in credit for credit in credits), 1)
+
+            # A local geoid alone suffices when the surface comes from a point query.
+            with patch("grazetrace.ground.urlopen") as point:
+                point.return_value = BytesIO(b'{"elevation":[80]}')
+                (directory / tile).rename(directory / "saved.tif")
+                queried = estimate_station_height(site, [], directory, 1.5)
+                self.assertEqual(queried["height"], estimate["height"])
+                self.assertIn("Open-Meteo", " ".join(elevation_credits([queried])))
+                self.assertNotIn("file", queried["mapped_surface"])
+                point.assert_called_once()
+
+            open_raster = rasterio.open
+            with (
+                patch(
+                    "grazetrace.ground.urlopen",
+                    return_value=BytesIO(b'{"elevation":[null]}'),
+                ),
+                patch(
+                    "grazetrace.ground.rasterio.open",
+                    side_effect=lambda path: open_raster(
+                        directory / "saved.tif"
+                        if str(path).startswith("https://copernicus-")
+                        else path
+                    ),
+                ),
+            ):
+                recovered = estimate_station_height(site, [], directory, 1.5)
+                self.assertEqual(recovered["height"], estimate["height"])
+                self.assertEqual(recovered["mapped_surface"]["file"], tile)
+
+            # With networking disabled, moving a pin requires actual coverage.
+            with (
+                patch.dict("os.environ", GRAZETRACE_ELEVATION="offline"),
+                patch(
+                    "grazetrace.ground.urlopen",
+                    side_effect=AssertionError("network lookup"),
+                ),
+            ):
+                with self.assertRaisesRegex(HeightUnavailable, tile):
+                    estimate_station_height(site, [], directory, 1.5)
+                self.assertEqual(
+                    estimate_station_height(queried, [], directory, 2)["height"], 104
+                )
+                (directory / "saved.tif").rename(directory / tile)
+                self.assertEqual(
+                    estimate_station_height(site, [], directory, 1.5)["height"], 103.5
+                )
 
     def test_move_across_coverage_and_restore_surveyed_height(self):
         site = {"longitude": 1.5, "latitude": 1.5}

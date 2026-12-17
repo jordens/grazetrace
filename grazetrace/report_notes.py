@@ -39,6 +39,8 @@ def elevation_credits(stations):
     credits = set()
     for station in stations:
         sample = station.get("mapped_surface") or {}
+        if sample.get("provider") == "Open-Meteo":
+            credits.add("Elevation data via Open-Meteo (open-meteo.com).")
         for source in (
             station.get("height_source"),
             sample.get("source"),
