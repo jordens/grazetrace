@@ -31,9 +31,9 @@ An observation record may give `time_accuracy_s` as a symmetric tolerance on its
 
 ## Japanese arrays
 
-The [Japanese archive extract](japan-grazes.csv) preserves all rows for the two grazes, including recording boundaries, blinks and quality flags. The replay scores disappearances and reappearances measured by GPS-timed video frame analysis. Eligible rows have `Meth1=G`, `Time=G`, certainty 1, blank duplicate/error and validity fields, and a positive reported timing accuracy of at most 50 ms. Use each instrument’s WGS84 position and convert its published mean-sea-level height with EGM96. [Catalogue field definitions](https://vizier.cfa.harvard.edu/ftp/cats/VI/132C/ReadMe) · [2014 observations](https://vizier.cfa.harvard.edu/viz-bin/VizieR?-source=VI/132C/lunarocc&CatID=R&CatNum=1072&Graze=G) · [2018 observations](https://vizier.cfa.harvard.edu/viz-bin/VizieR?-source=VI/132C/lunarocc&CatID=R&CatNum=2223&Graze=G)
+Herald & Gault’s Lunar Occultation Archive contains reported timings and a catalogue reduction using lunar altimetry. The replay starts from the reported UTCs and station coordinates. The extract preserves recording boundaries, blinks and quality flags. The replay scores disappearances and reappearances measured by GPS-timed video frame analysis. Eligible rows have `Meth1=G`, `Time=G`, certainty 1, blank duplicate/error and validity fields, and a positive reported timing accuracy of at most 50 ms. Use each instrument’s WGS84 position and convert its published mean-sea-level height with EGM96. [Archive VI/132C](https://cdsarc.cds.unistra.fr/viz-bin/cat/VI/132C) · [Extract](japan-grazes.csv) · [Catalogue field definitions](https://vizier.cfa.harvard.edu/ftp/cats/VI/132C/ReadMe) · [2014 observations](https://vizier.cfa.harvard.edu/viz-bin/VizieR?-source=VI/132C/lunarocc&CatID=R&CatNum=1072&Graze=G) · [2018 observations](https://vizier.cfa.harvard.edu/viz-bin/VizieR?-source=VI/132C/lunarocc&CatID=R&CatNum=2223&Graze=G)
 
-At each instrument, extend the timed contact span by one second at each end, clipped to known recording limits. Exclude component-labelled edges from single-ray association. Within each uninterrupted sequence, maximize the number of ordered same-kind pairs within one second, breaking ties by total absolute timing residual. A recovered flash requires adjacent eligible R and D rows in the original recording and consecutive corresponding predicted contacts. The independent geometry diagnostic measures signed clearance at every quality-qualified UTC, including component-labelled contacts. Positive clearance places the ray outside the model skyline. [Replay implementation](japan.py)
+At each instrument, extend the timed contact span by one second at each end, clipped to known recording limits. Exclude component-labelled edges from single-ray association. Within each uninterrupted sequence, maximize the number of ordered same-kind pairs within one second, breaking ties by total absolute timing residual. A recovered flash requires adjacent eligible R and D rows in the original recording and consecutive corresponding predicted contacts. A separate diagnostic needs no pairing. It measures signed clearance at every quality-qualified UTC, including component-labelled contacts. Positive clearance places the ray outside the model skyline. [Replay implementation](japan.py)
 
 Run each terrain grid for target `1072` (north) or `2223` (south). Supply `--geoid PATH` for a non-default EGM96 GTX. The output prints the raster and geoid hashes.
 
@@ -74,9 +74,11 @@ alongside the two directions of state error.
 | ZC 2223, 2018 south | 1,662.36 s | 122.64 s | 5.92 s |
 | SAO 77604, 2023 north | 200.26 s | 17.86 s | 2.00 s |
 
-The timing audit compares reciprocal nearest neighbours with ordered,
-one-to-one same-kind pairs: maximum cardinality inside a 1 s gate, and
-minimum edit cost with a 1 s move costing two skips. The two ordered rules
+The timing audit compares reciprocal nearest neighbours with two ordered,
+same-kind rules. One maximizes the pair count within a 1 s gate. The other
+minimizes the cost of inserting, deleting or moving contacts, adapting the
+Victor–Purpura metric to labelled events. A 1 s move costs as much as a deletion
+and an insertion together. This scale is a benchmark choice. The two ordered rules
 give the same counts for all six replays. For example, 2014 records 474658 and
 474659 are successive reappearances explicitly identified as the faint and
 bright components. Both interrupt single-ray association.
@@ -85,7 +87,7 @@ Changing the edit break-even scale from 0.5 to 2 s raises the 2014
 coarse-grid flash count from 0 to 9, compared with 49 to 51 on the fine
 grid. These are associations in the same prediction window used by the
 historical replay. Report the association rule with any timing result.
-[Source rows](japan-grazes.csv) · [Edit distance methodology](https://arxiv.org/abs/q-bio/0309031)
+[Source rows](japan-grazes.csv) · [Victor & Purpura (1996), temporal edit distance](https://doi.org/10.1152/jn.1996.76.2.1310)
 
 ### SAO 77604, Shiga, 11 August 2023
 

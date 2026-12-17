@@ -1,17 +1,17 @@
-# Can Grazetrace predict which flashes an observer will see?
+# How closely do station predictions reproduce recorded grazes?
 
-At Paint Rock in 2024, two telescopes **49 m apart** recorded different sequences as the Moon grazed Spica. Spica reappeared for 0.348 s at one telescope while it remained hidden at the other. Grazetrace predicted the flash at the correct telescope, lasting 0.416 s, and recovered all 18 recorded contacts across the two sites. A contact is a disappearance or reappearance. [Station records](paint-rock-2024.json) · [Video reductions](https://occultations.org/publications/rasc/2025/Reducing_A_Graze_With_Pymovie_and_Pyote.pdf#page=3)
+At Paint Rock in 2024, two telescopes **49 m apart** recorded different sequences as the Moon grazed Spica. Spica reappeared for 0.348 s at one telescope while it remained hidden at the other. At the reported apertures, the replay put the flash at the correct telescope and gave a duration of 0.416 s. Across both sites it recovered all 18 recorded disappearances and reappearances. [Dunham et al., observing sites and light curves](https://occultations.org/publications/rasc/2025/20241127Spica.htm) · [Video reductions](https://occultations.org/publications/rasc/2025/Reducing_A_Graze_With_Pymovie_and_Pyote.pdf#page=3)
 
 ## Does fine terrain recover real flashes?
 
-Two Japanese video arrays isolate the effect of lunar terrain. We replayed the same stars, stations and observation times against the global elevation grid and the 60 m grid. A recovered flash requires two consecutive predicted contacts matching the recorded reappearance and disappearance, each within one second.
+Two Japanese video arrays test how the terrain grid affects geometric contact recovery. We replayed the same stars, stations and observation times against the global elevation grid and the 60 m grid. A recovered flash requires two consecutive predicted contacts matching the recorded reappearance and disappearance, each within one second.
 
 | Recorded flashes recovered | Global grid | 60 m grid |
 |---|---:|---:|
 | Northern limb, 2014 | 1 of 57 | **51 of 57** |
 | Southern limb, 2018 | 6 of 47 | **39 of 47** |
 
-At every eligible contact UTC, including unmatched contacts, the median absolute ray-to-skyline distance fell from 66 to 5 m in 2014 and from 74 to 3 m in 2018. [Scoring rules, recordings and replay](observations.md#japanese-arrays)
+Across all eligible contact UTCs, including unmatched contacts, the median absolute ray-to-skyline distance fell from 66 to 5 m in 2014 and from 74 to 3 m in 2018. Contacts within each graze share the star and lunar terrain. The recovery fractions describe these two events. [Scoring rules, recordings and replay](observations.md#japanese-arrays)
 
 The 2023 SAO 77604 array shows why both state and sequence matter. With 60 m terrain the predicted and observed states disagree for **2.00 s in 200.26 telescope-seconds**, yet only **4 of 14** recorded bright intervals have both bounding contacts reproduced. Several short disappearances that separate bright intervals were missed. [Three-station replay and timing tolerances](observations.md#sao-77604-shiga-11-august-2023)
 

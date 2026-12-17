@@ -7,7 +7,7 @@ James Appleton’s video shows two dark intervals of ZC 2401. The Gaia DR3 repla
 | Disappearance | 03:30:14 | −6 s | −0.59 s |
 | Reappearance | 03:31:48 | +4 s | +0.49 s |
 
-The video UTCs are rounded to whole seconds. Both predictions shorten the late interval.
+The published video UTCs are rounded to whole seconds. Rounding each endpoint to the nearest second allows up to 1 s of rounding error in their difference. The late interval’s nominal duration residual is +1.08 s for Grazetrace and +10 s for the published Occult forecast. This recording resolves the larger discrepancy, while the smaller one is comparable to the rounding scale.
 
 ## What changes the prediction?
 
