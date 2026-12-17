@@ -46,7 +46,7 @@
         {{ note.text }}
         {% if note.displacements %}
           <table aria-label="Ray displacement components">
-            <thead><tr><th scope="col">Comparison</th><th scope="col">Outward (m)</th><th scope="col">Clockwise (m)</th></tr></thead>
+            <thead><tr><th scope="col">{{ note.comparison }}</th><th scope="col">Outward (m)</th><th scope="col">Clockwise (m)</th></tr></thead>
             <tbody>{% for label, outward, clockwise in note.displacements %}
               <tr><th scope="row">{{ label }}</th><td>{{ outward }}</td><td>{{ clockwise }}</td></tr>
             {% endfor %}</tbody>

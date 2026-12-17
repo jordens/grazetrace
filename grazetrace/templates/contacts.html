@@ -17,7 +17,7 @@
           {% if angles %}<th>Axis angle (°)</th>{% endif %}
           {% if rates %}<th>Radial rate (m/s)</th>{% endif %}
           <th>Duration (s)</th>
-          {% if extrema %}<th>Extreme (m)</th>{% if angles %}<th>Angle at extreme (°)</th>{% endif %}{% endif %}
+          {% if extrema %}<th>Peak skyline minus ray (m)</th>{% if angles %}<th>Angle at peak (°)</th>{% endif %}{% endif %}
         </tr>
       </thead>
       {% for group in groups %}

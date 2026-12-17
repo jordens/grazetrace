@@ -148,7 +148,7 @@ def contact_table(
     notes = ["D = disappearance, R = reappearance."]
     if extrema:
         notes.append(
-            "Extreme is the largest sampled radial separation between ray and skyline during the interval. Positive in darkness, negative in clear sky."
+            "The peak is the greatest sampled separation in the following interval, positive in darkness and negative in clear sky."
         )
     if any(
         row["interval"] and row["interval"]["sensitive"]

@@ -2,7 +2,7 @@
 
 import math
 from dataclasses import dataclass
-from datetime import UTC, datetime, timedelta
+from datetime import timedelta
 from pathlib import Path
 from urllib.parse import parse_qs, urlsplit
 
@@ -31,6 +31,7 @@ class ModelNote:
     text: str
     links: tuple[tuple[str, str], ...] = ()
     displacements: tuple[tuple[str, str, str], ...] = ()
+    comparison: str = "Comparison"
 
 
 def elevation_credits(stations):
@@ -79,18 +80,22 @@ def model_sources(campaign, predicted):
     notes = []
     if steps := circumstances.get("aperture_enu_m_per_m"):
         where = f"station {site['name']}" if site else "the mean-limit origin"
-        outward, clockwise = (
-            ", ".join(f"{v:+.2f}" for v in column)
-            for column in zip(*steps, strict=True)
-        )
         notes.append(
             ModelNote(
                 "Aperture positioning",
-                f"For independent 1 m moves east, north and up at {where}, the outward ray shifts at closest approach are {outward} m, respectively. "
-                f"The clockwise shifts are {clockwise} m.",
+                f"Ray displacement at closest approach for each independent 1 m move of the aperture at {where}.",
+                displacements=tuple(
+                    (direction, f"{outward:+.2f}", f"{clockwise:+.2f}")
+                    for direction, (outward, clockwise) in zip(
+                        ("East", "North", "Up"), steps, strict=True
+                    )
+                ),
+                comparison="Aperture move",
             )
         )
     references = list(event_references(event))
+    if reference := reference_geometry(campaign):
+        references.insert(0, ModelNote("Reference geometry", reference))
     if time := provenance.get("computed_utc"):
         references.append(ModelNote("Calculated at", time))
     return [
@@ -473,29 +478,29 @@ def profile_caption(campaign, *, separate_tracks=False):
 
 def observing_summary(campaign, table_sites, epoch):
     fraction = epoch.microsecond / 1e6
-    field_station = campaign.get("active_station")
-    note = f"Reception time origin {display_utc(epoch)}"
-    if frame := campaign.get("offset_reference"):
-        note += f" · WGS84 origin (lat, lon) {frame['latitude']:.5f}°, {frame['longitude']:.5f}°, height {frame['height']:g} m · Cross-track azimuth {frame['azimuth_deg']:.1f}°"
-    elif transect := campaign.get("transect"):
-        zero = transect[0]
-        note += f" · Cross-track zero {zero['latitude']:.5f}°, {zero['longitude']:.5f}° (WGS84)"
-    windows = [s["window"] for s in table_sites if "window" in s]
+    site = next(
+        (s for s in table_sites if s["name"] == campaign.get("active_station")), None
+    )
+    if site:
+        note = f"Station {site['name']}"
+        if all(key in site for key in ("latitude", "longitude", "height")):
+            note += f" · WGS84 aperture {site['latitude']:.5f}°, {site['longitude']:.5f}°, ellipsoidal height {site['height']:g} m"
+        if instant := campaign.get("closest_approach"):
+            note += f"\nClosest approach {display_utc(instant)}"
+    else:
+        note = "Station array"
+    windows = [s["window"] for s in ([site] if site else table_sites) if "window" in s]
     if windows:
         first = math.floor(min(a for a, _ in windows) + fraction)
         last = math.ceil(max(b for _, b in windows) + fraction)
         origin = epoch.replace(microsecond=0)
         start, end = (origin + timedelta(seconds=t) for t in (first, last))
         end_format = "%H:%M:%S" if start.date() == end.date() else "%Y-%m-%d %H:%M:%S"
-        note += f" · Prediction window {start:%Y-%m-%d %H:%M:%S}–{end.strftime(end_format)} UTC"
+        note += f" · {'Station' if site else 'Array'} prediction window {start:%Y-%m-%d %H:%M:%S}–{end.strftime(end_format)} UTC"
     if "circumstances" in campaign:
         c = campaign["circumstances"]
-        if field_station:
-            note += f"\nStation {field_station} at closest approach"
-        if "star_altaz_deg" not in campaign and not any(
-            site.get("sightline") for site in table_sites
-        ):
-            note += f" · Star altitude {c['altitude_deg']:.0f}°, azimuth {c['azimuth_deg']:.0f}°"
+        if "altitude_deg" in c and "azimuth_deg" in c:
+            note += f"\nStar at closest approach · airless altitude {c['altitude_deg']:.2f}°, azimuth {c['azimuth_deg']:.2f}°"
         if "sun_altitude_deg" in c:
             note += f" · Sun altitude {c['sun_altitude_deg']:+.0f}°"
         if cusp := c.get("solar_cusp_angle"):
@@ -510,27 +515,35 @@ def observing_summary(campaign, table_sites, epoch):
             and (lat := c.get("limb_latitude_deg")) is not None
         ):
             note += f" · Smooth-limb latitude {abs(lat):.2f}°{'N' if lat >= 0 else 'S'}"
-    if sky := campaign.get("star_radec_deg"):
-        stamp = datetime.fromisoformat(
-            campaign["reference_closest_approach"]
-        ).astimezone(UTC)
-        clock = stamp.strftime(
-            "%H:%M:%S" if stamp.date() == epoch.date() else "%Y-%m-%d %H:%M:%S"
+    return note
+
+
+def reference_geometry(campaign):
+    parts = []
+    if frame := campaign.get("offset_reference"):
+        parts.append(
+            f"WGS84 origin {frame['latitude']:.5f}°, {frame['longitude']:.5f}°, ellipsoidal height {frame['height']:g} m · cross-track azimuth {frame['azimuth_deg']:.1f}°"
         )
+    elif transect := campaign.get("transect"):
+        zero = transect[0]
+        parts.append(
+            f"Cross-track zero {zero['latitude']:.5f}°, {zero['longitude']:.5f}° (WGS84)"
+        )
+    if sky := campaign.get("star_radec_deg"):
         ra = Angle(sky[0], u.deg).to_string(unit=u.hourangle, precision=1, pad=True)
         dec = Angle(sky[1], u.deg).to_string(
             sep=("°", "′", "″"), precision=0, alwayssign=True
         )
-        note += (
-            f"\nClosest approach at the WGS84 origin {clock} UTC"
+        parts.append(
+            f"Closest approach at the WGS84 origin {display_utc(campaign['reference_closest_approach'])}"
             f" · Star (topocentric astrometric, ICRF) RA {ra}, Dec {dec}"
         )
         alt, az = campaign["star_altaz_deg"]
-        note += f" · Airless altitude {alt:.2f}°, azimuth {az:.2f}°"
+        parts.append(f"Airless altitude {alt:.2f}°, azimuth {az:.2f}°")
     if origin := campaign.get("lunar_origin_deg"):
         lat, lon = origin
-        note += (
-            f" · Mean-limb map origin (selenographic) {abs(lat):.3f}°{'N' if lat >= 0 else 'S'}, "
+        parts.append(
+            f"Mean-limb map origin (selenographic) {abs(lat):.3f}°{'N' if lat >= 0 else 'S'}, "
             f"{abs(lon):.3f}°{'E' if lon >= 0 else 'W'}"
         )
-    return note
+    return " · ".join(parts)
