@@ -10,7 +10,9 @@ Reduction checks the issued input fingerprint. If a project predates that check,
 grazetrace reduce expedition.project.json observations.dat --iota-target S109952 --output reduction
 ```
 
-The CSV preserves the reported kind and UTC for every contact. To review a classification, edit the adopted kind in a copy and run `grazetrace reduce expedition.project.json reviewed.csv --output reviewed-reduction`. Each observer’s matching maximizes ordered same-kind pairs within `--gate` seconds, then minimizes their total absolute time difference. The SVG shows ray minus skyline at every observation and observed minus calculated time for matched contacts. The optional CSV column `time_accuracy_s` supplies the reported timing tolerance in seconds.
+The CSV preserves the reported kind and UTC for every contact. To review a classification, edit the adopted kind in a copy and run `grazetrace reduce expedition.project.json reviewed.csv --output reviewed-reduction`. The SVG shows ray minus skyline at every observation and observed minus calculated time for matched contacts. The optional CSV column `time_accuracy_s` supplies the reported timing tolerance in seconds.
+
+The matcher uses ordered sequence alignment: skip either contact, or pair them and extend the best alignment of the preceding contacts. For each observer, Grazetrace admits only same-kind pairs within `--gate` seconds, maximizes the pair count, then minimizes their total absolute time difference. [Needleman & Wunsch (1970), dynamic programming for sequence alignment](https://www.sciencedirect.com/science/article/pii/0022283670900574)
 
 From the checkout, prepare the terrain and replay both Paint Rock instruments. Set `GRAZETRACE_DATA` to use a specific cache for both commands. [Benchmark results](README.md) · [Test](../tests/test_observed_contacts.py)
 

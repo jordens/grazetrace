@@ -13,6 +13,8 @@ Report a ray shift in outward and clockwise metres at a named aperture and UTC. 
 
 ## Mean-limb geometry
 
+Downes used Bessel’s elements to predict the times and limb positions of disappearance and reappearance for a specified observer. Grazetrace uses the smooth limb to locate the grazing limit, then solves for individual contacts against terrain at each aperture. [Downes, *Occultations of Planets and Stars by the Moon during the Year 1853*, “Prediction of Occultations”](https://repository.si.edu/server/api/core/bitstreams/8b496b1d-f052-4731-a04d-bff956bda5fc/content#page=29)
+
 The **mean-limb graze limit** joins instrument positions on Earth, at the adopted height, where the stellar ray is tangent to the lunar reference sphere at closest approach. The instant of closest approach at each point on the limit is **central graze**. A **transect** is a local line across that track. On the planning diagram a station at signed distance \(x\) along the transect follows the horizontal line \(x=\mathrm{const}\). Its crossings of the terrain shadow boundary give the estimated disappearance and reappearance times.
 
 ## Position, direction and epoch
@@ -41,7 +43,7 @@ For a contributing ridge a signed distance \(l-D\) beyond the centre passage pla
 
 At a geometric contact the star and the adjacent limb share a ray into the aperture. A telescope rotation, observer aberration or common refraction of that direction preserves their coincidence. The recording measures flux against reception time. Back-tracing the stellar ray through the atmosphere selects its path above the air. Relative to the vacuum ray through the same aperture, this path is displaced toward the projected zenith. A timing shift can result even with perfect telescope tracking. One contact alone cannot separate that shift from a stellar-position or skyline error. [Labriji et al. (2022), atmospheric ray displacement](https://arxiv.org/abs/2203.03459)
 
-Solar gravity acts upstream of the limb as well. Let \(s_0\) be the undeflected direction toward a distant star, and write the Sun-to-ray vector as \(b+zs_0\), with \(b\perp s_0\) and \(r^2=|b|^2+z^2\). For a static solar monopole, \(g=2GM_\odot/c^2\). Outside the solar limb the first-order stellar tangent changes by \(\delta s=g\,b(1-z/r)/|b|^2\), away from the projected Sun. This tangent includes the bending accumulated from the distant star to the evaluation point. The intercept correction for a fixed aperture is the integral of this tangent correction over the aperture-to-limb distance \(D\). Grazetrace uses \(D\,\delta s\) at the segment midpoint. Since \(\delta s''=3g b z/r^5\), its midpoint integration error is bounded by \(g(D/r_{\min})^3/16\), a few micrometres near 1 au. This bound concerns quadrature of the static first-order term only. At solar quadrature the term itself is about 7.6 m at mean lunar distance. Applying the distant-star rotation separately to the finite-distance lunar ephemeris would remove this physical offset. [ERFA distant-star solar deflection](https://github.com/liberfa/erfa/blob/master/src/ldsun.c)
+Klioner treats gravitational light deflection for both distant stars and finite-distance Solar System bodies. Here we need the stellar ray’s intercept at the lunar limb for a fixed telescope aperture. Let \(s_0\) be the undeflected direction toward a distant star, and write the Sun-to-ray vector as \(b+zs_0\), with \(b\perp s_0\) and \(r^2=|b|^2+z^2\). For a static solar monopole, \(g=2GM_\odot/c^2\). Outside the solar limb the first-order stellar tangent changes by \(\delta s=g\,b(1-z/r)/|b|^2\), away from the projected Sun. This tangent includes the bending accumulated from the distant star to the evaluation point. The intercept correction for a fixed aperture is the integral of this tangent correction over the aperture-to-limb distance \(D\). Grazetrace uses \(D\,\delta s\) at the segment midpoint. Since \(\delta s''=3g b z/r^5\), its midpoint integration error is bounded by \(g(D/r_{\min})^3/16\), a few micrometres near 1 au. This bound concerns quadrature of the static first-order term only. At solar quadrature the term itself is about 7.6 m at mean lunar distance. Applying the distant-star rotation separately to the finite-distance lunar ephemeris would remove this physical offset. [Klioner (2003), relativistic astrometry](https://doi.org/10.1086/367593) · [ERFA distant-star solar deflection](https://github.com/liberfa/erfa/blob/master/src/ldsun.c)
 
 ### Reading a ray displacement
 
@@ -81,6 +83,8 @@ Historical profiles can use fitted coordinates. Morrison plotted each contact at
 
 ## From terrain to the edge of the shadow
 
+Watts tabulated the apparent limb from photographs as a function of angle and libration. Herald & Gault later computed it from laser altimetry by searching in depth for the greatest projected distance from the apparent lunar centre at the observer’s range. The equation below uses the same envelope principle for parallel rays from a point star. [Watts (1963), *The Marginal Zone of the Moon*, digitized charts](https://cdsarc.cds.unistra.fr/viz-bin/ReadMe/VI/122?format=html) · [Herald & Gault, Lunar Occultation Archive, §8.5](https://vizier.cfa.harvard.edu/ftp/cats/VI/132C/doc.txt)
+
 Model a DEM as a solid radial body, filled from the centre to radius \(r(q)\) in unit direction \(q\). Projection preserves radial segments. Each projected meridian consequently fills all radii from zero to one outer value, including in sectors with a concave outline. Let \(e_\alpha\) be the sky-plane unit vector at the chosen limb angle. For a station ray it is simply \(p/|p|\). The surface directions along the corresponding depth meridian and its outer projected radius are
 
 \[
@@ -117,7 +121,7 @@ Within one patch, projected height can peak between crossings. For an angular in
  [R+\min(H,h(m)+GVw/2)]\cos\beta_* .
 \]
 
-Midpoint evaluations give attained radii. Bisect intervals whose upper bounds exceed the largest attained value by more than 0.25 m. At termination the returned value lies within 0.25 m of the maximum of the reconstructed surface, up to floating-point rounding. This controls numerical maximisation; DEM error, subpixel relief and time sampling enter separately.
+Shubert showed how a bound on the rate of change can bracket a global maximum on an interval. Here the bilinear patch slopes and projection supply the upper bound above, and midpoint evaluations give attained radii. Bisect intervals whose upper bounds exceed the largest attained value by more than 0.25 m. At termination the returned value lies within 0.25 m of the maximum of the reconstructed surface, up to floating-point rounding. DEM error, subpixel relief and time sampling enter separately. [Shubert (1972), bounded one-dimensional maximization](https://doi.org/10.1137/0709036)
 
 If two radius reconstructions differ by at most \(\epsilon\) throughout the contributing sector, their envelopes differ by at most \(\epsilon\). Multiplication by \(\cos\beta\) and taking a maximum both preserve the uniform bound. A slope bound \(G\) and footprint diameter \(a\) bound the departure from a true area mean by \(Ga\). Real LOLA pixels combine binned and interpolated measurements. Their physical error needs independent evidence. Subpixel ridges can create real contacts absent from the model.
 
@@ -220,7 +224,7 @@ Write signed clearance \(C(t,x)\) positive outside the body. A simple root with 
  dt/dx=-C_x/C_t .
 \]
 
-The last derivative describes what neighbouring station lines add: when the same feature can be associated across stations, their timing differences constrain its local projected slope. A common stellar error moves station predictions together. Station position, instrument timebase and exposure also affect the precision of a measured limb point.
+The last derivative describes what neighbouring station lines add: when the same feature can be associated across stations, their timing differences constrain its local projected slope. A common stellar error moves station predictions together. Station position, instrument timebase and exposure also affect the precision of a measured limb point. The variance formula applies the first-order law of propagation of uncertainty to the implicit contact time, with covariances between all included inputs. [JCGM 100:2008, §§5.1–5.2](https://www.bipm.org/documents/20126/2071204/JCGM_100_2008_E.pdf/cb0ef43f-baa5-11cf-3f85-4dcd86f77bd6#page=33)
 
 At a smooth grazing minimum \(C=C_t=0\), \(C_{tt}>0\), \(C_x\ne0\). The leading clearance is \(C_x\delta x+\tfrac12 C_{tt}\delta t^2\). On the hidden side the pair separation is \(2\sqrt{-2C_x\delta x/C_{tt}}\). At its limit the two contacts merge into a touch. A local maximum gives the corresponding visible flash. Terrain steps and ridge switches require one-sided classification. A temporal sample grid can skip either member or a whole pair. Exclusion of roots over a smooth interval of half-width \(h\) follows if \(|C(t_{\rm mid})|>h\sup|C_t|\), with model and interpolation errors included in the margin. A nominal time grid gives a sequence for its interpolant.
 
@@ -248,7 +252,7 @@ For observer and Sun vectors \(O,S\) from the lunar centre, the terminator on a 
 
 The field sheet gives the angular gap to the sunlit surface. The background reaching the stellar aperture also depends on atmospheric and instrumental scattering. At Paint Rock, the observers found that the approaching limb compromised their measured magnitude drops even though they could time the contacts. [Dunham, video reduction, p. 2](https://occultations.org/publications/rasc/2025/Reducing_A_Graze_With_Pymovie_and_Pyote.pdf#page=2)
 
-During one exposure the moving edge sweeps a distance \(|\dot x|t_{\rm exp}\) across the aperture. Integration over time, pupil area and passband averages the fringes. Stellar diameters have been measured by fitting these light curves. [VLT lunar occultation measurements](https://doi.org/10.1051/0004-6361/201015325)
+MacMahon proposed timing a star’s disappearance to measure its diameter. Eddington calculated that even a point source fades over a finite time through lunar-limb diffraction. Diameter information survives in the shape of the fringes, which are averaged over exposure, pupil and passband. [MacMahon (1908), diameter proposal](https://doi.org/10.1093/mnras/69.2.126) · [Eddington (1909), diffraction calculation](https://doi.org/10.1093/mnras/69.3.178) · [VLT measurements from occultation fringes](https://doi.org/10.1051/0004-6361/201015325)
 
 ## Aperture positioning sensitivity
 
@@ -281,6 +285,8 @@ For projected clearance \(C(t)\) and outward skyline shift \(h\), the displaced 
 Barker et al. fit RMS height errors from simulated DEMs as a function of effective resolution, separately for each pixel scale. The reference is the true **pixel-average** height. An unresolved summit can rise above that average. The timing calculation assumes a locally coherent displacement of the nominal crest. Competing ridges can exchange dominance. A terrain uncertainty for duration would require the joint errors of the disappearance and reappearance crests. [Barker et al. (2023), §3](https://doi.org/10.3847/PSJ/acf3e1)
 
 ## Pressure and correlated timing shifts
+
+An effective displacement of the observing site already appears in lunar occultation reductions. Below 30° lunar elevation, Herald & Gault increased the site altitude for refraction, following the *Explanatory Supplement*. Grazetrace instead computes the transverse displacement of the ray from the atmospheric column at the aperture. [Herald & Gault, §8.4.5](https://vizier.cfa.harvard.edu/ftp/cats/VI/132C/doc.txt)
 
 Scouting and station predictions use a standard exponential pressure profile, $P(h)=1013.25\exp(-h/8400)$ hPa for aperture height $h$ in metres. A historical plan can supply an absolute pressure reading at a known height. Its ratio to standard pressure at that height scales the column for the array.
 

@@ -15,6 +15,8 @@ Count disappearances and reappearances separately when comparing totals. In the 
 
 ### Conversions
 
+Herald & Gault’s archive illustrates why the units of a residual matter. Its `OC` is the star’s calculated angular height above the limb at the observed UTC (arcseconds). Its `dOC` gives the change for a one-second shift (arcseconds per second). The corresponding Grazetrace quantities are clearance and its time derivative. A residual in seconds additionally requires an identified crossing. [Lunar Occultation Archive VI/132C, group 11](https://cdsarc.cds.unistra.fr/viz-bin/ReadMe/VI/132C?format=html)
+
 Grazetrace keeps field profiles in physical height above the stellar ray. Its interchange convention at 384,400 km gives one reproducible angular unit across events. For a telescope-view angle, project each terrain point using its signed depth and the station range at its UTC before selecting the apparent skyline. [Metric and perspective profiles](graze_geometry.md#angular-coordinates-on-the-station-profile)
 
 | From → to | Operation and scope |
