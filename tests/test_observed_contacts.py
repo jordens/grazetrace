@@ -53,6 +53,15 @@ class ContactMatching(unittest.TestCase):
             {1: 0, 2: 1},
         )
 
+    def test_dense_flash_preserves_order_when_closest_contact_is_needed_later(self):
+        # A greedy nearest-D assignment would consume the final disappearance first.
+        self.assertEqual(
+            match_contacts(
+                [0.0625, 0.078125, 0.09375], "DRD", [0, 0.03125, 0.09375], "DRD", 0.0625
+            ),
+            {0: 0, 1: 1, 2: 2},
+        )
+
 
 def recorded_terrain(event, sites, epoch, half):
     centre = Time(epoch)
@@ -176,11 +185,14 @@ class PaintRock(unittest.TestCase):
                     str(DATA),
                     "--output",
                     str(root / "result.1"),
+                    "--gate",
+                    "0.75",
                 ]
             )
             with (root / "result.1.csv").open() as stream:
                 first, unmatched, last = csv.DictReader(stream)
-            self.assertTrue((root / "result.1.svg").is_file())
+            self.assertIn("Pairing gate ±0.75 s", (root / "result.1.svg").read_text())
+            self.assertEqual(unmatched["pairing_gate"], "0.75")
             self.assertEqual((last["reported_kind"], last["adopted_kind"]), ("D", "R"))
             self.assertEqual(unmatched["calculated_utc"], "")
             self.assertTrue(np.isfinite(float(unmatched["ray_minus_skyline_m"])))

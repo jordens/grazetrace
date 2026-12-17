@@ -49,7 +49,7 @@ def comparison_axes(profiles):
     return clock, rays, label, "Height above each station ray (m)"
 
 
-def comparison_figure(profiles, *, standalone=True):
+def comparison_figure(profiles, *, standalone=True, pairing_gate=None):
     timing = any(
         "observed_minus_calculated_s" in r for p in profiles for r in p["records"]
     )
@@ -161,7 +161,10 @@ def comparison_figure(profiles, *, standalone=True):
     residual.set_ylabel("Ray height at contact\n− DEM skyline (m)")
     if timing:
         axes[2].axhline(0, color="0.5", linewidth=0.7, zorder=0)
-        axes[2].set_ylabel("Observed − calculated (s)")
+        label = "Observed − calculated (s)"
+        if pairing_gate is not None:
+            label += f"\nPairing gate ±{pairing_gate:g} s"
+        axes[2].set_ylabel(label)
     axes[-1].set_xlabel(xlabel)
     for ax in axes:
         ax.spines[["top", "right"]].set_visible(False)

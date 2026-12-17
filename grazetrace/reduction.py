@@ -89,6 +89,7 @@ def matched_groups(rows, stations, issued, epoch, gate):
         pairs = match_contacts(obs, kinds, times, phases, gate)
         for i, r in enumerate(records):
             r["adopted_kind"] = kinds[i]
+            r["pairing_gate"] = gate
             r["calculated_utc"] = (
                 (epoch + times[pairs[i]] * u.s).utc.isot + "Z" if i in pairs else ""
             )
@@ -204,7 +205,7 @@ def main(argv=None):
         profiles, rows = reduce_contacts(project, rows, args.data, args.gate)
     except (OSError, KeyError, ValueError, IndexError) as error:
         parser.error(str(error))
-    figure = comparison_figure(profiles)
+    figure = comparison_figure(profiles, pairing_gate=args.gate)
     credit = generator()
     figure.suptitle(project.get("title", "Lunar graze"))
     fields = (
@@ -214,6 +215,7 @@ def main(argv=None):
         "reported_kind",
         "adopted_kind",
         "time_accuracy_s",
+        "pairing_gate",
         "calculated_utc",
         "observed_minus_calculated_s",
         "ray_minus_skyline_m",
