@@ -33,6 +33,7 @@ from .occult import annual_paths, read_path
 from .preparation import STRETCH_SECONDS
 from .projects import ProjectChanged, is_project, project_stem
 from .report import prediction_view, render_report, render_terrain_map
+from .report_notes import elevation_credits, height_source_label
 from .roads import station_roads
 from .templating import render_page, target_heading
 from .terrain import OutsideLunarWindow
@@ -409,7 +410,7 @@ def open_event(document, campaign=None):
                 {
                     "stations": [
                         site | result["stations"][site["name"]]
-                        for site in project["stations"]
+                        for site in event["stations"]
                     ]
                 }
             )
@@ -418,6 +419,8 @@ def open_event(document, campaign=None):
                 prediction_build=prediction_build(result.get("provenance", {})),
                 project=project,
                 sites=sites,
+                height_source_label=height_source_label,
+                elevation_credits=elevation_credits(sites),
                 labels=labels,
                 contacts=contact_table(sites, labels=labels, epoch=result["epoch"]),
                 active=event.get("active_station") or sites[0]["name"],

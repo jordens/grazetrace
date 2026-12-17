@@ -522,6 +522,11 @@ test("an issued station selection preserves the archived download", async ({
       buffer: bytes,
     });
   const last = page.locator("#coordinates input").last();
+  await expect(page.locator("#coordinates tr td:last-child")).toHaveText(
+    project.stations.map(() => "DGM1"),
+  );
+  await expect(page.locator("#elevation-data")).toContainText("BKG GCG2016");
+  await expect(page.locator("#elevation-data")).toContainText("dl-de/by-2-0");
   await page.locator("#coordinates tr").last().locator("td").nth(1).click();
   await expect(last).toBeChecked();
   await expect(

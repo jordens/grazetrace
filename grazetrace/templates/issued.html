@@ -22,7 +22,7 @@
                 <td>{{ "%.5f" | format(site.latitude) }}</td>
                 <td>{{ "%.5f" | format(site.longitude) }}</td>
                 <td>{{ aperture_height(site.height) }}</td>
-                <td>{{ site.height_source | default("—") }}</td>
+                <td>{{ height_source_label(site) or "—" }}</td>
               </tr>
             {% endfor %}
           </tbody>
@@ -32,6 +32,7 @@
       <button type="button" id="download-issued">Download issued project</button>
     </form>
     {{ contacts | safe }}
+    {% include "elevation-credits.html" %}
   </main>
 {% endblock %}
 {% block scripts %}{{ script("static/issued.js") }}{% endblock %}

@@ -21,6 +21,7 @@ from .landmarks import station_landmarks
 from .profile import limb_key, profile_figure
 from .report_notes import (
     elevation_credits,
+    height_source_label,
     model_sources,
     observing_summary,
     profile_caption,
@@ -217,7 +218,9 @@ def prediction_view(campaign, *, editable=False):
         "navigation": render_page("navigation.html", sections=navigation),
         "note": observing_summary(campaign, predicted, epoch),
         "title": target_heading(inputs.get("event") or campaign),
-        "stations": sites,
+        "stations": [
+            dict(site, height_source=height_source_label(site)) for site in sites
+        ],
         "labels": labels,
         "event": campaign.get("issued_project")
         or (issued_project(campaign) if inputs.get("event") else None),

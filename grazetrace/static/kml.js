@@ -39,6 +39,7 @@ function stationKml(event, stations, guide, corridor) {
       document.querySelector('meta[name="generator"]').content,
       issue?.computed_utc && "Calculated " + issue.computed_utc,
       issue?.replay_sha256 && "Prediction inputs " + issue.replay_sha256,
+      document.querySelector("#elevation-data")?.textContent.trim(),
     ]
       .filter(Boolean)
       .join("\n"),

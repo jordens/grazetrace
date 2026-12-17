@@ -20,7 +20,7 @@ from .geometry import (
     SEA_LEVEL_HPA,
     fresnel_length,
 )
-from .ground import GLO90_NOTICE, elevation_accuracy
+from .ground import GLO90_NOTICE, elevation_accuracy, surface_record
 from .station_tracks import contact_edge_difference_m
 from .templating import aperture_height, display_utc
 
@@ -32,6 +32,14 @@ class ModelNote:
     links: tuple[tuple[str, str], ...] = ()
     displacements: tuple[tuple[str, str, str], ...] = ()
     comparison: str = "Comparison"
+
+
+def height_source_label(site):
+    source = site.get("height_source")
+    sample = site.get("mapped_surface") or {}
+    if source and source == sample.get("source"):
+        return surface_record(sample).get("dataset") or source
+    return surface_record({"source": source or ""}).get("dataset") or source
 
 
 def elevation_credits(stations):
@@ -47,6 +55,15 @@ def elevation_credits(stations):
             ((station.get("sightline") or {}).get("surface") or {}).get("source"),
         ):
             if not source or source in ("manual", "reference"):
+                continue
+            if source in (
+                "GeoBasis-DE / LGB DGM1 (dl-de/by-2-0); BKG GCG2016 (CC BY 4.0)",
+                "© GeoBasis-DE / LGB, dl-de/by-2-0 · BKG GCG2016 (CC BY 4.0)",
+            ):
+                credits.add(
+                    "DGM1 · © GeoBasis-DE / LGB (dl-de/by-2-0) · BKG GCG2016 (CC BY 4.0). "
+                    + elevation_accuracy("GeoBasis-DE / LGB DGM1")
+                )
                 continue
             accuracy = elevation_accuracy(source)
             if (
