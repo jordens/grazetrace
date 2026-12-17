@@ -24,7 +24,7 @@ from .figures import (
     station_labels,
     stations_outermost_first,
 )
-from .geometry import location
+from .geometry import local_enu, location
 from .station_tracks import (
     contact_times,
     draw_station_limb,
@@ -562,11 +562,7 @@ def profile_figure(campaign, *, timeline=False, standalone=False, focus=False):
         offset_label = f"Cross-track offset (m) from {frame['latitude']:.5f}°, {frame['longitude']:.5f}° at {frame['azimuth_deg']:.1f}°"
     elif standalone and (transect := campaign.get("transect")):
         zero, positive = map(location, transect)
-        lon, lat = zero.lon.rad, zero.lat.rad
-        east = np.array([-np.sin(lon), np.cos(lon), 0])
-        north = np.array(
-            [-np.sin(lat) * np.cos(lon), -np.sin(lat) * np.sin(lon), np.cos(lat)]
-        )
+        east, north, _ = local_enu(zero)
         delta = (positive.itrs.cartesian.xyz - zero.itrs.cartesian.xyz).to_value(u.m)
         azimuth = round(np.degrees(np.arctan2(delta @ east, delta @ north))) % 360
         origin = campaign.get("active_station") or "the smooth grazing limit"

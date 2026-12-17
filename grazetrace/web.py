@@ -579,10 +579,7 @@ def edit(campaign=None):
                 if "field" in request.args:
                     view.update(session.station_terrain_map(event))
                     return export_sheet(view, session.data_directory)
-                return Response(
-                    json.dumps(prediction_view(view, editable=True), allow_nan=False),
-                    mimetype="application/json",
-                )
+                return prediction_response(view)
             event = editable_project(event)
         return update_stations(event, campaign)
     form = request.form
@@ -647,7 +644,11 @@ def update_stations(event, campaign):
             updated = session.predict(campaign, event, defer_terrain_map=True)
     if exporting:
         return export_sheet(updated, session.data_directory)
-    view = prediction_view(updated, editable=True)
+    return prediction_response(updated)
+
+
+def prediction_response(campaign):
+    view = prediction_view(campaign, editable=True)
     return Response(json.dumps(view, allow_nan=False), mimetype="application/json")
 
 

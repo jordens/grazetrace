@@ -14,7 +14,7 @@ from .comparison import comparison_figure
 from .contact_table import contact_table
 from .corridor import ground_point
 from .figures import station_labels, stations_outermost_first
-from .geometry import fresnel_length, location, unit
+from .geometry import fresnel_length, local_enu, location, unit
 from .ground import instrument_offset
 from .identity import generator, prediction_build
 from .landmarks import station_landmarks
@@ -31,26 +31,32 @@ from .templating import render_page
 from .transect import interesting_span
 
 
-def placement_guide(campaign, limits, band):
+def placement_guide(campaign, sites):
     """Map campaign cross-track offsets to positions on the selected transect."""
+    frame = campaign.get("offset_reference", {})
+    scale = frame.get("offset_scale", 1)
+    if not (abs(scale) > 1e-12):
+        return None
+    profile = np.asarray(campaign["profile"])[:, 1]
+    band = interesting_span(profile)[:2] if np.ptp(profile) else ()
+    station_offsets = [site["offset"] for site in sites if "offset" in site]
+    lo = min([profile.min(), *station_offsets])
+    hi = max([profile.max(), *station_offsets])
     origin, positive = map(location, campaign["transect"])
-    lat, lon = origin.lat.rad, origin.lon.rad
-    up = np.array([np.cos(lat) * np.cos(lon), np.cos(lat) * np.sin(lon), np.sin(lat)])
+    _, _, up = local_enu(origin)
     delta = (positive.itrs.cartesian.xyz - origin.itrs.cartesian.xyz).to_value(u.m)
     across = unit(delta - up * (up @ delta))
     along = np.cross(up, across)
-    frame = campaign.get("offset_reference", {})
     zero = frame.get("local_zero_m", 0)
-    lo, hi = limits
     offsets = np.unique([lo, hi, zero, *band, *np.arange(lo, hi, 1000)])
     if lo <= 0 <= hi:
         offsets = np.union1d(offsets, [0.0])
     extent = np.array([-5000, 0, 5000])
-    local_offsets = (offsets - zero) / frame.get("offset_scale", 1)
+    local_offsets = (offsets - zero) / scale
     points = ground_point(origin, across, local_offsets)
     transect = np.column_stack((points.lat.deg, points.lon.deg)).tolist()
     parallels = []
-    for site in stations_outermost_first(campaign):
+    for site in sites:
         points = ground_point(location(site), along, extent)
         parallels.append(np.column_stack((points.lat.deg, points.lon.deg)).tolist())
     return {
@@ -65,9 +71,7 @@ def placement_guide(campaign, limits, band):
     }
 
 
-def station_map_data(
-    campaign, road_file, editable, guide, road_error, landmarks, project
-):
+def station_map_layers(road_file, road_error, landmarks):
     layers, missing = landmarks
     sources = {credit for layer in layers.values() for credit in layer["sources"]}
     roads = None
@@ -81,12 +85,6 @@ def station_map_data(
         else:
             metadata = road_metadata(road_file)
     return {
-        "epoch": campaign["epoch"],
-        "stations": stations_outermost_first(campaign),
-        "labels": station_labels(campaign["stations"]),
-        "active": campaign.get("active_station"),
-        "transect": campaign.get("transect"),
-        "guide": guide,
         "roads": roads,
         "road_extent": metadata.get("bbox"),
         "road_release": metadata.get("release"),
@@ -94,9 +92,6 @@ def station_map_data(
         "landmarks": layers,
         "missing_landmarks": missing,
         "sources": sorted(s for s in sources if s.casefold() != "openstreetmap"),
-        "editable": editable,
-        "event": project,
-        "corridor": campaign.get("corridor"),
     }
 
 
@@ -151,6 +146,8 @@ def render_terrain_map(campaign, terrain_clock=None):
 
 def prediction_view(campaign, *, editable=False):
     active_station_name = campaign.get("active_station")
+    sites = stations_outermost_first(campaign)
+    labels = station_labels(campaign["stations"])
     navigation = []
     guide = None
     count_reference = count_guide_reference(campaign)
@@ -158,17 +155,7 @@ def prediction_view(campaign, *, editable=False):
     panels = {axis.get_label(): axis for axis in plot.axes}
     if "transect" in campaign:
         navigation.append(("sites", "Station map"))
-        offsets = np.asarray(campaign["profile"])[:, 1]
-        band = interesting_span(offsets)[:2] if np.ptp(offsets) else ()
-        station_offsets = [
-            site["offset"] for site in campaign["stations"] if "offset" in site
-        ]
-        limits = [
-            min([offsets.min(), *station_offsets]),
-            max([offsets.max(), *station_offsets]),
-        ]
-        if abs(campaign.get("offset_reference", {}).get("offset_scale", 1)) > 1e-12:
-            guide = placement_guide(campaign, limits, band)
+        guide = placement_guide(campaign, sites)
     prediction_title = (
         "Limb and station timeline" if "relief" in campaign else "Station timeline"
     )
@@ -177,14 +164,13 @@ def prediction_view(campaign, *, editable=False):
         prediction_title += " · coarse terrain preview"
     navigation.append(("prediction", prediction_title))
     epoch = datetime.fromisoformat(campaign["epoch"]).astimezone(UTC)
-    sites = stations_outermost_first(campaign)
     predicted = [site for site in sites if "dark" in site]
     light_time = campaign.get("circumstances", {}).get("light_time_s")
     contacts = contact_table(
         predicted,
         tracks=campaign.get("station_limb_tracks"),
         epoch=campaign["epoch"],
-        labels=station_labels(campaign["stations"]),
+        labels=labels,
         active_station=active_station_name if "relief" in campaign else None,
         fresnel_length_m=fresnel_length(light_time) if light_time else None,
     )
@@ -232,10 +218,10 @@ def prediction_view(campaign, *, editable=False):
         "note": observing_summary(campaign, predicted, epoch),
         "title": campaign["title"],
         "stations": sites,
-        "labels": station_labels(campaign["stations"]),
+        "labels": labels,
         "event": campaign.get("issued_project")
         or (issued_project(campaign) if inputs.get("event") else None),
-        "active": campaign.get("active_station"),
+        "active": active_station_name,
         "transect": campaign.get("transect"),
         "corridor": campaign.get("corridor"),
     }
@@ -264,24 +250,30 @@ def render_report(
     title = view["title"]
     if not editable and view["active"] is not None:
         title = f"Station {view['active']} field sheet · {title}"
-    landmarks = (
-        station_landmarks(campaign["stations"], data_directory, download=not editable)
-        if data_directory is not None and "transect" in campaign
-        else ({}, [])
-    )
-    map_data = (
-        station_map_data(
-            campaign,
-            road_file,
-            editable,
-            view["guide"],
-            road_error,
-            landmarks,
-            view["event"],
+    map_data = None
+    if "transect" in campaign:
+        landmarks = (
+            station_landmarks(
+                campaign["stations"], data_directory, download=not editable
+            )
+            if data_directory is not None
+            else ({}, [])
         )
-        if "transect" in campaign
-        else None
-    )
+        map_fields = (
+            "stations",
+            "labels",
+            "active",
+            "transect",
+            "guide",
+            "event",
+            "corridor",
+        )
+        map_data = {key: view[key] for key in map_fields}
+        map_data.update(
+            station_map_layers(road_file, road_error, landmarks),
+            epoch=campaign["epoch"],
+            editable=editable,
+        )
     return render_page(
         "sheet.html",
         prediction_build=prediction_build(campaign.get("provenance", {})),

@@ -2,20 +2,20 @@
 /* exported stationKml, stationWindow */
 
 function stationWindow(epoch, site) {
-  if (!site.window || !Number.isFinite(Date.parse(epoch))) return "";
-  const bounds = site.window.map((offset, i) => {
-    const instant = Date.parse(epoch) / 1000 + offset;
-    return new Date(
-      (i ? Math.ceil(instant) : Math.floor(instant)) * 1000,
-    ).toISOString();
+  const origin = Date.parse(epoch) / 1000;
+  if (!site.window || !Number.isFinite(origin)) return "";
+  const [start, end] = site.window.map((offset, i) => {
+    const instant = origin + offset;
+    return new Date((i ? Math.ceil(instant) : Math.floor(instant)) * 1000)
+      .toISOString()
+      .slice(0, 19)
+      .replace("T", " ");
   });
   return (
     "Prediction window " +
-    bounds[0].slice(0, 19).replace("T", " ") +
+    start +
     "–" +
-    (bounds[0].slice(0, 10) === bounds[1].slice(0, 10)
-      ? bounds[1].slice(11, 19)
-      : bounds[1].slice(0, 19).replace("T", " ")) +
+    (start.slice(0, 10) === end.slice(0, 10) ? end.slice(11) : end) +
     " UTC"
   );
 }
@@ -43,8 +43,8 @@ function stationKml(event, stations, guide, corridor) {
       .filter(Boolean)
       .join("\n"),
   );
-  function folder(name) {
-    const group = element(doc, "Folder");
+  function folder(name, parent = doc) {
+    const group = element(parent, "Folder");
     element(group, "name", name);
     return group;
   }
@@ -66,6 +66,10 @@ function stationKml(event, stations, guide, corridor) {
         )
         .join(" "),
     );
+  }
+  function point(parent, name, position, description) {
+    const mark = placemark(parent, name, description);
+    coordinates(element(mark, "Point"), [position]);
   }
   function line(parent, name, points, color, description) {
     const mark = placemark(parent, name, description);
@@ -114,13 +118,7 @@ function stationKml(event, stations, guide, corridor) {
       const { end, surface } = site.sightline;
       line(bearings, site.name, [position, end], "ff70603d");
       if (surface?.point && surface.margin < 0)
-        coordinates(
-          element(
-            placemark(bearings, site.name + " · mapped obstruction"),
-            "Point",
-          ),
-          [surface.point],
-        );
+        point(bearings, site.name + " · mapped obstruction", surface.point);
     }
     if (guide?.station_parallels?.[i])
       line(
@@ -139,20 +137,12 @@ function stationKml(event, stations, guide, corridor) {
       "Vertices follow increasing cross-track offset.",
     );
     const zero = guide.offsets.indexOf(0);
-    if (zero >= 0)
-      coordinates(element(placemark(guides, "Cross-track zero"), "Point"), [
-        guide.points[zero],
-      ]);
+    if (zero >= 0) point(guides, "Cross-track zero", guide.points[zero]);
     if (guide.offsets.at(-1) > 0)
-      coordinates(
-        element(
-          placemark(
-            guides,
-            "+" + Math.round(guide.offsets.at(-1)) + " m cross-track",
-          ),
-          "Point",
-        ),
-        [guide.points.at(-1)],
+      point(
+        guides,
+        "+" + Math.round(guide.offsets.at(-1)) + " m cross-track",
+        guide.points.at(-1),
       );
   }
   if (guide?.scan) {
@@ -181,13 +171,7 @@ function stationKml(event, stations, guide, corridor) {
     element(data, "value", utc.join(" "));
     for (const i of new Set([0, Math.floor(utc.length / 2), utc.length - 1])) {
       const [lat, lon] = scan.points[i];
-      coordinates(
-        element(
-          placemark(group, utc[i].slice(11, -1) + " UTC", utc[i]),
-          "Point",
-        ),
-        [[lat, lon]],
-      );
+      point(group, utc[i].slice(11, -1) + " UTC", [lat, lon], utc[i]);
     }
   }
   if (corridor?.nodes.length >= 2) {
@@ -218,8 +202,7 @@ function stationKml(event, stations, guide, corridor) {
         corridor.minimum_crossings +
         ".",
     );
-    const ticks = element(regional, "Folder");
-    element(ticks, "name", "Central graze · UTC");
+    const ticks = folder("Central graze · UTC", regional);
     element(ticks, "visibility", "0");
     for (const i of new Set([
       0,
@@ -227,12 +210,7 @@ function stationKml(event, stations, guide, corridor) {
       nodes.length - 1,
     ])) {
       const node = nodes[i];
-      const mark = placemark(
-        ticks,
-        node.epoch.slice(11, 19) + " UTC",
-        node.epoch,
-      );
-      coordinates(element(mark, "Point"), [node.centre]);
+      point(ticks, node.epoch.slice(11, 19) + " UTC", node.centre, node.epoch);
     }
   }
   return new Blob([new XMLSerializer().serializeToString(xml)], {

@@ -1,5 +1,7 @@
 """Reception-time stellar shadow geometry. Positions are in kilometres in ICRF."""
 
+from operator import itemgetter
+
 import erfa
 import numpy as np
 import spiceypy as spice
@@ -18,6 +20,12 @@ SCALE_HEIGHT_M = 8400.0
 SEA_LEVEL_COLUMN_M = 2.3
 SEA_LEVEL_HPA = 1013.25
 _HEIGHT_NODES, _HEIGHT_WEIGHTS = np.polynomial.laguerre.laggauss(12)
+_J2000 = Time("J2000", scale="tdb")
+
+
+def ephemeris_time(times):
+    """SPICE epochs are TDB seconds from J2000 for both scalar and vector times."""
+    return (times.tdb - _J2000).to_value(u.s)
 
 
 def fresnel_length(light_time_s):
@@ -106,12 +114,12 @@ def propagated_star(catalogue, epoch):
     return star.apply_space_motion(new_obstime=epoch).cartesian.xyz.to_value(u.km)
 
 
+# Project station coordinates use Astropy's geodetic order and units (deg, deg, m).
+geodetic_coordinates = itemgetter("longitude", "latitude", "height")
+
+
 def location(reference):
-    return EarthLocation.from_geodetic(
-        reference["longitude"] * u.deg,
-        reference["latitude"] * u.deg,
-        reference["height"] * u.m,
-    )
+    return EarthLocation.from_geodetic(*geodetic_coordinates(reference))
 
 
 def unit(vector):
@@ -131,7 +139,7 @@ def shadow_track(site, times, star_position, pressure_scale=1.0):
     Uses centre-retarded lunar position and a solar-deflected stellar chord.
     GCRS station offsets are added to BCRS Earth positions at planning accuracy.
     """
-    seconds = (times.tdb - Time("J2000", scale="tdb")).to_value(u.s)
+    seconds = ephemeris_time(times)
     earth, _ = spice.spkpos("EARTH", seconds, "J2000", "NONE", "SSB")
     station, _ = site.get_gcrs_posvel(times)
     observer = earth + station.xyz.to_value(u.km).T
@@ -261,7 +269,7 @@ def observing_circumstances(site, instant, star, catalogue, pressure_scale=1.0):
     sun, _ = spice.spkpos("SUN", et[0], "J2000", "LT", "MOON")
     # Solar altitude on the reference sphere, including solar parallax at the limb.
     illumination = normal @ unit(sun - REFERENCE_KM * normal)
-    reception = (instant.tdb - Time("J2000", scale="tdb")).to_value(u.s)
+    reception = ephemeris_time(instant)
     distance = spice.clight() * (reception - et[0])
     station, _ = site.get_gcrs_posvel(instant.reshape(1))
     air = atmospheric_offset(

@@ -41,7 +41,7 @@ def elevation_credits(stations):
         sample = station.get("mapped_surface") or {}
         for source in (
             station.get("height_source"),
-            (station.get("mapped_surface") or {}).get("source"),
+            sample.get("source"),
             ((station.get("sightline") or {}).get("surface") or {}).get("source"),
         ):
             if not source or source in ("manual", "reference"):
@@ -58,7 +58,7 @@ def elevation_credits(stations):
                     f"{accuracy} NGA EGM2008 geoid. {GLO90_NOTICE}"
                 )
                 continue
-            elif source == sample.get("source"):
+            if source == sample.get("source"):
                 label = sample.get("dataset")
                 if label == "DGM1" and source.startswith("GeoBasis-DE / LGB DGM1"):
                     source = (
@@ -77,10 +77,13 @@ def model_sources(campaign, predicted):
     )
     circumstances = campaign.get("circumstances", {})
     provenance = campaign.get("provenance", {})
-    notes = []
+    ray = [
+        *astrometry_notes(campaign, event, circumstances),
+        *light_path_notes(campaign, event, circumstances),
+    ]
     if steps := circumstances.get("aperture_enu_m_per_m"):
         where = f"station {site['name']}" if site else "the mean-limit origin"
-        notes.append(
+        ray.append(
             ModelNote(
                 "Aperture positioning",
                 f"Ray displacement at closest approach for each independent 1 m move of the aperture at {where}.",
@@ -93,20 +96,14 @@ def model_sources(campaign, predicted):
                 comparison="Aperture move",
             )
         )
-    references = list(event_references(event))
+    references = []
     if reference := reference_geometry(campaign):
-        references.insert(0, ModelNote("Reference geometry", reference))
+        references.append(ModelNote("Reference geometry", reference))
+    references.extend(event_references(event))
     if time := provenance.get("computed_utc"):
         references.append(ModelNote("Calculated at", time))
     return [
-        (
-            "Stellar ray at the Moon",
-            [
-                *astrometry_notes(campaign, event, circumstances),
-                *light_path_notes(campaign, event, circumstances),
-                *notes,
-            ],
-        ),
+        ("Stellar ray at the Moon", ray),
         (
             "Skyline and contact interpretation",
             [

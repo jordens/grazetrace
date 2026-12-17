@@ -14,7 +14,9 @@ from .astrometry import contact_modes
 from .corridor import closest_approach
 from .geometry import (
     REFERENCE_KM,
+    ephemeris_time,
     fresnel_length,
+    geodetic_coordinates,
     location,
     shadow_track,
     visible_pointing,
@@ -82,7 +84,7 @@ class ContactScan:
         )
 
     def at_station(self, station, event_epoch, anchor):
-        coords = tuple(station[k] for k in ("longitude", "latitude", "height"))
+        coords = geodetic_coordinates(station)
         epoch = station_epoch(
             coords, tuple(self.star), event_epoch, pressure_scale=self.pressure_scale
         )
@@ -158,12 +160,12 @@ class StationPass:
 
     @property
     def coords(self):
-        return tuple(self.station[k] for k in ("longitude", "latitude", "height"))
+        return geodetic_coordinates(self.station)
 
 
 @lru_cache(maxsize=128)
 def station_epoch(coords, star, epoch, pressure_scale=1.0):
-    site = EarthLocation.from_geodetic(*coords[:2], coords[2] * u.m)
+    site = EarthLocation.from_geodetic(*coords)
     centre = closest_approach(
         site, Time(epoch), np.asarray(star), pressure_scale=pressure_scale
     )
@@ -175,7 +177,7 @@ def station_epoch(coords, star, epoch, pressure_scale=1.0):
 def closest_ray_height(coords, star, epoch, pressure_scale):
     """Signed ray height in km above the lunar sphere at this aperture's closest approach."""
     instant = Time(station_epoch(coords, star, epoch, pressure_scale=pressure_scale))
-    site = EarthLocation.from_geodetic(*coords[:2], coords[2] * u.m)
+    site = EarthLocation.from_geodetic(*coords)
     return ray_height_at_passage(site, instant, np.asarray(star), pressure_scale)
 
 
@@ -198,9 +200,7 @@ def station_solution(
     pressure_scale=1.0,
 ):
     """Signed clearance, dark intervals, count sensitivity, depth and sample times."""
-    site = EarthLocation.from_geodetic(
-        coords[0] * u.deg, coords[1] * u.deg, coords[2] * u.m
-    )
+    site = EarthLocation.from_geodetic(*coords)
     seconds = np.linspace(-half_window, half_window, intervals * subdivisions + 1)
     times = Time(epoch) + seconds * u.s
     depth = np.empty_like(seconds)
@@ -297,7 +297,7 @@ def fresnel_times(scan, passage, rates):
     )
     radial, direction = depth_meridians(p, ray, lunar_epochs)
     tangent = np.cross(direction, radial)
-    receive = (instants.tdb - Time("J2000", scale="tdb")).to_value(u.s)
+    receive = ephemeris_time(instants)
     length = fresnel_length(receive - lunar_epochs)
     delta = (length / (1000 * np.linalg.norm(p, axis=1)))[:, None]
     # Sample both sides of the limb on the optical length scale.

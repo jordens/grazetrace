@@ -1,5 +1,10 @@
 /* global L */
-/* exported streetLayer, aerialLayer */
+/* exported streetLayer, aerialLayer, nearestLongitude */
+
+// Keep points in the same Leaflet world copy when a track crosses the date line.
+function nearestLongitude(longitude, reference) {
+  return longitude + 360 * Math.round((reference - longitude) / 360);
+}
 
 function streetLayer(maxZoom = 22) {
   return L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", {

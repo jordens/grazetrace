@@ -3,9 +3,8 @@
 import numpy as np
 import spiceypy as spice
 from astropy import units as u
-from astropy.time import Time
 
-from .geometry import shadow_track, unit
+from .geometry import ephemeris_time, shadow_track, unit
 
 
 def stellar_cut(seconds, epoch_offset, modes):
@@ -60,7 +59,7 @@ def cut_errors(catalogue, epoch, site, times, star, pressure_scale=1.0):
     ):
         return None
 
-    reception = (times.tdb - Time("J2000", scale="tdb")).to_value(u.s)
+    reception = ephemeris_time(times)
     earth, _ = spice.spkpos("EARTH", reception, "J2000", "NONE", "SSB")
     observer = earth + site.get_gcrs_posvel(times)[0].xyz.to_value(u.km).T
     moon, _ = spice.spkpos("MOON", et, "J2000", "NONE", "SSB")

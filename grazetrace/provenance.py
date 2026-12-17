@@ -13,7 +13,7 @@ import rasterio
 import spiceypy as spice
 
 from .fetch import FILES
-from .geometry import LUNAR_FRAME
+from .geometry import LUNAR_FRAME, geodetic_coordinates
 from .identity import generator, revision
 
 
@@ -44,7 +44,7 @@ def replay_fingerprint(event, stations, epoch, model):
         "astronomy": event["astronomy_sha256"],
         "terrain": event["terrain_sha256"],
         "stations": {
-            s["name"]: [float(s[k]) + 0.0 for k in ("longitude", "latitude", "height")]
+            s["name"]: [float(value) + 0.0 for value in geodetic_coordinates(s)]
             for s in stations
         },
     }

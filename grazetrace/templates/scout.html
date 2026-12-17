@@ -1,8 +1,8 @@
 {% extends "base.html" %}
 {% block title %}Scout the graze limit{% endblock %}
 {% block styles %}
-  {{ stylesheet("vendor/leaflet/leaflet.css", standalone) }}
-  {{ stylesheet("static/scout.css", standalone) }}
+  {{ stylesheet("vendor/leaflet/leaflet.css") }}
+  {{ stylesheet("static/scout.css") }}
 {% endblock %}
 {% block content %}
   <a href="/">Events</a>
@@ -39,7 +39,7 @@
   <script id="data" type="application/json">{{ payload | tojson }}</script>
 {% endblock %}
 {% block scripts %}
-  {{ script("vendor/leaflet/leaflet.js", standalone) }}
-  {{ script("static/basemaps.js", standalone) }}
-  {{ script("static/scout.js", standalone) }}
+  {{ script("vendor/leaflet/leaflet.js") }}
+  {{ script("static/basemaps.js") }}
+  {{ script("static/scout.js") }}
 {% endblock %}

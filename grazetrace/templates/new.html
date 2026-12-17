@@ -1,7 +1,7 @@
 {% extends "base.html" %}
 {% block title %}New project{% endblock %}
 {% block styles %}
-  {{ stylesheet("static/forms.css", standalone) }}
+  {{ stylesheet("static/forms.css") }}
 {% endblock %}
 {% block content %}
   <a href="/">Events</a>
@@ -51,6 +51,6 @@
   <script id="stars" type="application/json">{{ stars | tojson }}</script>
 {% endblock %}
 {% block scripts %}
-  {{ script("static/catalogue.js", standalone) }}
-  {{ script("static/new.js", standalone) }}
+  {{ script("static/catalogue.js") }}
+  {{ script("static/new.js") }}
 {% endblock %}

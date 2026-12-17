@@ -1,11 +1,11 @@
-{% macro stylesheet(path, standalone) %}
+{% macro stylesheet(path) %}
   {% if standalone %}
     <style>{{ asset_text(path) | safe }}</style>
   {% else %}
     <link rel="stylesheet" href="/{{ path }}">
   {% endif %}
 {% endmacro %}
-{% macro script(path, standalone) %}
+{% macro script(path) %}
   {% if standalone %}
     {% if path == "vendor/leaflet/leaflet.js" %}
       <script type="text/plain" id="leaflet-license">{{ asset_text("vendor/leaflet/LICENSE") | safe }}</script>

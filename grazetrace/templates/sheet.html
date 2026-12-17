@@ -1,8 +1,8 @@
 {% extends "base.html" %}
 {% block title %}{{ title }}{% endblock %}
 {% block styles %}
-  {{ stylesheet("vendor/leaflet/leaflet.css", standalone) }}
-  {{ stylesheet("static/sheet.css", standalone) }}
+  {{ stylesheet("vendor/leaflet/leaflet.css") }}
+  {{ stylesheet("static/sheet.css") }}
 {% endblock %}
 {% block content %}
   <script type="text/plain" id="font-license">{{ notices | safe }}</script>
@@ -31,18 +31,18 @@
 {% endblock %}
 {% block scripts %}
   {% if standalone and map_data and map_data.event %}
-    {{ script("static/project.js", standalone) }}
+    {{ script("static/project.js") }}
   {% endif %}
   {% if map_data %}
-    {{ script("vendor/leaflet/leaflet.js", standalone) }}
-    {{ script("static/basemaps.js", standalone) }}
-    {{ script("static/station-layers.js", standalone) }}
-    {{ script("static/kml.js", standalone) }}
+    {{ script("vendor/leaflet/leaflet.js") }}
+    {{ script("static/basemaps.js") }}
+    {{ script("static/station-layers.js") }}
+    {{ script("static/kml.js") }}
     {% if editable %}
       <script type="module" src="/static/station-editor.js"></script>
     {% else %}
       <script type="module">{{ asset_text("static/station-map.js") | safe }}</script>
     {% endif %}
   {% endif %}
-  {{ script("static/sheet.js", standalone) }}
+  {{ script("static/sheet.js") }}
 {% endblock %}

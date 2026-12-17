@@ -150,19 +150,13 @@ def contact_table(
         notes.append(
             "The peak is the greatest sampled separation in the following interval, positive in darkness and negative in clear sky."
         )
-    if any(
-        row["interval"] and row["interval"]["sensitive"]
-        for group in groups
-        for row in group["rows"]
-    ):
+    rows = [row for group in groups for row in group["rows"]]
+    intervals = [row["interval"] for row in rows if row["interval"]]
+    if any(interval["sensitive"] for interval in intervals):
         notes.append(
             "* The lunar crest-height trial could not follow at least one endpoint of this interval."
         )
-    if any(
-        row["interval"] and row["interval"]["shallow"]
-        for group in groups
-        for row in group["rows"]
-    ):
+    if any(interval["shallow"] for interval in intervals):
         notes.append(
             "† Peak separation below one Fresnel length. Diffraction can shape the whole interval."
         )
@@ -174,6 +168,6 @@ def contact_table(
         epoch=display_utc(epoch) if epoch else None,
         notes=notes,
         angles=angles,
-        rates=any(row["rate"] != "—" for group in groups for row in group["rows"]),
+        rates=any(row["rate"] != "—" for row in rows),
         extrema=extrema,
     )

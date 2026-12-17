@@ -1,4 +1,4 @@
-/* global targetLookup, L, streetLayer, candidateStretch, lookupGaia */
+/* global targetLookup, L, streetLayer, nearestLongitude, candidateStretch, lookupGaia */
 
 const {
   rows,
@@ -41,7 +41,7 @@ if (!paths) {
   const points = [];
   for (const [lat, lon, utc] of rows) {
     const previous = points.at(-1)?.lng ?? lon;
-    points.push(L.latLng(lat, lon + 360 * Math.round((previous - lon) / 360)));
+    points.push(L.latLng(lat, nearestLongitude(lon, previous)));
     row.add(
       new Option(
         utc.slice(0, 10) +
@@ -89,7 +89,7 @@ if (!paths) {
   for (const path of paths) {
     let previous = firstLongitude;
     for (const row of path.rows) {
-      row[1] += 360 * Math.round((previous - row[1]) / 360);
+      row[1] = nearestLongitude(row[1], previous);
       previous = row[1];
     }
   }

@@ -1,14 +1,13 @@
-/* global L, addStationLayers, fileSlug, downloadFile, stationKml, stationWindow, saveProject, downloadProject */
+/* global L, addStationLayers, nearestLongitude, fileSlug, downloadFile, stationKml, stationWindow, saveProject, downloadProject */
 
 const initial = JSON.parse(document.getElementById("map-data").textContent);
 const { roads, editable } = initial;
 let { stations, labels, active, event: eventPlan } = initial;
 const fixedStation = !editable && active != null;
 const map = L.map("map", { scrollWheelZoom: true, maxZoom: 22 });
-// Draw the regional geometry in the same Leaflet world copy at the date line.
 function localPoint(lat, lon) {
   const origin = eventPlan?.reference.longitude ?? stations[0].longitude;
-  return [lat, lon + 360 * Math.round((origin - lon) / 360)];
+  return [lat, nearestLongitude(lon, origin)];
 }
 function stationPoint(site) {
   return localPoint(site.latitude, site.longitude);
@@ -171,38 +170,40 @@ function drawTimes() {
   if (!segments.length) return;
   const first = segments[0],
     last = segments.at(-1);
-  // Two separated clocks show direction and pace at regional scale.
-  const longest = segments.reduce((a, b) =>
-    a.end - a.start >= b.end - b.start ? a : b,
-  );
-  let labels =
-    last.end - first.start >= 30000 && first.p.distanceTo(last.q) >= 200
-      ? [
-          [first.p, first.start],
-          [last.q, last.end],
-        ]
-      : [
-          [
-            longest.p.add(longest.q).divideBy(2),
-            (longest.start + longest.end) / 2,
-          ],
-        ];
+  const endpoints = [
+    [first.p, first.start],
+    [last.q, last.end],
+  ];
   const epoch = Date.parse(initial.epoch);
   const crossing = segments.find(
     (s) => s.start <= epoch && epoch <= s.end && s.end > s.start,
   );
+  let labels;
   if (crossing) {
     const { p, q, start, end } = crossing;
     const zero = p.add(
       q.subtract(p).multiplyBy((epoch - start) / (end - start)),
     );
-    const other = [
-      [first.p, first.start],
-      [last.q, last.end],
-    ].sort((a, b) => zero.distanceTo(b[0]) - zero.distanceTo(a[0]))[0];
+    const other =
+      zero.distanceTo(first.p) >= zero.distanceTo(last.q)
+        ? endpoints[0]
+        : endpoints[1];
     labels = [[zero, epoch]];
     if (zero.distanceTo(other[0]) >= 140 && Math.abs(other[1] - epoch) >= 1000)
       labels.push(other);
+  } else if (
+    last.end - first.start >= 30000 &&
+    first.p.distanceTo(last.q) >= 200
+  ) {
+    // Two separated clocks show direction and pace at regional scale.
+    labels = endpoints;
+  } else {
+    const longest = segments.reduce((a, b) =>
+      a.end - a.start >= b.end - b.start ? a : b,
+    );
+    labels = [
+      [longest.p.add(longest.q).divideBy(2), (longest.start + longest.end) / 2],
+    ];
   }
   for (const [pixel, t] of labels) {
     const point = map.containerPointToLatLng(pixel);

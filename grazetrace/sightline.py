@@ -11,20 +11,16 @@ from astropy.coordinates import EarthLocation
 from astropy.time import Time
 from rasterio.errors import RasterioIOError
 
-from .geometry import target_pointing
+from .geometry import local_enu, target_pointing
 
 
 @lru_cache(maxsize=128)
 def sightline(coords, centre, half_window, star, surfaces):
-    site = EarthLocation.from_geodetic(*coords[:2], coords[2] * u.m)
+    site = EarthLocation.from_geodetic(*coords)
     epochs = Time(centre) + np.array([-half_window, 0, half_window]) * u.s
     sky = target_pointing(site, epochs, np.asarray(star))
     az = sky.az.rad
-    lon, lat = site.lon.rad, site.lat.rad
-    east = np.array([-np.sin(lon), np.cos(lon), 0])
-    north = np.array(
-        [-np.cos(lon) * np.sin(lat), -np.sin(lon) * np.sin(lat), np.cos(lat)]
-    )
+    east, north, _ = local_enu(site)
     direction = np.cos(az)[:, None] * north + np.sin(az)[:, None] * east
     distance = np.arange(5, 201)
     origin = site.get_itrs().cartesian.xyz.to_value(u.m)

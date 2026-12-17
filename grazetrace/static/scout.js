@@ -1,4 +1,4 @@
-/* global L, streetLayer, aerialLayer, trackProject, projectChanged, saveProject */
+/* global L, streetLayer, aerialLayer, nearestLongitude, trackProject, projectChanged, saveProject */
 
 const {
   event: campaign,
@@ -43,10 +43,7 @@ lights.on("tileerror", () => {
 });
 L.control.scale({ imperial: false }).addTo(map);
 const points = nodes.map(([lat, lon]) =>
-  L.latLng(
-    lat,
-    lon + 360 * Math.round((campaign.reference.longitude - lon) / 360),
-  ),
+  L.latLng(lat, nearestLongitude(lon, campaign.reference.longitude)),
 );
 L.polyline(points, { color: "#265972", weight: 4 }).addTo(map);
 const stretch = L.polyline([], { color: "#ae4710", weight: 6 }).addTo(map);

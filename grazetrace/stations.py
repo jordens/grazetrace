@@ -5,7 +5,7 @@ from astropy.time import Time
 
 from .campaign import station_code
 from .corridor import ground_point, mean_limit, transect_geometry
-from .geometry import location, pressure_ratio, propagated_star
+from .geometry import geodetic_coordinates, location, pressure_ratio, propagated_star
 from .ground import instrument_height, instrument_offset
 from .shadow import clearance
 from .station_prediction import closest_ray_height
@@ -48,7 +48,7 @@ def array_sites(site, axis, offsets, event, ground, star, directory=None):
         )
     sites.sort(
         key=lambda s: closest_ray_height(
-            (s["longitude"], s["latitude"], s["height"]),
+            geodetic_coordinates(s),
             tuple(star),
             event["epoch"],
             pressure,

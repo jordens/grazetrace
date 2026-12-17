@@ -1,7 +1,7 @@
 {% extends "base.html" %}
 {% block title %}{{ survey.title }}{% endblock %}
 {% block styles %}
-  {{ stylesheet("vendor/leaflet/leaflet.css", standalone) }}
+  {{ stylesheet("vendor/leaflet/leaflet.css") }}
   <style>
     html { scrollbar-gutter:stable }
     .controls input[type="number"] { width:4.5rem }
@@ -51,8 +51,8 @@
 <script type="application/json" id="paths">{{ paths | tojson }}</script>
 {% endblock %}
 {% block scripts %}
-  {{ script("vendor/leaflet/leaflet.js", standalone) }}
-  {{ script("static/basemaps.js", standalone) }}
-  {{ script("static/annual.js", standalone) }}
-  {{ script("static/survey.js", standalone) }}
+  {{ script("vendor/leaflet/leaflet.js") }}
+  {{ script("static/basemaps.js") }}
+  {{ script("static/annual.js") }}
+  {{ script("static/survey.js") }}
 {% endblock %}

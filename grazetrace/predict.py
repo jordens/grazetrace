@@ -23,6 +23,8 @@ from .geometry import (
     PROFILE_REFERENCE_DISTANCE_KM,
     RAY_MODEL,
     REFERENCE_KM,
+    ephemeris_time,
+    geodetic_coordinates,
     ground_transect,
     local_enu,
     location,
@@ -155,7 +157,7 @@ def reference_meridians(origin, origin_time, star):
 
 def campaign_axes(origin, origin_time, star):
     ref_radial, _ = reference_meridians(origin, origin_time, star)
-    receive = (origin_time.tdb - Time("J2000", scale="tdb")).to_value(u.s)
+    receive = ephemeris_time(origin_time)
     earth, _ = spice.spkpos("EARTH", receive, "J2000", "NONE", "SSB")
     site_offset, _ = origin.get_gcrs_posvel(origin_time)
     _, ra, dec = spice.recrad(stellar_ray(star, earth + site_offset.xyz.to_value(u.km)))
@@ -200,7 +202,7 @@ def placement_profile(scan, seconds, track, cross_track_scale, reference, centre
         relief = -clearance(scan.terrain, *track, depth_m=depth)
         return seconds, relief, depth, relief / cross_track_scale
 
-    coords = tuple(reference[key] for key in ("longitude", "latitude", "height"))
+    coords = geodetic_coordinates(reference)
     timeline = scan.timeline(coords, centre.utc.isot)
     relief = -timeline.clearance_m
     scale = np.interp(timeline.seconds, seconds, cross_track_scale)
@@ -395,7 +397,7 @@ def array_profile(
         )
     else:
         site = location(reference)
-        coords = tuple(reference[k] for k in ("longitude", "latitude", "height"))
+        coords = geodetic_coordinates(reference)
         centre = Time(
             station_epoch(
                 coords, tuple(star), event["epoch"], pressure_scale=pressure_scale
@@ -433,7 +435,7 @@ def array_profile(
     stride = scan.subdivisions if reference is not None else 1
     cut = campaign_axes(origin, origin_time, star)
     if draw_crests:
-        receive = (times.tdb - Time("J2000", scale="tdb")).to_value(u.s)
+        receive = ephemeris_time(times)
         distance_km = spice.clight() * (receive - lunar_epochs)
         plane_km = np.sqrt(distance_km**2 - np.sum(projected**2, axis=1))
         angle = np.degrees(axis_angle(*depth_meridians(projected, ray, lunar_epochs)))

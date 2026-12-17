@@ -15,7 +15,7 @@ from scipy.interpolate import CubicSpline
 from scipy.spatial import cKDTree
 
 from .fetch import default_data_directory, digest, fetch
-from .geometry import REFERENCE_KM, unit
+from .geometry import REFERENCE_KM, ephemeris_time, unit
 from .identity import build_label
 from .templating import render_page
 from .zodiac import XZ_SHA256, XZ_URL, read_stars
@@ -38,7 +38,7 @@ def catalogue_rays(stars, year):
 
 
 def ephemeris(times):
-    et = (times.tdb - Time("J2000", scale="tdb")).to_value(u.s)
+    et = ephemeris_time(times)
     earth = spice.spkpos("EARTH", et, "J2000", "NONE", "SSB")[0]
     moon, _ = spice.spkpos("MOON", et, "J2000", "LT", "EARTH")
     sun = spice.spkpos("SUN", et, "J2000", "LT", "EARTH")[0]

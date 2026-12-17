@@ -1,8 +1,8 @@
 {% extends "base.html" %}
 {% block title %}Published graze path{% endblock %}
 {% block styles %}
-  {{ stylesheet("vendor/leaflet/leaflet.css", standalone) }}
-  {{ stylesheet("static/path.css", standalone) }}
+  {{ stylesheet("vendor/leaflet/leaflet.css") }}
+  {{ stylesheet("static/path.css") }}
 {% endblock %}
 {% block content %}
   <a href="/">Events</a>
@@ -65,9 +65,9 @@
   <script id="data" type="application/json">{{ payload | tojson }}</script>
 {% endblock %}
 {% block scripts %}
-  {{ script("vendor/leaflet/leaflet.js", standalone) }}
-  {{ script("static/basemaps.js", standalone) }}
-  {{ script("static/catalogue.js", standalone) }}
-  {{ script("static/annual.js", standalone) }}
-  {{ script("static/path.js", standalone) }}
+  {{ script("vendor/leaflet/leaflet.js") }}
+  {{ script("static/basemaps.js") }}
+  {{ script("static/catalogue.js") }}
+  {{ script("static/annual.js") }}
+  {{ script("static/path.js") }}
 {% endblock %}

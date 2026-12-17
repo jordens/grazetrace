@@ -1,7 +1,7 @@
 {% extends "base.html" %}
 {% set source = project.prediction.get("provenance", {}) %}
 {% block title %}{{ project.title }} · Issued prediction{% endblock %}
-{% block styles %}{{ stylesheet("static/sheet.css", standalone) }}{% endblock %}
+{% block styles %}{{ stylesheet("static/sheet.css") }}{% endblock %}
 {% block content %}
   <main>
     <a href="/">Events</a>
@@ -34,4 +34,4 @@
     {{ contacts | safe }}
   </main>
 {% endblock %}
-{% block scripts %}{{ script("static/issued.js", standalone) }}{% endblock %}
+{% block scripts %}{{ script("static/issued.js") }}{% endblock %}

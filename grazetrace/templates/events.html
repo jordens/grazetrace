@@ -1,7 +1,7 @@
 {% extends "base.html" %}
 {% block title %}Events{% endblock %}
 {% block styles %}
-  {{ stylesheet("static/forms.css", standalone) }}
+  {{ stylesheet("static/forms.css") }}
 {% endblock %}
 {% block content %}
   <main>
@@ -55,5 +55,5 @@
   </main>
 {% endblock %}
 {% block scripts %}
-  {{ script("static/events.js", standalone) }}
+  {{ script("static/events.js") }}
 {% endblock %}
