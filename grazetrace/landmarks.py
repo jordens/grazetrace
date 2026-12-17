@@ -19,6 +19,20 @@ LAYERS = {
 }
 
 
+def clipped_geometries(geometry, region):
+    drawable = ("Polygon", "MultiPolygon", "LineString", "MultiLineString")
+    geometry = shape(geometry)
+    if geometry.geom_type not in drawable:
+        return
+    if not geometry.is_valid:
+        geometry = make_valid(geometry)
+    clipped = set_precision(geometry.intersection(region), 0.000001)
+    parts = clipped.geoms if clipped.geom_type == "GeometryCollection" else [clipped]
+    for part in parts:
+        if not part.is_empty and part.geom_type in drawable:
+            yield mapping(part)
+
+
 def landmark_layer(path, region, kind):
     features = []
     sources = set()
@@ -29,32 +43,11 @@ def landmark_layer(path, region, kind):
             continue
         if kind == "land_use" and detail not in ("farmland", "meadow", "orchard"):
             continue
-        geometry = shape(feature["geometry"])
-        if geometry.geom_type not in (
-            "Polygon",
-            "MultiPolygon",
-            "LineString",
-            "MultiLineString",
-        ):
-            continue
-        if not geometry.is_valid:
-            geometry = make_valid(geometry)
-        clipped = set_precision(geometry.intersection(region), 0.000001)
-        parts = (
-            clipped.geoms if clipped.geom_type == "GeometryCollection" else [clipped]
-        )
-        for part in parts:
-            if part.is_empty or part.geom_type not in (
-                "Polygon",
-                "MultiPolygon",
-                "LineString",
-                "MultiLineString",
-            ):
-                continue
+        for geometry in clipped_geometries(feature["geometry"], region):
             features.append(
                 {
                     "type": "Feature",
-                    "geometry": mapping(part),
+                    "geometry": geometry,
                     "properties": {
                         "name": (props.get("names") or {}).get("primary"),
                         "class": detail,
@@ -71,6 +64,25 @@ def landmark_layer(path, region, kind):
     }
 
 
+def covering_extracts(target, kind, bounds):
+    """Prefer the exact extract, then the smallest covering rectangle for this layer."""
+    yield target
+    west, south, east, north = bounds
+    suffix = f"-{kind}-landmarks.json"
+    candidates = []
+    for path in target.parent.glob("*" + suffix):
+        if path == target:
+            continue
+        try:
+            w, s, e, n = map(int, path.name.removesuffix(suffix).split("_"))
+        except ValueError:
+            continue
+        if w <= west and s <= south and e >= east and n >= north:
+            candidates.append(((e - w) * (n - s), path))
+    for _, path in sorted(candidates):
+        yield path
+
+
 def station_landmarks(stations, directory, *, download):
     try:
         bounds = local_bounds(station_bounds(stations))
@@ -81,18 +93,27 @@ def station_landmarks(stations, directory, *, download):
 
     def layer(kind):
         target = directory / f"{prefix}-{kind}-landmarks.json"
-        try:
-            cached = json.loads(target.read_bytes())
-            if (
-                isinstance(cached, dict)
-                and cached.get("type") == "FeatureCollection"
-                and isinstance(cached.get("features"), list)
-                and isinstance(cached.get("sources"), list)
-                and "release" in cached
-            ):
-                return cached
-        except (OSError, ValueError):
-            pass
+        for path in covering_extracts(target, kind, bounds):
+            try:
+                cached = json.loads(path.read_bytes())
+                if (
+                    isinstance(cached, dict)
+                    and cached.get("type") == "FeatureCollection"
+                    and isinstance(cached.get("features"), list)
+                    and isinstance(cached.get("sources"), list)
+                    and "release" in cached
+                ):
+                    if path != target:
+                        cached["features"] = [
+                            dict(feature, geometry=geometry)
+                            for feature in cached["features"]
+                            for geometry in clipped_geometries(
+                                feature["geometry"], region
+                            )
+                        ]
+                    return cached
+            except (OSError, ValueError, KeyError, TypeError, GEOSException):
+                continue
         if not download:
             return None
         try:
