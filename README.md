@@ -46,10 +46,7 @@ python3 -m venv .venv
 
 The planner opens in your browser. **Explore stations** calculates the Berlin example with the installed astronomy. **Project JSON** downloads the issued forecast. To resume your own work, choose **Open event or project…**. The console shows the address if you close the tab. Press Ctrl+C in the console to quit.
 
-1. **Scout.** Select a stretch of the graze limit and choose **Calculate station array**. **Global · quick preview** is faster and can miss brief reappearances.
-2. **Place instruments.** Select a station on the map or in the position table. Edit its coordinates and aperture height together, then choose **Apply**. You can also drag its pin. Along-track guides help find accessible sites. Choose **Add station** and click its position, or **Scout a new array** to choose another stretch and station count.
-3. **Check the site.** Moving a station preserves a manually entered aperture height. For an estimated height the planner looks up the surface at the new position and applies the instrument offset. Enter a measured height or choose **Use terrain + offset** to set it to the mapped surface plus the project's instrument offset. The mapped surface can include trees or roofs. Check the stellar sightline at the site. [Station heights](docs/data-acquisition.md#station-coordinates-and-heights-in-external-views)
-4. **Save and distribute.** On desktop, **Save project** beside the title writes one editable file and remembers the selected station. Choose **Open event or project…** to resume from that file on your next launch. **Download field sheet for station B** in B’s station controls exports that observer’s offline sheet.
+Select a stretch in Scout and calculate the station array. The quick global terrain preview can miss brief reappearances. Place the stations at accessible sites and check each aperture height and sightline. Moving a pin preserves a measured height or updates a terrain estimate for the new site. Save the project to resume editing and export each observer’s station field sheet for offline use. [Reading the station planner](docs/station-planner.md) · [Station heights](docs/data-acquisition.md#station-coordinates-and-heights-in-external-views)
 
 New arrays are lettered from the highest stellar ray at closest approach (A) to the lowest. Moving an instrument keeps its name. The tables and timeline follow the current ray-height order.
 
@@ -86,7 +83,7 @@ python -m grazetrace.planner build/prediction.json build/field.html
 
 For station measurements in a portable project, run `python -m grazetrace.predict station-plan.json result.project.json --project-only`. Open the result in the planner to continue editing.
 
-[Published observations and forecast comparisons](benchmarks/README.md) · [Reading the station planner](docs/station-planner.md) · [Geometry and numerical methods](docs/graze_geometry.md) · [BSD 2-Clause licence](LICENSE) · [Third-party notices](NOTICE.md)
+[Published observations and forecast comparisons](benchmarks/README.md) · [Geometry and numerical methods](docs/graze_geometry.md) · [BSD 2-Clause licence](LICENSE) · [Third-party notices](NOTICE.md)
 
 ## Development checks
 

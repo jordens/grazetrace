@@ -1,13 +1,8 @@
 # Reading the station planner
 
-| View | What it shows |
-|---|---|
-| Calendar | A regional smooth-limb ground track. Select a stretch to open Scout. |
-| Scout | A multi-contact band interpolated between terrain transects. Calculate the local transect at a candidate road. |
-| Station limb | The skyline relative to the selected stellar ray. Gold marks illuminated samples. Depth identifies the ridge that defines the edge. |
-| Timeline | Each instrument’s dark intervals on a common UTC axis. Select a contact to locate it on the limb and terrain map. The map’s clock follows the zero-depth meridian, so a crest at another depth can appear offset from its time tick. |
-
 ## Placing the array
+
+Scout interpolates the multi-contact band between terrain transects. Calculate a local transect when choosing a station near a road.
 
 The campaign origin lies on the mean-sphere grazing limit at the scouting height in standard air. Closest approach there defines the map origin and tangent. Times use the nearest UTC minute unless the project specifies `timeline_epoch`.
 
@@ -16,6 +11,8 @@ Cross-track offset is the Earth-fixed displacement from the origin projected ont
 The placement curve converts the selected station’s terrain relief to ground metres at fixed height. Crossing a local extremum can create or remove a pair of contacts. Crossing a window endpoint changes the count by one. Moving an instrument recalculates its ray and skyline at the new aperture. [Ground projection](graze_geometry.md#from-the-shadow-plane-to-the-ground)
 
 ## Using a contact in the field
+
+The station limb shows the skyline relative to the selected stellar ray. Gold marks illuminated samples. Depth identifies the ridge that defines the edge. The terrain map’s clock follows the zero-depth meridian, so a crest at another depth can appear offset from its time tick.
 
 The table gives interpolated crossings of the sampled clearance. A flash shorter than the time step can fall between samples. A geometric flash can also be too shallow to register in a camera exposure. [Contact calculation](graze_geometry.md#the-station-prediction) · [Recorded signal](graze_geometry.md#illumination-and-the-recorded-signal)
 
