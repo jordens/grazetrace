@@ -13,8 +13,8 @@
       <input type="hidden" name="plan" value="{{ project | tojson | forceescape }}">
       <div class="table-scroll">
         <table>
-          <caption>Issued station positions</caption>
-          <thead><tr><th>Station</th><th>Latitude (°)</th><th>Longitude (° east)</th><th>Aperture height above WGS84 ellipsoid (m)</th><th>Height source</th></tr></thead>
+          <caption>Issued station positions (WGS84)</caption>
+          <thead><tr><th>Station</th><th>Latitude (°)</th><th>Longitude (° east)</th><th>Aperture height (m)</th></tr></thead>
           <tbody id="coordinates">
             {% for site in sites %}
               <tr data-station="{{ site.name }}">
@@ -22,7 +22,6 @@
                 <td>{{ "%.5f" | format(site.latitude) }}</td>
                 <td>{{ "%.5f" | format(site.longitude) }}</td>
                 <td>{{ aperture_height(site.height) }}</td>
-                <td>{{ height_source_label(site) or "—" }}</td>
               </tr>
             {% endfor %}
           </tbody>
