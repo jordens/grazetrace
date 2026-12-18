@@ -563,9 +563,17 @@ test("an issued station selection preserves the archived download", async ({
       buffer: bytes,
     });
   const last = page.locator("#coordinates input").last();
-  await expect(page.locator("#coordinates tr td:last-child")).toHaveText(
-    project.stations.map(() => "DGM1"),
-  );
+  for (const site of project.stations) {
+    const row = page.getByRole("row").filter({
+      has: page.getByRole("radio", { name: site.name, exact: true }),
+    });
+    await expect(
+      row.getByRole("cell", {
+        name: site.height.toFixed(2) + " · DGM1",
+        exact: true,
+      }),
+    ).toBeVisible();
+  }
   await expect(page.locator("#elevation-data")).toContainText("BKG GCG2016");
   await expect(page.locator("#elevation-data")).toContainText("dl-de/by-2-0");
   await page.locator("#coordinates tr").last().locator("td").nth(1).click();
@@ -667,6 +675,5 @@ test("a prepared prediction can update its astronomy and keep its array and camp
     .getByRole("button", { name: "Recalculate and edit stations" })
     .click();
   const aperture = page.getByLabel(/Aperture height/);
-  await expect(aperture).toBeVisible();
-  expect(Number(await aperture.inputValue())).toBe(project.stations[0].height);
+  await expect(aperture).toHaveValue(project.stations[0].height.toFixed(2));
 });

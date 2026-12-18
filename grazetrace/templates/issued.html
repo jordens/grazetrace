@@ -21,7 +21,8 @@
                 <td><label><input type="radio" name="station" value="{{ site.name }}"{% if site.name == active %} checked{% endif %}> {{ labels[site.name] }}{% if labels[site.name] != site.name %} · {{ site.name }}{% endif %}</label></td>
                 <td>{{ "%.5f" | format(site.latitude) }}</td>
                 <td>{{ "%.5f" | format(site.longitude) }}</td>
-                <td>{{ aperture_height(site.height) }}</td>
+                {% set height_source = height_source_label(site) %}
+                <td>{{ aperture_height(site.height) }}{% if height_source %} · {{ height_source }}{% endif %}</td>
               </tr>
             {% endfor %}
           </tbody>
