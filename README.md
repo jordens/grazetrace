@@ -14,6 +14,8 @@ grazetrace search --year 2027 --bbox=-12,35,45,72 --output europe-2027.html
 
 Pan or zoom to list tracks in view. Click a track to read its local UTC, then choose **Download event for Scout** to plan stations for that stretch.
 
+The regional calendars open at magnitude 7 and include stars through magnitude 8. Reopening a region resumes your search area and observing filters. Bookmark or copy the map address to preserve the displayed magnitude as well. **Reset view** restores the regional overview.
+
 The box is west, south, east, north in degrees. Use `--start` and `--end` for a shorter UTC interval (end exclusive). The default catalogue limit is **V ≤ 6.5**. Set `--max-vmag` to change it. The calendar’s **Coverage and observing cuts** section explains the filters.
 
 The first search caches the DE440s ephemeris and a fixed edition of the XZ80Q zodiacal star catalogue (about 74 MiB together). Later searches reuse those files and the installed Earth-orientation table. Use `--data` for another cache or `--catalogue` for a local CDS-format `xz80q.dat`. The calculated limits use a spherical lunar limb and zero WGS84 ellipsoidal height for regional scouting. Check flagged double stars and the chosen component before station planning. [Catalogue and field definitions](https://cdsarc.cds.unistra.fr/viz-bin/cat/I/291) · [Regional benchmark](benchmarks/README.md#regional-graze-search)

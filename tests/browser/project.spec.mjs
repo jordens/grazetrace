@@ -141,6 +141,17 @@ EAST LONG.  NORTH LAT. UNIVERS.TIME
   });
   await expect(page.locator("#events option")).toHaveCount(2);
   await expect(page.locator("#events")).toHaveJSProperty("selectedIndex", 1);
+  await page.goto("/");
+  await page
+    .getByLabel("Open a project or published prediction")
+    .setInputFiles({
+      name: "renamed.txt",
+      mimeType: "text/plain",
+      buffer: bytes,
+    });
+  await expect(page.locator("#events")).toHaveJSProperty("selectedIndex", 1);
+  await expect(page.getByLabel("Min. Moon altitude")).toHaveValue("35");
+  expect(await page.evaluate(() => map.getZoom())).toBe(14);
   await page.evaluate(() => {
     map.panTo([-12, 180.35], { animate: false });
   });

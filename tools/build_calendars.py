@@ -12,7 +12,7 @@ from grazetrace.templating import render_page
 
 def build(directory):
     year = 2027
-    faintest = 7.0
+    faintest = 8.0
     interval = Time(f"{year}-01-01"), Time(f"{year + 1}-01-01")
     (directory / str(year)).mkdir(parents=True, exist_ok=True)
     links = []

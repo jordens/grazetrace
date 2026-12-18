@@ -26,6 +26,7 @@
         Max. Sun altitude (°)
         <input id="sun" type="number" min="-90" max="90">
       </label>
+      {% include "discovery-controls.html" %}
     </div>
   </section>
   <div id="map" aria-label="Published graze limit"></div>
@@ -69,5 +70,6 @@
   {{ script("static/basemaps.js") }}
   {{ script("static/catalogue.js") }}
   {{ script("static/annual.js") }}
+  {{ script("static/discovery.js") }}
   {{ script("static/path.js") }}
 {% endblock %}

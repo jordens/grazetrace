@@ -39,7 +39,7 @@ def test_session():
         patch(
             "tkinter.filedialog.askopenfilename",
             side_effect=lambda **kw: selections["open"],
-        ),
+        ) as open_dialog,
         patch(
             "tkinter.filedialog.asksaveasfilename",
             side_effect=lambda **kw: selections["save"],
@@ -84,6 +84,7 @@ def test_session():
                 legacy = chosen.rename(Path(tmp) / "Another array_project.json")
                 selections["open"] = str(legacy)
                 binding = open_selected()
+                assert open_dialog.call_args.kwargs["initialdir"] == legacy.parent
                 first_edit = dict(event, station_count=2)
                 assert save(binding, first_edit) == legacy
                 selections["save"] = str(chosen)

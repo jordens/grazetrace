@@ -457,6 +457,10 @@ def open_native():
     bench = workbench()
     source_name = bench.dialogs.askopenfilename(
         title="Open event or project",
+        initialdir=next(
+            (path.parent for path in bench.desktop.recent() if path.parent.is_dir()),
+            bench.desktop.directory,
+        ),
         filetypes=[
             ("Grazetrace projects and predictions", ("*.json", "*.txt")),
             ("All files", "*"),

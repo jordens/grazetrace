@@ -1,4 +1,4 @@
-/* global targetLookup, L, streetLayer, nearestLongitude, candidateStretch, lookupStar */
+/* global targetLookup, L, streetLayer, nearestLongitude, candidateStretch, lookupStar, discoveryView */
 
 const {
   rows,
@@ -104,9 +104,19 @@ if (!paths) {
       else L.polyline(part, style).addTo(layer);
     }
   }
-  map.fitBounds(
-    L.latLngBounds(paths.flatMap((p) => p.rows.map((r) => r.slice(0, 2)))),
+  const bounds = L.latLngBounds(
+    paths.flatMap((p) => p.rows.map((r) => r.slice(0, 2))),
   );
+  const viewState = discoveryView(map, bounds, {
+    key: "annual:" + sha256,
+    filters: ["mag", "lit", "moon", "sun"],
+    reset() {
+      preferred = null;
+      selectedPath = null;
+      search();
+    },
+  });
+  let preferred = viewState.event;
   function choose() {
     selection.clearLayers();
     const match = matches[select.selectedIndex];
@@ -200,11 +210,19 @@ if (!paths) {
       " published stellar paths in view · " +
       filename +
       (omitted.length ? " · Omitted: " + omitted.join(", ") : "");
-    const previous = matches.findIndex((match) => match.path === selectedPath);
+    const previous = matches.findIndex((match) =>
+      preferred !== null
+        ? String(match.path.number) === preferred
+        : match.path === selectedPath,
+    );
     if (previous >= 0) select.selectedIndex = previous;
     choose();
   }
-  select.onchange = choose;
+  select.onchange = () => {
+    choose();
+    preferred = String(selectedPath.number);
+    viewState.rememberEvent(preferred);
+  };
   field("filters").onchange = search;
   map.on("moveend resize", search);
   search();

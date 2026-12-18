@@ -1,4 +1,4 @@
-/* global L, streetLayer, segmentInterval, nearestFraction */
+/* global L, streetLayer, segmentInterval, nearestFraction, discoveryView */
 
 // Track rows: latitude, continuous longitude, Unix UTC, star and Sun altitudes,
 // signed cusp angle (degrees, positive dark), illuminated percentage and
@@ -23,10 +23,6 @@ const mix = (a, b, f) => a.map((v, i) => v + f * (b[i] - v));
 const map = L.map("map", { preferCanvas: true });
 streetLayer().addTo(map);
 const [west, south, east, north] = survey.bbox;
-map.fitBounds([
-  [south, west],
-  [north, east],
-]);
 const marker = L.layerGroup().addTo(map);
 let entries = [],
   selected,
@@ -105,7 +101,6 @@ map.on("click", (event) => {
   let distance = touch ? 22 : 12;
   let hit;
   for (const entry of entries) {
-    if (entry.tr.hidden) continue;
     entry.lines.eachLayer((line) => {
       const point = line.closestLayerPoint(event.layerPoint);
       if (point && point.distance <= distance) {
@@ -184,26 +179,6 @@ function choose(entry, row) {
     iso(t).slice(0, 10) + "-" + star.source.replace(" ", "-") + ".json";
 }
 
-function magnitude() {
-  const max = field("mag").valueAsNumber;
-  let count = 0;
-  for (const entry of entries) {
-    const show =
-      entry.star.magnitude <= (Number.isFinite(max) ? max : survey.faintest);
-    entry.tr.hidden = !show;
-    if (show) {
-      entry.lines.addTo(map);
-      count++;
-    } else {
-      entry.lines.remove();
-      if (entry === selected) choose(null);
-    }
-  }
-  const period = month.value || "all months";
-  field("count").textContent =
-    count + (count === 1 ? " track" : " tracks") + " in view · " + period;
-}
-
 function numericCut(id, fallback) {
   const value = field(id).valueAsNumber;
   return Number.isFinite(value) ? value : fallback;
@@ -243,8 +218,10 @@ function rebuild() {
     [-Infinity, Infinity],
     [Number(glare) || 0, Infinity],
   ];
+  const max = numericCut("mag", survey.faintest);
   for (const path of paths) {
     const star = survey.stars[path.star];
+    if (star.magnitude > max) continue;
     const parts = segments(path.rows, ranges);
     if (!parts.length) continue;
     const pick = nearest(parts, map.getCenter());
@@ -278,6 +255,7 @@ function rebuild() {
       line.part = part;
     }
     entries.push(entry);
+    lines.addTo(map);
     if (
       path === previous &&
       ranges.every(
@@ -287,10 +265,23 @@ function rebuild() {
       choose(entry, previousRow);
   }
   body.replaceChildren(fragment);
-  magnitude();
+  const count = entries.length;
+  field("count").textContent =
+    count +
+    (count === 1 ? " track" : " tracks") +
+    " in view · " +
+    (month.value || "all months");
 }
-for (const id of ["month", "limb", "sun", "star-alt"])
-  field(id).oninput = rebuild;
-field("mag").oninput = magnitude;
+const filters = ["month", "mag", "limb", "sun", "star-alt"];
+discoveryView(map, L.latLngBounds([south, west], [north, east]), {
+  key: "calendar:" + survey.bbox.join(","),
+  filters,
+  edition: survey.start + "/" + survey.end,
+  reset: () => {
+    choose(null);
+    rebuild();
+  },
+});
+for (const id of filters) field(id).oninput = rebuild;
 map.on("moveend resize", rebuild);
 rebuild();
